@@ -225,12 +225,32 @@ root, keep the cached snapshot on the host between one-off container runs:
 
 ```powershell
 New-Item -ItemType Directory -Force .local | Out-Null
-docker compose run --rm -v "${PWD}/.local:/data" api python -m app.providers.import_players --cache /data/sleeper-nfl.json
+# Download the current nflverse player metadata once (refresh before each season):
+Invoke-WebRequest https://github.com/nflverse/nflverse-data/releases/download/players/players.csv -OutFile .local/nflverse-players.csv
+docker compose run --rm -v "${PWD}/.local:/data" api python -m app.providers.import_players --cache /data/sleeper-nfl.json --season 2026 --activity-file /data/nflverse-players.csv
 # Repeat offline without downloading:
-docker compose run --rm -v "${PWD}/.local:/data" api python -m app.providers.import_players --file /data/sleeper-nfl.json
+docker compose run --rm -v "${PWD}/.local:/data" api python -m app.providers.import_players --file /data/sleeper-nfl.json --season 2026 --activity-file /data/nflverse-players.csv
 ```
 
-On macOS/Linux use `mkdir -p .local` and `-v "$(pwd)/.local:/data"`. Ensure the mounted
+The season is explicit: the 2026 NFL seed excludes confirmed last-active seasons
+before 2023. This is anchored to the season, not today's date. Recent players and
+rookies remain eligible. Activity evidence joins on GSIS IDs or unique ESPN IDs,
+never names or ages. Conflicting identifiers are retained for review;
+unknown activity is retained for review. The nflverse `last_season` field indicates
+last active season, not a guaranteed game appearance, so this removes confirmed
+older records without pretending to implement a complete game-log filter.
+The CSV must include the selected season; stale or duplicate-ID inputs fail closed.
+See the [nflverse field definitions](https://nflreadr.nflverse.com/articles/dictionary_players.html).
+
+To clean an existing seed, back up PostgreSQL first, then append `--prune-obsolete`
+to the import command. Cleanup deletes matching old players, their seed mappings,
+and their isolated canonical assets in the same transaction as the import.
+It refuses manually resolved or shared identities; foreign keys guard linked data.
+Normal imports exclude older players but do not delete existing rows. This policy
+currently applies to the NFL Sleeper seed; NBA awaits its own activity source.
+
+On macOS/Linux use `curl -L -o .local/nflverse-players.csv URL` for the CSV download,
+`mkdir -p .local` and `-v "$(pwd)/.local:/data"`. Ensure the mounted
 cache directory is writable by the container's appuser. On custom-CA networks,
 export `SSL_CERT_FILE=/data/build-ca.pem` into the one-off container with
 `-e SSL_CERT_FILE=/data/build-ca.pem` when fetching; offline imports need no CA file.
