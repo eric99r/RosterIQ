@@ -155,7 +155,8 @@ The UI displays real catalog counts, literal name search, sport selection, pagin
 player details, and backend readiness checked every 30 seconds. Refresh rereads the
 local database; it does not trigger a provider import. NBA's count can legitimately
 be zero because the first provider import covers NFL. No projections or simulated
-fantasy statistics are displayed. Provider import history is not persisted yet.
+fantasy statistics are displayed. Provider import history is available through the
+read API; it is not displayed in this catalog UI yet.
 
 `sport` accepts `NFL` or `NBA`; limits are 1–100, offsets nonnegative. Invalid inputs
 return 422. Team and position are optional free text. Input is trimmed; blank values
@@ -207,6 +208,16 @@ Yahoo/ESPN rosters. The existing player-only Sleeper import still skips defenses
 future roster adapters can preserve them as `TEAM_DEFENSE` assets.
 
 ## Sleeper NFL import
+
+The CLI now records each attempt and returns its `run_id`. Inspect
+`/api/v1/imports/runs` and `/api/v1/imports/freshness` for outcome, row counts,
+cache reuse, and data age. Apply migration `0003` before using the updated CLI.
+See [import history design](docs/architecture/import-history.md) for transaction
+boundaries, timestamp meanings, and interruption detection.
+
+The next statistical adapters use the [source decision record](docs/research/statistical-sources.md).
+NFL baseline samples are verified; NBA game-stat access still requires a provider
+access decision. No paid subscriptions have been introduced.
 
 The first adapter uses [Sleeper's documented player catalog](https://docs.sleeper.com/).
 No API key is required for this non-commercial learning project. From the repository

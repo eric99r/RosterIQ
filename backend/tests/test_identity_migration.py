@@ -49,7 +49,7 @@ def test_populated_upgrade_downgrade_and_repeat_backfill():
             )
             original = dict(connection.execute(text("SELECT * FROM players")).mappings().one())
         for _ in range(2):
-            migrate("upgrade", "head")
+            migrate("upgrade", "0002")
             with Session(engine) as session, session.begin():
                 assert seed_catalog_identities(session, provenance="repeat") == 0
                 assert seed_catalog_identities(session, provenance="repeat again") == 0
@@ -70,7 +70,7 @@ def test_populated_upgrade_downgrade_and_repeat_backfill():
                     dict(connection.execute(text("SELECT * FROM players")).mappings().one())
                     == original
                 )
-        migrate("upgrade", "head")
+        migrate("upgrade", "0002")
         with engine.begin() as connection:
             connection.execute(
                 text("""

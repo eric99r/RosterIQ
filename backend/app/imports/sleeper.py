@@ -1,0 +1,64 @@
+"""Tracked application boundary; no provider calls run from HTTP requests."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import select
+
+from app.imports.models import ImportRun, RunStatus
+from app.imports.service import fail_run, start_run
+from app.providers.sleeper import import_catalog, load_snapshot
+
+
+class TrackedImportError(Exception):
+    """Only a static message and run ID may reach CLI logs."""
+
+
+def run_import(factory, path: Path, *, offline: bool = False) -> dict:
+    run_id = start_run(
+        factory,
+        source="sleeper",
+        dataset="players",
+        scope="NFL",
+        fetch_mode="file" if offline else "pending",
+    )
+    try:
+        snapshot = load_snapshot(path, offline=offline)
+        with factory() as session:
+            run = session.get(ImportRun, run_id)
+            run.fetch_mode = snapshot.mode
+            run.snapshot_at = snapshot.snapshot_at
+            run.snapshot_sha256 = snapshot.sha256
+            run.fetched_at = snapshot.fetched_at
+            if run.fetched_at is None:
+                # Recover verified fetch time by content, never by a possibly touched file mtime.
+                run.fetched_at = session.scalar(
+                    select(ImportRun.fetched_at)
+                    .where(
+                        ImportRun.source == "sleeper",
+                        ImportRun.dataset == "players",
+                        ImportRun.scope == "NFL",
+                        ImportRun.snapshot_sha256 == snapshot.sha256,
+                        ImportRun.status == RunStatus.SUCCEEDED,
+                        ImportRun.fetched_at.is_not(None),
+                    )
+                    .order_by(ImportRun.fetched_at.desc())
+                    .limit(1)
+                )
+            run.rows_seen = len(snapshot.payload) if isinstance(snapshot.payload, dict) else 0
+            session.commit()  # Metadata survives a later rollback of catalog writes.
+        with factory() as session:
+            result = import_catalog(session, snapshot.payload, commit=False)
+            run = session.get(ImportRun, run_id)
+            run.status = RunStatus.SUCCEEDED
+            run.ended_at = datetime.now(UTC)
+            run.rows_written = result["processed"]
+            run.rows_skipped = result["skipped_defenses"]
+            session.commit()  # Data and success status become visible together.
+        return {"run_id": str(run_id), **result}
+    except (KeyboardInterrupt, SystemExit):
+        fail_run(factory, run_id, interrupted=True)
+        raise
+    except Exception:
+        fail_run(factory, run_id)
+        raise TrackedImportError(f"Import failed; inspect run {run_id}") from None

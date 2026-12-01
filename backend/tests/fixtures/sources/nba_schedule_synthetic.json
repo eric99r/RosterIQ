@@ -1,0 +1,23 @@
+{
+  "kind": "synthetic_contract_example_not_live",
+  "checked_on": "2026-11-30",
+  "url": "https://docs.balldontlie.io/",
+  "data": [
+    {
+      "id": 200,
+      "date": "2025-10-22",
+      "season": 2025,
+      "status": "Final",
+      "postponed": false,
+      "home_team": {
+        "id": 1
+      },
+      "visitor_team": {
+        "id": 2
+      }
+    }
+  ],
+  "meta": {
+    "per_page": 100
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "url": "https://github.com/nflverse/nflverse-data/releases/download/snap_counts/snap_counts_2025.csv",
+  "checked_on": "2026-11-30",
+  "kind": "live_csv_excerpt",
+  "attribution": "nflverse contributors; selected fields only, CSV string/null representation retained. See docs/research/statistical-sources.md.",
+  "rows": [
+    {
+      "game_id": "2025_01_ARI_NO",
+      "pfr_game_id": "202509070nor",
+      "pfr_player_id": "BankKe01",
+      "season": "2025",
+      "week": "1",
+      "team": "NO",
+      "offense_snaps": "75",
+      "offense_pct": "1"
+    },
+    {
+      "game_id": "2025_01_ARI_NO",
+      "pfr_game_id": "202509070nor",
+      "pfr_player_id": "RuizCe00",
+      "season": "2025",
+      "week": "1",
+      "team": "NO",
+      "offense_snaps": "75",
+      "offense_pct": "1"
+    }
+  ]
+}

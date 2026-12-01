@@ -1,8 +1,11 @@
 """Sleeper NFL catalog adapter and transactional import."""
 
+import hashlib
 import json
 import os
 import time
+from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from urllib.request import urlopen
 
@@ -65,12 +68,24 @@ def parse_catalog(payload: object) -> tuple[list[PlayerCreate], int]:
     return players, skipped
 
 
-def load_catalog(path: Path, *, offline: bool = False) -> object:
+@dataclass(frozen=True)
+class CatalogSnapshot:
+    payload: object
+    mode: str
+    fetched_at: datetime | None
+    snapshot_at: datetime
+    sha256: str
+
+
+def load_catalog(path: Path, *, offline: bool = False, _with_metadata: bool = False) -> object:
     """Reuse the snapshot for 24 hours; never retry a provider request automatically."""
     if offline or (path.exists() and time.time() - path.stat().st_mtime < 86400):
         if path.stat().st_size > MAX_BYTES:
             raise CatalogError("Catalog exceeds 50 MiB")
-        return json.loads(path.read_text(encoding="utf-8"))
+        payload = json.loads(path.read_text(encoding="utf-8"))
+        if not _with_metadata:
+            return payload
+        return snapshot(payload, "file" if offline else "cache", path)
     with urlopen(URL, timeout=30) as response:
         raw = response.read(MAX_BYTES + 1)
     if len(raw) > MAX_BYTES:
@@ -84,10 +99,25 @@ def load_catalog(path: Path, *, offline: bool = False) -> object:
         os.replace(temporary, path)
     finally:
         temporary.unlink(missing_ok=True)
-    return payload
+    return snapshot(payload, "network", path) if _with_metadata else payload
 
 
-def import_catalog(session: Session, payload: object) -> dict[str, int]:
+def snapshot(payload: object, mode: str, path: Path) -> CatalogSnapshot:
+    digest = hashlib.sha256(json.dumps(payload, sort_keys=True).encode()).hexdigest()
+    return CatalogSnapshot(
+        payload=payload,
+        mode=mode,
+        fetched_at=datetime.now(UTC) if mode == "network" else None,
+        snapshot_at=datetime.fromtimestamp(path.stat().st_mtime, UTC),
+        sha256=digest,
+    )
+
+
+def load_snapshot(path: Path, *, offline: bool = False) -> CatalogSnapshot:
+    return load_catalog(path, offline=offline, _with_metadata=True)
+
+
+def import_catalog(session: Session, payload: object, *, commit: bool = True) -> dict[str, int]:
     players, skipped = parse_catalog(payload)
     dialect = session.get_bind().dialect.name
     insert = {"postgresql": pg_insert, "sqlite": sqlite_insert}.get(dialect)
@@ -117,7 +147,8 @@ def import_catalog(session: Session, payload: object) -> dict[str, int]:
             seed_catalog_identities(
                 session, provenance="Sleeper NFL catalog", player_ids=player_ids
             )
-        session.commit()
+        if commit:
+            session.commit()
     except Exception:
         session.rollback()
         raise
