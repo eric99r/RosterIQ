@@ -97,6 +97,19 @@ def test_download_validates_before_replacing_cache(tmp_path):
 
 
 def test_cli_missing_snapshot_returns_failure(tmp_path, monkeypatch, capsys):
-    monkeypatch.setattr("sys.argv", ["import_players", "--file", str(tmp_path / "missing.json")])
+    activity = tmp_path / "activity.csv"
+    activity.write_text("gsis_id,last_season\nx,2026\n")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "import_players",
+            "--file",
+            str(tmp_path / "missing.json"),
+            "--season",
+            "2026",
+            "--activity-file",
+            str(activity),
+        ],
+    )
     assert import_players.main() == 1
     assert "Import failed" in capsys.readouterr().err

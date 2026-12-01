@@ -162,7 +162,20 @@ def test_abandoned_run_is_reported_without_mutating_history(factory, client):
 def test_cli_errors_never_print_provider_details(factory, monkeypatch, capsys, tmp_path):
     from app.providers import import_players
 
-    monkeypatch.setattr("sys.argv", ["import_players", "--file", str(tmp_path / "secret")])
+    activity = tmp_path / "activity.csv"
+    activity.write_text("gsis_id,last_season\nx,2026\n")
+    monkeypatch.setattr(
+        "sys.argv",
+        [
+            "import_players",
+            "--file",
+            str(tmp_path / "secret"),
+            "--season",
+            "2026",
+            "--activity-file",
+            str(activity),
+        ],
+    )
     monkeypatch.setattr(import_players, "build_session_factory", lambda engine: factory)
     assert import_players.main() == 1
     assert "secret" not in capsys.readouterr().err
