@@ -1,0 +1,30 @@
+{
+  "url": "https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv",
+  "checked_on": "2026-11-30",
+  "kind": "live_csv_excerpt",
+  "attribution": "nflverse contributors; selected fields only, CSV string/null representation retained. See docs/research/statistical-sources.md.",
+  "rows": [
+    {
+      "game_id": "1999_01_MIN_ATL",
+      "season": "1999",
+      "game_type": "REG",
+      "week": "1",
+      "gameday": "1999-09-12",
+      "away_team": "MIN",
+      "home_team": "ATL",
+      "away_score": "17",
+      "home_score": "14"
+    },
+    {
+      "game_id": "1999_01_KC_CHI",
+      "season": "1999",
+      "game_type": "REG",
+      "week": "1",
+      "gameday": "1999-09-12",
+      "away_team": "KC",
+      "home_team": "CHI",
+      "away_score": "17",
+      "home_score": "20"
+    }
+  ]
+}

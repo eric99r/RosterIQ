@@ -1,0 +1,40 @@
+{
+  "url": "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv",
+  "checked_on": "2026-11-30",
+  "kind": "live_csv_excerpt",
+  "attribution": "nflverse contributors; selected fields only, CSV string/null representation retained. See docs/research/statistical-sources.md.",
+  "rows": [
+    {
+      "player_id": "00-0023459",
+      "season": "2025",
+      "week": "1",
+      "season_type": "REG",
+      "game_id": "2025_01_PIT_NYJ",
+      "team": "PIT",
+      "opponent_team": "NYJ",
+      "attempts": "30",
+      "passing_yards": "244",
+      "carries": "1",
+      "rushing_yards": "-1",
+      "targets": "0",
+      "receptions": "0",
+      "receiving_yards": "0"
+    },
+    {
+      "player_id": "00-0023853",
+      "season": "2025",
+      "week": "1",
+      "season_type": "REG",
+      "game_id": "2025_01_BAL_BUF",
+      "team": "BUF",
+      "opponent_team": "BAL",
+      "attempts": "0",
+      "passing_yards": "0",
+      "carries": "0",
+      "rushing_yards": "0",
+      "targets": "0",
+      "receptions": "0",
+      "receiving_yards": "0"
+    }
+  ]
+}
