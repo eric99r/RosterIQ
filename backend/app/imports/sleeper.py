@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, start_run
+from app.providers.eligibility import Eligibility, prune_seed_players
 from app.providers.sleeper import import_catalog, load_snapshot
 
 
@@ -14,7 +15,16 @@ class TrackedImportError(Exception):
     """Only a static message and run ID may reach CLI logs."""
 
 
-def run_import(factory, path: Path, *, offline: bool = False) -> dict:
+def run_import(
+    factory,
+    path: Path,
+    *,
+    offline: bool = False,
+    eligibility: Eligibility | None = None,
+    prune_obsolete: bool = False,
+) -> dict:
+    if prune_obsolete and eligibility is None:
+        raise ValueError("Cleanup requires activity evidence")
     run_id = start_run(
         factory,
         source="sleeper",
@@ -48,12 +58,18 @@ def run_import(factory, path: Path, *, offline: bool = False) -> dict:
             run.rows_seen = len(snapshot.payload) if isinstance(snapshot.payload, dict) else 0
             session.commit()  # Metadata survives a later rollback of catalog writes.
         with factory() as session:
-            result = import_catalog(session, snapshot.payload, commit=False)
+            result = import_catalog(
+                session, snapshot.payload, commit=False, eligibility=eligibility
+            )
+            if prune_obsolete:
+                result["deleted_obsolete"] = prune_seed_players(
+                    session, eligibility.obsolete_ids(snapshot.payload)
+                )
             run = session.get(ImportRun, run_id)
             run.status = RunStatus.SUCCEEDED
             run.ended_at = datetime.now(UTC)
             run.rows_written = result["processed"]
-            run.rows_skipped = result["skipped_defenses"]
+            run.rows_skipped = result["skipped_defenses"] + result.get("skipped_obsolete", 0)
             session.commit()  # Data and success status become visible together.
         return {"run_id": str(run_id), **result}
     except (KeyboardInterrupt, SystemExit):

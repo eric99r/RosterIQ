@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 from app.identities.service import seed_catalog_identities
 from app.players.models import Player, Sport
 from app.players.schemas import PlayerCreate
+from app.providers.eligibility import Eligibility
 
 URL = "https://api.sleeper.app/v1/players/nfl"
 MAX_BYTES = 50 * 1024 * 1024
@@ -117,8 +118,16 @@ def load_snapshot(path: Path, *, offline: bool = False) -> CatalogSnapshot:
     return load_catalog(path, offline=offline, _with_metadata=True)
 
 
-def import_catalog(session: Session, payload: object, *, commit: bool = True) -> dict[str, int]:
+def import_catalog(
+    session: Session,
+    payload: object,
+    *,
+    commit: bool = True,
+    eligibility: Eligibility | None = None,
+) -> dict[str, int]:
     players, skipped = parse_catalog(payload)
+    obsolete = eligibility.obsolete_ids(payload) if eligibility else set()
+    players = [player for player in players if player.provider_player_id not in obsolete]
     dialect = session.get_bind().dialect.name
     insert = {"postgresql": pg_insert, "sqlite": sqlite_insert}.get(dialect)
     if insert is None:
@@ -152,4 +161,7 @@ def import_catalog(session: Session, payload: object, *, commit: bool = True) ->
     except Exception:
         session.rollback()
         raise
-    return {"processed": len(players), "skipped_defenses": skipped}
+    result = {"processed": len(players), "skipped_defenses": skipped}
+    if eligibility is not None:
+        result["skipped_obsolete"] = len(obsolete)
+    return result
