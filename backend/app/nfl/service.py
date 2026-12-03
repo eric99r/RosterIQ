@@ -15,8 +15,9 @@ from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
+from app.nfl.aggregation import Window, aggregate
 from app.nfl.models import NflAthlete, NflGame, NflLog
-from app.nfl.provider import METRICS, fetch_sources, load_espn_crosswalk, normalize
+from app.nfl.provider import fetch_sources, load_espn_crosswalk, normalize
 from app.players.models import Player, Sport
 from app.providers.sleeper import load_catalog
 
@@ -199,43 +200,47 @@ def summaries(
     direction: str,
     limit: int,
     offset: int,
+    window: Window = Window(),
+    basis: str = "totals",
 ):
     query = (
-        select(NflLog, NflAthlete.name)
+        select(NflLog, NflGame, NflAthlete.name)
+        .join(NflGame, NflLog.game_id == NflGame.game_id)
         .join(NflAthlete)
         .where(NflLog.season == season, NflLog.season_type == kind)
     )
-    if position:
-        query = query.where(NflLog.position == position)
     if q:
         query = query.where(NflAthlete.name.icontains(q, autoescape=True))
     grouped = {}
-    for log, name in session.execute(query.order_by(NflLog.week)):
-        item = grouped.setdefault(
-            log.gsis_id,
-            {
-                "gsis_id": log.gsis_id,
-                "name": name,
-                "logs": 0,
-                "stats": {m: 0 for m in METRICS},
-            },
+    for log, game, name in session.execute(query):
+        grouped.setdefault(log.gsis_id, {"name": name, "records": []})["records"].append(
+            (log, game)
         )
-        item.update(team=log.team, position=log.position)
-        item["logs"] += 1
-        for metric in METRICS:
-            value = log.stats.get(metric)
-            # Missing observations must not silently become zero or a complete total.
-            item["stats"][metric] = (
-                None
-                if value is None or item["stats"][metric] is None
-                else item["stats"][metric] + value
-            )
-    items = list(grouped.values())
+    items = []
+    for gsis, group in grouped.items():
+        records = window.select(group["records"])
+        if not records:
+            continue
+        latest = records[0][0]
+        # Position filtering selects players by their latest selected observation;
+        # it does not remove older logs and silently change their denominator.
+        if position and latest.position != position:
+            continue
+        items.append(
+            {
+                "gsis_id": gsis,
+                "name": group["name"],
+                "team": latest.team,
+                "position": latest.position,
+                **aggregate(records, window),
+            }
+        )
     items.sort(key=lambda x: (x["name"].casefold(), x["gsis_id"]))
     if sort != "name":
-        known = [i for i in items if i["stats"][sort] is not None]
-        unknown = [i for i in items if i["stats"][sort] is None]
-        known.sort(key=lambda x: x["stats"][sort], reverse=direction == "desc")
+        field = "averages" if basis == "averages" else "stats"
+        known = [i for i in items if i[field][sort] is not None]
+        unknown = [i for i in items if i[field][sort] is None]
+        known.sort(key=lambda x: x[field][sort], reverse=direction == "desc")
         items = known + unknown
     elif direction == "desc":
         items.reverse()
@@ -246,10 +251,16 @@ def summaries(
         "offset": offset,
         "season": season,
         "season_type": kind,
+        "selection": window.describe(),
+        "basis": basis,
+        "source": "nflverse",
+        "last_successful_run": freshness(
+            session, source="nflverse", dataset="weekly_stats", scope=str(season)
+        )["last_successful_run"],
     }
 
 
-def game_logs(session, gsis_id: str, season: int, kind: str):
+def game_logs(session, gsis_id: str, season: int, kind: str, window: Window = Window()):
     athlete = session.get(NflAthlete, gsis_id)
     if athlete is None:
         return None
@@ -264,12 +275,19 @@ def game_logs(session, gsis_id: str, season: int, kind: str):
         )
         .order_by(NflGame.gameday.desc(), NflGame.game_id.desc())
     ).all()
+    records = window.select(records)
     return {
         "gsis_id": gsis_id,
         "name": athlete.name,
         "season": season,
         "season_type": kind,
         "identity_status": "linked" if identity.asset_id else "unresolved",
+        "summary": aggregate(records, window),
+        "selection": window.describe(),
+        "source": "nflverse",
+        "last_successful_run": freshness(
+            session, source="nflverse", dataset="weekly_stats", scope=str(season)
+        )["last_successful_run"],
         "items": [
             {
                 "game_id": log.game_id,

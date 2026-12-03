@@ -1,0 +1,202 @@
+import hashlib
+import logging
+from datetime import UTC, datetime
+from threading import Lock
+
+from sqlalchemy import delete, func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
+
+from app.core.config import get_settings
+from app.identities.schemas import IdentityInput
+from app.identities.service import resolve_identity
+from app.imports.models import ImportRun, RunStatus
+from app.imports.service import fail_run, freshness, start_run, utc
+from app.nba.models import NbaAthlete, NbaLog
+from app.nba.provider import METRICS, RATES, fetch, normalize
+from app.nfl.aggregation import aggregate
+from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
+from app.players.models import Sport
+
+SOURCE = "sportsdataverse"
+DATASET = "nba_player_boxscores"
+_lock = Lock()
+
+
+def seasons():
+    current = get_settings().nba_season
+    return list(range(current, max(2023, current - 3) - 1, -1))
+
+
+def status(session, season):
+    return {
+        **freshness(session, source=SOURCE, dataset=DATASET, scope=str(season)),
+        "season": season,
+        "supported_seasons": seasons(),
+        "latest_game_day": session.scalar(
+            select(func.max(NbaLog.gameday)).where(NbaLog.season == season)
+        ),
+    }
+
+
+def refresh(factory, season):
+    if season not in seasons():
+        raise ValueError("Unsupported NBA season")
+    if not _lock.acquire(blocking=False):
+        raise RefreshBusy()
+    try:
+        with factory() as guard:
+            if guard.get_bind().dialect.name == "postgresql" and not guard.scalar(
+                text("SELECT pg_try_advisory_xact_lock(73492012)")
+            ):
+                raise RefreshBusy()
+            latest = guard.scalar(
+                select(ImportRun)
+                .where(
+                    ImportRun.source == SOURCE,
+                    ImportRun.dataset == DATASET,
+                    ImportRun.scope == str(season),
+                )
+                .order_by(ImportRun.started_at.desc())
+                .limit(1)
+            )
+            if latest and (datetime.now(UTC) - utc(latest.started_at)).total_seconds() < 60:
+                raise RefreshCooldown()
+            return _refresh(factory, season)
+    finally:
+        _lock.release()
+
+
+def _refresh(factory, season):
+    run_id = start_run(
+        factory, source=SOURCE, dataset=DATASET, scope=str(season), fetch_mode="network"
+    )
+    try:
+        raw = fetch(season)
+        fetched_at = datetime.now(UTC)
+        athletes, logs, skipped = normalize(raw, season)
+        with factory() as session:
+            insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+            for player, name in athletes.items():
+                identity = resolve_identity(
+                    session,
+                    IdentityInput(
+                        provider="espn:nba",
+                        sport=Sport.NBA,
+                        provider_player_id=player,
+                        source_name=name,
+                        provenance="SportsDataverse/hoopR ESPN player box scores; exact ESPN ID",
+                    ),
+                )
+                statement = insert(NbaAthlete).values(
+                    espn_id=player, identity_id=identity.id, name=name
+                )
+                session.execute(
+                    statement.on_conflict_do_update(
+                        index_elements=[NbaAthlete.espn_id], set_={"name": name}
+                    )
+                )
+            session.execute(delete(NbaLog).where(NbaLog.season == season))
+            for start in range(0, len(logs), 100):
+                session.execute(insert(NbaLog).values(logs[start : start + 100]))
+            run = session.get(ImportRun, run_id)
+            run.status = RunStatus.SUCCEEDED
+            run.fetched_at = fetched_at
+            run.snapshot_sha256 = hashlib.sha256(raw).hexdigest()
+            run.rows_seen = len(logs) + skipped
+            run.rows_written = len(logs)
+            run.rows_skipped = skipped
+            run.ended_at = datetime.now(UTC)
+            session.commit()
+        return {
+            "run_id": str(run_id),
+            "season": season,
+            "players": len(athletes),
+            "game_logs": len(logs),
+        }
+    except (KeyboardInterrupt, SystemExit):
+        fail_run(factory, run_id, interrupted=True)
+        raise
+    except Exception as exc:
+        logging.getLogger(__name__).warning("NBA refresh failed (%s)", type(exc).__name__)
+        fail_run(factory, run_id)
+        raise RefreshFailed() from None
+
+
+def selected(logs, window):
+    # Explicit DNP and unknown participation remain in game logs, never in averages.
+    played = [(log, log) for log in logs if log.did_not_play is False]
+    return window.select(played)
+
+
+def summaries(session, season, kind, q, position, sort, direction, limit, offset, window, basis):
+    query = (
+        select(NbaLog, NbaAthlete.name)
+        .join(NbaAthlete)
+        .where(NbaLog.season == season, NbaLog.season_type == kind)
+    )
+    if q:
+        query = query.where(NbaAthlete.name.icontains(q, autoescape=True))
+    groups = {}
+    for log, name in session.execute(query):
+        groups.setdefault(log.espn_id, {"name": name, "logs": []})["logs"].append(log)
+    items = []
+    for player, group in groups.items():
+        records = selected(group["logs"], window)
+        if not records or (position and records[0][0].position != position):
+            continue
+        latest = records[0][0]
+        items.append(
+            {
+                "espn_id": player,
+                "name": group["name"],
+                "team": latest.team,
+                "position": latest.position,
+                **aggregate(records, window, METRICS, RATES),
+            }
+        )
+    items.sort(key=lambda item: (item["name"].casefold(), item["espn_id"]))
+    field = "averages" if basis == "averages" else "stats"
+    if sort != "name":
+        known = [item for item in items if item[field][sort] is not None]
+        missing = [item for item in items if item[field][sort] is None]
+        known.sort(key=lambda item: item[field][sort], reverse=direction == "desc")
+        items = known + missing
+    elif direction == "desc":
+        items.reverse()
+    return {
+        "items": items[offset : offset + limit],
+        "total": len(items),
+        "limit": limit,
+        "offset": offset,
+        "selection": window.describe(),
+        "basis": basis,
+        "source": SOURCE,
+        "denominator": (
+            "selected records explicitly marked played; DNP/unknown participation excluded"
+        ),
+    }
+
+
+def game_logs(session, player, season, kind, window):
+    athlete = session.get(NbaAthlete, player)
+    if athlete is None:
+        return None
+    logs = session.scalars(
+        select(NbaLog).where(
+            NbaLog.espn_id == player, NbaLog.season == season, NbaLog.season_type == kind
+        )
+    ).all()
+    records = selected(logs, window)
+    # Date-bounded full log list includes explicit DNPs. Recent windows show played observations.
+    visible = window.select([(log, log) for log in logs]) if window.name == "season" else records
+    return {
+        "name": athlete.name,
+        "espn_id": player,
+        "source": SOURCE,
+        "summary": aggregate(records, window, METRICS, RATES),
+        "items": [
+            {column.name: getattr(log, column.name) for column in NbaLog.__table__.columns}
+            for log, _ in visible
+        ],
+    }

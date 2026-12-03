@@ -1,0 +1,10 @@
+{
+  "kind": "synthetic arithmetic fixture; gaps do not establish DNP or bye",
+  "games": [
+    {"week": 1, "date": "2026-09-03", "ppr": 10, "yards": 100, "completions": 1, "attempts": 1, "fg_made": 1, "fg_att": 1},
+    {"week": 2, "date": "2026-09-10", "ppr": 0, "yards": 0, "completions": 0, "attempts": 9, "fg_made": 0, "fg_att": 9},
+    {"week": 4, "date": "2026-09-24", "ppr": 30, "yards": 300, "completions": 5, "attempts": 10, "fg_made": 0, "fg_att": 0},
+    {"week": 5, "date": "2026-10-01", "ppr": 40, "yards": 400, "completions": 0, "attempts": 0, "fg_made": 0, "fg_att": 0},
+    {"week": 6, "date": "2026-10-08", "ppr": 50, "yards": null, "completions": 10, "attempts": 20, "fg_made": 0, "fg_att": 0}
+  ]
+}

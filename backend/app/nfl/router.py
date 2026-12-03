@@ -1,3 +1,4 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
@@ -7,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.db import get_session
 from app.nfl import service
+from app.nfl.aggregation import Window, WindowName
 from app.nfl.provider import METRICS
 
 router = APIRouter(prefix="/nfl", tags=["NFL research"])
@@ -21,6 +23,19 @@ def selected_season(season: Annotated[int | None, Query(ge=2023, le=2100)] = Non
 
 
 Season = Annotated[int, Depends(selected_season)]
+
+
+def selected_window(
+    window: WindowName = "season",
+    date_from: date | None = None,
+    date_to: date | None = None,
+):
+    if date_from and date_to and date_from > date_to:
+        raise HTTPException(422, "Start date must not be after end date")
+    return Window(window, date_from, date_to)
+
+
+HistoryWindow = Annotated[Window, Depends(selected_window)]
 
 
 @router.get("/status")
@@ -50,6 +65,7 @@ def refresh(
 def players(
     session: Database,
     season: Season,
+    history: HistoryWindow,
     season_type: Literal["REG", "POST"] = "REG",
     q: Annotated[str, Query(max_length=150)] = "",
     position: Annotated[str, Query(max_length=10)] = "",
@@ -57,19 +73,34 @@ def players(
     direction: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    basis: Literal["totals", "averages"] = "totals",
 ):
     if sort not in (*METRICS, "name"):
         raise HTTPException(422, "Unknown sort metric")
     return service.summaries(
-        session, season, season_type, q.strip(), position, sort, direction, limit, offset
+        session,
+        season,
+        season_type,
+        q.strip(),
+        position,
+        sort,
+        direction,
+        limit,
+        offset,
+        history,
+        basis,
     )
 
 
 @router.get("/players/{gsis_id}/games")
 def games(
-    gsis_id: str, session: Database, season: Season, season_type: Literal["REG", "POST"] = "REG"
+    gsis_id: str,
+    session: Database,
+    season: Season,
+    history: HistoryWindow,
+    season_type: Literal["REG", "POST"] = "REG",
 ):
-    result = service.game_logs(session, gsis_id, season, season_type)
+    result = service.game_logs(session, gsis_id, season, season_type, history)
     if result is None:
         raise HTTPException(404, "NFL statistical player not found")
     return result

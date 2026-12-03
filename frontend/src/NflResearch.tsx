@@ -2,6 +2,28 @@ import { useEffect, useRef, useState } from "react";
 import { getJson } from "./api";
 
 type Stats = Record<string, number | null>;
+interface Aggregation {
+  logs: number;
+  stats: Stats;
+  averages: Stats;
+  coverage: Record<
+    string,
+    { observed: number; expected: number; missing: number }
+  >;
+  period_start: string | null;
+  period_end: string | null;
+  short_sample: boolean;
+  requested_logs: number | null;
+  rates: Record<
+    string,
+    {
+      value: number | null;
+      numerator: number | null;
+      denominator: number | null;
+      definition: string;
+    }
+  >;
+}
 interface Run {
   ended_at: string | null;
   fetched_at: string | null;
@@ -15,7 +37,7 @@ interface Status {
   last_successful_run: Run | null;
   latest_run: Run | null;
 }
-interface Summary {
+interface Summary extends Aggregation {
   gsis_id: string;
   name: string;
   team: string;
@@ -30,6 +52,8 @@ interface Page {
 interface Logs {
   name: string;
   identity_status: string;
+  summary?: Aggregation;
+  last_successful_run?: Run | null;
   items: {
     game_id: string;
     week: number;
@@ -67,11 +91,17 @@ export function GameLogs({
   season,
   kind,
   revision = 0,
+  history = "season",
+  dateFrom = "",
+  dateTo = "",
 }: {
   gsis: string;
   season?: number;
   kind: string;
   revision?: number;
+  history?: string;
+  dateFrom?: string;
+  dateTo?: string;
 }) {
   const [logs, setLogs] = useState<Logs | null>(null);
   const [error, setError] = useState(false);
@@ -80,7 +110,7 @@ export function GameLogs({
     setLogs(null);
     setError(false);
     getJson<Logs>(
-      `/api/v1/nfl/players/${encodeURIComponent(gsis)}/games?season_type=${kind}${season ? `&season=${season}` : ""}`,
+      `/api/v1/nfl/players/${encodeURIComponent(gsis)}/games?season_type=${kind}${season ? `&season=${season}` : ""}&window=${history}${dateFrom ? `&date_from=${dateFrom}` : ""}${dateTo ? `&date_to=${dateTo}` : ""}`,
       controller.signal,
     )
       .then(setLogs)
@@ -88,7 +118,7 @@ export function GameLogs({
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [gsis, season, kind, revision]);
+  }, [gsis, season, kind, revision, history, dateFrom, dateTo]);
   if (error)
     return (
       <p role="alert">
@@ -108,6 +138,65 @@ export function GameLogs({
           {kind === "REG" ? "Regular season" : "Postseason"}
         </span>
       </div>
+      {logs.summary && (
+        <section className="history-summary" aria-label="Historical summary">
+          <p>
+            <strong>{logs.summary.logs} recorded games</strong> ·{" "}
+            {logs.summary.period_start || "No observations"}
+            {logs.summary.period_end ? ` to ${logs.summary.period_end}` : ""}
+          </p>
+          {logs.summary.short_sample && (
+            <p className="coverage-note">
+              Short sample: {logs.summary.logs} of {logs.summary.requested_logs}{" "}
+              requested games available.
+            </p>
+          )}
+          <div className="history-cards">
+            <div>
+              <span>PPR total</span>
+              <strong>{value(logs.summary.stats.fantasy_points_ppr)}</strong>
+            </div>
+            <div>
+              <span>PPR / recorded game</span>
+              <strong>{value(logs.summary.averages.fantasy_points_ppr)}</strong>
+            </div>
+            {Object.entries(logs.summary.rates).map(([key, rate]) => (
+              <div key={key} title={rate.definition}>
+                <span>
+                  {
+                    (
+                      {
+                        completion_pct: "Completion %",
+                        catch_pct: "Catch %",
+                        field_goal_pct: "Field goal %",
+                      } as Record<string, string>
+                    )[key]
+                  }
+                </span>
+                <strong>
+                  {value(rate.value)}
+                  {rate.value != null ? "%" : ""}
+                </strong>
+                <small>
+                  {value(rate.numerator)} / {value(rate.denominator)}
+                </small>
+              </div>
+            ))}
+          </div>
+          <p className="fine-print">
+            Averages divide complete totals by {logs.summary.logs} recorded
+            games. Percentages divide summed counts; missing or zero
+            denominators show “—”. Last successful refresh:{" "}
+            {timestamp(logs.last_successful_run?.ended_at)}.
+          </p>
+          {Object.values(logs.summary.coverage).some((c) => c.missing > 0) && (
+            <p className="coverage-note">
+              Some metrics are missing. Their totals and averages remain
+              unavailable rather than treating missing values as zero.
+            </p>
+          )}
+        </section>
+      )}
       {logs.identity_status === "unresolved" && (
         <p className="coverage-note">
           Source player verified by GSIS ID. Link to the catalog is awaiting
@@ -172,12 +261,18 @@ function LogDialog({
   kind,
   revision,
   close,
+  history,
+  dateFrom,
+  dateTo,
 }: {
   gsis: string;
   season: number;
   kind: string;
   revision: number;
   close: () => void;
+  history: string;
+  dateFrom: string;
+  dateTo: string;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -204,7 +299,15 @@ function LogDialog({
             ×
           </button>
         </div>
-        <GameLogs gsis={gsis} season={season} kind={kind} revision={revision} />
+        <GameLogs
+          gsis={gsis}
+          season={season}
+          kind={kind}
+          revision={revision}
+          history={history}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
+        />
       </div>
     </dialog>
   );
@@ -214,6 +317,10 @@ export default function NflResearch() {
   const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [kind, setKind] = useState("REG");
+  const [history, setHistory] = useState("season");
+  const [basis, setBasis] = useState("totals");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [position, setPosition] = useState("");
   const [query, setQuery] = useState("");
   const [input, setInput] = useState("");
@@ -258,6 +365,10 @@ export default function NflResearch() {
     const controller = new AbortController();
     setPage(null);
     setError("");
+    if (dateFrom && dateTo && dateFrom > dateTo) {
+      setError("Start date must not be after end date.");
+      return () => controller.abort();
+    }
     const params = new URLSearchParams({
       season: String(season),
       season_type: kind,
@@ -267,7 +378,11 @@ export default function NflResearch() {
       direction,
       limit: "20",
       offset: String(offset),
+      window: history,
+      basis,
     });
+    if (dateFrom) params.set("date_from", dateFrom);
+    if (dateTo) params.set("date_to", dateTo);
     getJson<Page>(`/api/v1/nfl/players?${params}`, controller.signal)
       .then(setPage)
       .catch(() => {
@@ -275,7 +390,20 @@ export default function NflResearch() {
           setError("Couldn’t load NFL stats. Please retry.");
       });
     return () => controller.abort();
-  }, [season, kind, position, query, sort, direction, offset, revision]);
+  }, [
+    season,
+    kind,
+    position,
+    query,
+    sort,
+    direction,
+    offset,
+    revision,
+    history,
+    basis,
+    dateFrom,
+    dateTo,
+  ]);
 
   const refresh = async () => {
     if (season === null || busy) return;
@@ -466,6 +594,77 @@ export default function NflResearch() {
             />
           </label>
         </div>
+        <div
+          className="research-filters"
+          aria-label="Historical window controls"
+        >
+          <label>
+            Window
+            <select
+              value={history}
+              onChange={(e) => {
+                setHistory(e.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="season">All recorded games</option>
+              <option value="last3">Last 3 recorded games</option>
+              <option value="last5">Last 5 recorded games</option>
+            </select>
+          </label>
+          <label>
+            Values
+            <select
+              value={basis}
+              onChange={(e) => {
+                setBasis(e.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="totals">Totals</option>
+              <option value="averages">Per recorded game</option>
+            </select>
+          </label>
+          <label>
+            From date
+            <input
+              type="date"
+              value={dateFrom}
+              onChange={(e) => {
+                setDateFrom(e.target.value);
+                setOffset(0);
+              }}
+            />
+          </label>
+          <label>
+            Through date
+            <input
+              type="date"
+              value={dateTo}
+              onChange={(e) => {
+                setDateTo(e.target.value);
+                setOffset(0);
+              }}
+            />
+          </label>
+          {(dateFrom || dateTo) && (
+            <button
+              className="button"
+              onClick={() => {
+                setDateFrom("");
+                setDateTo("");
+                setOffset(0);
+              }}
+            >
+              Clear dates
+            </button>
+          )}
+        </div>
+        <p className="history-explanation">
+          Dates are inclusive. Recent windows use each player’s latest recorded
+          games inside the date range, not calendar weeks. Missing games are not
+          counted as zero. Open a player for exact dates and percentages.
+        </p>
         {error || statusError ? (
           <div className="table-state" role="alert">
             <p>{error || "Couldn’t load refresh status."}</p>
@@ -492,8 +691,10 @@ export default function NflResearch() {
         ) : (
           <>
             <div className="result-meta">
-              {page.total.toLocaleString()} players · Totals across recorded
-              logs
+              {page.total.toLocaleString()} players ·{" "}
+              {basis === "averages"
+                ? "Averages per recorded game"
+                : "Totals across recorded logs"}
             </div>
             <div className="table-scroll">
               <table className="research-table">
@@ -559,15 +760,31 @@ export default function NflResearch() {
                       <td>
                         {p.team} <span className="position">{p.position}</span>
                       </td>
-                      <td>{p.logs}</td>
+                      <td
+                        title={`${p.period_start || ""} to ${p.period_end || ""}`}
+                      >
+                        {p.logs}
+                        {p.short_sample && (
+                          <span className="sample-badge">Short sample</span>
+                        )}
+                      </td>
                       {columns.map(([key]) => (
                         <td
                           key={key}
+                          title={
+                            p.coverage?.[key]
+                              ? `${p.coverage[key].observed}/${p.coverage[key].expected} recorded games have this metric`
+                              : "Coverage unavailable"
+                          }
                           className={
                             key === "fantasy_points_ppr" ? "ppr-value" : ""
                           }
                         >
-                          {value(p.stats[key])}
+                          {value(
+                            basis === "averages"
+                              ? p.averages?.[key]
+                              : p.stats[key],
+                          )}
                         </td>
                       ))}
                     </tr>
@@ -613,6 +830,9 @@ export default function NflResearch() {
           season={season}
           kind={kind}
           revision={revision}
+          history={history}
+          dateFrom={dateFrom}
+          dateTo={dateTo}
           close={() => setSelected(null)}
         />
       )}
