@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { getJson, type Player } from "./api";
+import { GameLogs } from "./NflResearch";
 
 export default function PlayerDetails({
   id,
@@ -12,6 +13,18 @@ export default function PlayerDetails({
   const [player, setPlayer] = useState<Player | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [gsis, setGsis] = useState<string | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    setGsis(null);
+    getJson<{ gsis_id: string | null }>(
+      `/api/v1/nfl/catalog/${encodeURIComponent(id)}`,
+      controller.signal,
+    )
+      .then((data) => setGsis(data.gsis_id || null))
+      .catch(() => {});
+    return () => controller.abort();
+  }, [id, attempt]);
 
   useEffect(() => {
     dialog.current?.showModal();
@@ -33,6 +46,7 @@ export default function PlayerDetails({
 
   return (
     <dialog
+      className={gsis ? "game-dialog" : ""}
       ref={dialog}
       aria-label="Player details"
       onCancel={onClose}
@@ -107,6 +121,21 @@ export default function PlayerDetails({
               Provider records are separate identities. The same player may
               appear from more than one source.
             </p>
+            {player.sport === "NFL" && (
+              <>
+                <a className="button" href="#nfl" onClick={onClose}>
+                  NFL season stats &amp; data refresh →
+                </a>
+                {gsis ? (
+                  <GameLogs gsis={gsis} kind="REG" />
+                ) : (
+                  <p className="coverage-note">
+                    No verified NFL statistics link is available yet. Explore
+                    NFL research to import data or find the source player.
+                  </p>
+                )}
+              </>
+            )}
           </>
         )}
       </div>

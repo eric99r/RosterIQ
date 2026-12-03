@@ -7,6 +7,7 @@ from app.db import build_engine, build_session_factory
 from app.health import router as health_router
 from app.identities.router import router as identities_router
 from app.imports.router import router as imports_router
+from app.nfl.router import router as nfl_router
 from app.players.router import router as players_router
 
 
@@ -25,6 +26,7 @@ def create_app() -> FastAPI:
     app.include_router(players_router, prefix="/api/v1")
     app.include_router(identities_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
+    app.include_router(nfl_router, prefix="/api/v1")
     return app
 
 

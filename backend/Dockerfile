@@ -5,7 +5,8 @@ COPY pyproject.toml ./
 COPY app ./app
 RUN --mount=type=secret,id=custom_ca --mount=type=cache,target=/root/.cache/pip \
     if [ -f /run/secrets/custom_ca ]; then export PIP_CERT=/run/secrets/custom_ca; fi; \
-    pip install . && useradd --create-home appuser
+    pip install . && useradd --create-home appuser && \
+    mkdir -p /home/appuser/.cache/rosteriq && chown -R appuser:appuser /home/appuser/.cache
 COPY alembic.ini ./
 COPY migrations ./migrations
 

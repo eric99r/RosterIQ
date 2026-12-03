@@ -28,6 +28,9 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: postgresql+psycopg://rosteriq:rosteriq@db:5432/rosteriq
+      NFL_SEASON: ${NFL_SEASON:-2026}
+    volumes:
+      - provider_cache:/home/appuser/.cache/rosteriq
     ports:
       - "127.0.0.1:8000:8000"
     depends_on:
@@ -53,3 +56,4 @@ services:
       retries: 3
 volumes:
   postgres_data:
+  provider_cache:
