@@ -69,14 +69,15 @@ they must not become numeric zero. Explicitly distinguish passing attempts, carr
 targets, receptions, and team denominators. Team/DST aggregates require a separately
 verified team-stat contract; individual defensive-player stats are not D/ST scores.
 
-**NBA (#10):** the candidate JSON contract uses `data` plus pagination `meta`;
-retain player/game IDs in their source namespace, game date/season/status, minutes,
-points/rebounds/assists/steals/blocks/turnovers and shooting makes/attempts. Minutes
-can have whole-minute or minute:second precision. No participation reason should be
-inferred from absent rows or zero minutes. A games endpoint supplies schedule context.
-Synthetic fixtures illustrate shape only; they are not verified provider observations.
-Revalidate live samples after access is configured. Full DNP/start-status support
-is an explicit gap, so the downstream issue must not silently claim it. [8]
+**NBA (#10), selected December 2:** SportsDataverse CSV rows retain exact ESPN
+athlete/game IDs, ending-year season, date, phase, team/opponent, minutes, core
+counts, shooting makes/attempts and explicit starter/DNP flags. RosterIQ translates
+the season to its starting year. Blank statistics/participation remain unknown;
+anonymous athlete rows are counted and excluded. Do not infer DNP from missing
+rows or use reason text to override participation flags. Future schedules and
+postponed/cancelled status require another dataset. The older BALLDONTLIE JSON
+fixtures are retained as explicitly synthetic candidate examples, not the selected
+live ingestion contract. See the [verified source notes](../architecture/nba-research.md).
 
 ## Coverage gates
 

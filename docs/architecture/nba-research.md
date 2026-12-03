@@ -18,7 +18,7 @@ Actual downloaded files validated in Linux:
 | --- | --- | --- | --- |
 | 2024 | 2023 (2023–24) | 34,867 | 2023-10-24 through 2024-06-17 |
 | 2025 | 2024 (2024–25) | 35,091 | 2024-10-22 through 2025-06-22 |
-| 2026 | 2025 (2025–26) | 34,680 | Full permitted season snapshot validated |
+| 2026 | 2025 (2025–26) | 34,680 | 2025-10-21 through 2026-06-13 |
 | 2027 | 2026 (2026–27) | 8,205 | 2026-10-20 through 2026-12-01 |
 
 The current sample includes 6,891 played records and 1,314 explicit DNP records.
