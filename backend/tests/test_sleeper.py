@@ -96,7 +96,12 @@ def test_download_validates_before_replacing_cache(tmp_path):
     assert json.loads(path.read_text()) == catalog()
 
 
-def test_cli_missing_snapshot_returns_failure(tmp_path, monkeypatch, capsys):
+def test_cli_missing_snapshot_returns_failure(tmp_path, monkeypatch, capsys, client):
+    monkeypatch.setattr(
+        import_players,
+        "build_session_factory",
+        lambda engine: contextmanager(client.app.dependency_overrides[get_session]),
+    )
     activity = tmp_path / "activity.csv"
     activity.write_text("gsis_id,last_season\nx,2026\n")
     monkeypatch.setattr(

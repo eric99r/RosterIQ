@@ -57,6 +57,40 @@ def test_import_history_migration_preserves_catalog():
             """),
                 {"id": uuid4()},
             )
+        migrate("upgrade", "0004")
+        with engine.begin() as connection:
+            identity = connection.scalar(text("SELECT id FROM provider_identities LIMIT 1"))
+            connection.execute(
+                text(
+                    "INSERT INTO nfl_athletes (gsis_id, identity_id, name) "
+                    "VALUES ('00-test', :id, 'Example')"
+                ),
+                {"id": identity},
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO nfl_games (game_id, season, season_type, week, "
+                    "gameday, home_team, away_team) VALUES "
+                    "('2026_01_KC_BAL', 2026, 'REG', 1, '2026-09-10', 'BAL', 'KC')"
+                )
+            )
+            connection.execute(
+                text(
+                    "INSERT INTO nfl_logs (gsis_id, game_id, season, season_type, "
+                    "week, team, opponent, position, stats) VALUES "
+                    "('00-test', '2026_01_KC_BAL', 2026, 'REG', 1, 'KC', 'BAL', 'QB', '{}')"
+                )
+            )
+            assert connection.scalar(text("SELECT count(*) FROM import_runs")) == 1
+        migrate("downgrade", "0003")
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM import_runs")) == 1
+            assert connection.scalar(text("SELECT count(*) FROM provider_identities")) == len(
+                before
+            )
+        migrate("upgrade", "0004")
+        with engine.connect() as connection:
+            assert connection.scalar(text("SELECT count(*) FROM nfl_logs")) == 0
         migrate("downgrade", "0002")
         migrate("upgrade", "0003")
         with engine.connect() as connection:

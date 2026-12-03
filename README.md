@@ -1,5 +1,43 @@
 # RosterIQ
 
+## NFL research and game logs
+
+Open **NFL research** in the sidebar (or `http://localhost:3000/#nfl`). Select a
+season, regular season/postseason, position, or player name. Click a column to sort
+season totals and a player to open weekly game logs. Verified catalog profiles also
+show their current-season logs. The interface uses a responsive navy/teal theme.
+
+**Force refresh NFL data** downloads the selected season's latest nflverse weekly
+stats and nfldata schedule. It shows progress, the last successful refresh, source
+fetch time, and latest game date in the feed. Failures preserve previous data and
+the last successful timestamp. Overlapping refreshes return 409; repeat attempts
+within one minute return 429. Nothing runs on a timer or in a queue.
+
+Supported seasons start at 2023 and end at `NFL_SEASON` (default 2026); set that
+environment variable at the new season boundary. Historical seasons load on demand
+using the same button. Refreshing a season is atomic and handles source corrections.
+Anonymous source rows are excluded and counted in import history. Missing stats
+remain missing; absent logs do not prove a bye, DNP, or zero production.
+
+New API endpoints: `GET /api/v1/nfl/status`, `GET /api/v1/nfl/players`,
+`GET /api/v1/nfl/players/{gsis_id}/games`, `GET /api/v1/nfl/catalog/{player_id}`,
+and `POST /api/v1/nfl/refresh?season=2026` with header `X-RosterIQ-Refresh: 1`.
+The first three accept `season`; players/games accept `season_type=REG|POST`.
+Player totals support `q`, `position`, `sort`, `direction`, `limit`, and `offset`.
+
+Rebuild both images and run `docker compose up -d` to apply migrations 0003/0004
+and start the app. The application remains bound to localhost and has no user
+authentication; add authorization before exposing refresh operations publicly.
+On a custom-CA network, mount the CA read-only into the API container and set
+`SSL_CERT_FILE` to its container path. Do not disable TLS verification. The existing
+build secret configures image builds only, not runtime provider downloads.
+
+Data: [nflverse](https://github.com/nflverse/nflverse-data) under CC BY 4.0 and
+[nfldata / Lee Sharpe](https://github.com/nflverse/nfldata). RosterIQ normalizes
+weekly records and aggregates totals. PPR is source-provided scoring, not a personal
+league formula. Team denominators, D/ST scores, participation reasons, and in-season
+routes remain outside this baseline. See [design notes](docs/architecture/nfl-research.md).
+
 An NFL/NBA fantasy analytics learning project: a React/TypeScript player catalog,
 FastAPI modular monolith, and PostgreSQL. Frontend and backend live in one repository
 but remain separate applications, dependencies, images, and check suites.
