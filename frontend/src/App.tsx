@@ -2,16 +2,27 @@ import { useEffect, useState } from "react";
 import { getJson, listPlayers, type PlayerPage, type Sport } from "./api";
 import PlayerDetails from "./PlayerDetails";
 import NflResearch from "./NflResearch";
+import NbaResearch from "./NbaResearch";
 
 const format = (value: number) => value.toLocaleString();
 
 export default function App() {
   const [view, setView] = useState(
-    window.location.hash === "#nfl" ? "nfl" : "catalog",
+    window.location.hash === "#nba"
+      ? "nba"
+      : window.location.hash === "#nfl"
+        ? "nfl"
+        : "catalog",
   );
   useEffect(() => {
     const change = () =>
-      setView(window.location.hash === "#nfl" ? "nfl" : "catalog");
+      setView(
+        window.location.hash === "#nba"
+          ? "nba"
+          : window.location.hash === "#nfl"
+            ? "nfl"
+            : "catalog",
+      );
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
@@ -145,6 +156,13 @@ export default function App() {
               <span aria-hidden="true">⌘</span> API reference{" "}
               <span className="nav-arrow">↗</span>
             </a>
+            <a
+              className={`nav-item ${view === "nba" ? "active" : ""}`}
+              href="#nba"
+              aria-current={view === "nba" ? "page" : undefined}
+            >
+              NBA research <span className="nav-arrow">↗</span>
+            </a>
           </nav>
         </div>
         <div className="sidebar-note">
@@ -165,7 +183,11 @@ export default function App() {
           <span>
             Workspace <span className="breadcrumb-separator">/</span>{" "}
             <strong>
-              {view === "nfl" ? "NFL research" : "Player catalog"}
+              {view === "nba"
+                ? "NBA research"
+                : view === "nfl"
+                  ? "NFL research"
+                  : "Player catalog"}
             </strong>
           </span>
           <span className={`connection ${ready}`} role="status">
@@ -178,7 +200,9 @@ export default function App() {
           </span>
         </header>
         <main id="main">
-          {view === "nfl" ? (
+          {view === "nba" ? (
+            <NbaResearch />
+          ) : view === "nfl" ? (
             <NflResearch />
           ) : (
             <>

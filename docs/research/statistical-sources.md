@@ -12,12 +12,12 @@ Four public CSV endpoints returned readable records in bounded live probes on th
 review date. This validates schema/access for the sampled files, not every season
 or every player's coverage. No subscription or key was used.
 
-For NBA, prefer the **BALLDONTLIE documented API contract** if the user elects to
-fund player-stat access. Its free tier is insufficient for game logs. No account,
-key, trial, or subscription was created. **RIQ-10 needs an access decision:**
-authorize an NBA ALL-STAR plan/key, supply a licensed equivalent, or proceed with
-explicitly labeled synthetic fixtures until a usable source is selected. Do not
-substitute undocumented scraping or promise free advanced tracking coverage.
+**December 2 update: select SportsDataverse/hoopR public NBA player box-score
+CSV releases**, sourced from ESPN, for the free baseline. The user requested a
+verified free source first. Current and cutoff-season files downloaded and passed
+normalization in Linux without credentials. See [NBA ingestion](../architecture/nba-research.md)
+for evidence, season mapping, participation semantics, attribution and limitations.
+BALLDONTLIE remains an unselected paid alternative; no subscription was created.
 
 ## Candidate comparison
 
@@ -69,14 +69,15 @@ they must not become numeric zero. Explicitly distinguish passing attempts, carr
 targets, receptions, and team denominators. Team/DST aggregates require a separately
 verified team-stat contract; individual defensive-player stats are not D/ST scores.
 
-**NBA (#10):** the candidate JSON contract uses `data` plus pagination `meta`;
-retain player/game IDs in their source namespace, game date/season/status, minutes,
-points/rebounds/assists/steals/blocks/turnovers and shooting makes/attempts. Minutes
-can have whole-minute or minute:second precision. No participation reason should be
-inferred from absent rows or zero minutes. A games endpoint supplies schedule context.
-Synthetic fixtures illustrate shape only; they are not verified provider observations.
-Revalidate live samples after access is configured. Full DNP/start-status support
-is an explicit gap, so the downstream issue must not silently claim it. [8]
+**NBA (#10), selected December 2:** SportsDataverse CSV rows retain exact ESPN
+athlete/game IDs, ending-year season, date, phase, team/opponent, minutes, core
+counts, shooting makes/attempts and explicit starter/DNP flags. RosterIQ translates
+the season to its starting year. Blank statistics/participation remain unknown;
+anonymous athlete rows are counted and excluded. Do not infer DNP from missing
+rows or use reason text to override participation flags. Future schedules and
+postponed/cancelled status require another dataset. The older BALLDONTLIE JSON
+fixtures are retained as explicitly synthetic candidate examples, not the selected
+live ingestion contract. See the [verified source notes](../architecture/nba-research.md).
 
 ## Coverage gates
 
@@ -85,8 +86,9 @@ is an explicit gap, so the downstream issue must not silently claim it. [8]
 | NFL weekly passing/rushing/receiving and basic opportunity | Supported by sampled baseline; validate each imported season |
 | NFL snaps | Supported separately; crosswalk and upstream completeness required |
 | NFL current-season routes/participation | Unavailable in selected in-season baseline; postseason participation is delayed |
-| NBA core logs/schedule | Documented candidate; access decision pending |
-| NBA starts and DNP reasons | Not established by selected candidate; expose unknown |
+| NBA core logs | SportsDataverse public CSV selected; bounded live downloads verified December 2 |
+| NBA future schedule | Separate feed still needed; box scores only cover recorded games |
+| NBA starts and DNP reasons | Preserve explicit flags; absent flags remain unknown; reason only shown for explicit DNP |
 | Tracking, touches, potential assists, route-derived metrics | Requires separately verified endpoint/tier; outside baseline |
 | Injuries | Separate dated feed required; historical NFL loader exists but current-season availability is not verified here [14] |
 | Ownership percentages and league availability | Not supplied by these statistical contracts; provider/league-specific MVP 3 work |

@@ -1,0 +1,33 @@
+from datetime import date
+from uuid import UUID
+
+from sqlalchemy import JSON, ForeignKey, Index, String
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db import Base
+
+
+class NbaAthlete(Base):
+    __tablename__ = "nba_athletes"
+
+    espn_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    identity_id: Mapped[UUID] = mapped_column(ForeignKey("provider_identities.id"), unique=True)
+    name: Mapped[str] = mapped_column(String(150))
+
+
+class NbaLog(Base):
+    __tablename__ = "nba_logs"
+    __table_args__ = (Index("ix_nba_logs_season_type", "season", "season_type"),)
+
+    espn_id: Mapped[str] = mapped_column(ForeignKey("nba_athletes.espn_id"), primary_key=True)
+    game_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    season: Mapped[int]
+    season_type: Mapped[str] = mapped_column(String(4))
+    gameday: Mapped[date]
+    team: Mapped[str] = mapped_column(String(10))
+    opponent: Mapped[str] = mapped_column(String(10))
+    position: Mapped[str] = mapped_column(String(10))
+    did_not_play: Mapped[bool | None]
+    starter: Mapped[bool | None]
+    reason: Mapped[str | None] = mapped_column(String(250))
+    stats: Mapped[dict] = mapped_column(JSON)

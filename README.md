@@ -1,5 +1,12 @@
 # RosterIQ
 
+NBA research is available at `http://localhost:3000/#nba`: free SportsDataverse/
+hoopR ESPN box scores, season totals and per-played-game averages, last 3/5 games,
+date filters, game logs, and force refresh with last-success timestamps. The initial
+history window is 2023–24 through 2026–27 (`NBA_SEASON=2026`, starting year).
+See [NBA source and design notes](docs/architecture/nba-research.md) for attribution,
+participation rules, validation evidence and limitations.
+
 ## NFL research and game logs
 
 Open **NFL research** in the sidebar (or `http://localhost:3000/#nfl`). Select a

@@ -1,0 +1,88 @@
+from typing import Annotated, Literal
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+
+from app.core.config import get_settings
+from app.nba import service
+from app.nba.provider import METRICS
+from app.nfl.router import Database, HistoryWindow
+
+router = APIRouter(prefix="/nba", tags=["NBA research"])
+
+
+def selected_season(season: int | None = None):
+    value = season if season is not None else get_settings().nba_season
+    if value not in service.seasons():
+        raise HTTPException(422, "NBA season is outside the supported history window")
+    return value
+
+
+Season = Annotated[int, Depends(selected_season)]
+
+
+@router.get("/status")
+def status(session: Database, season: Season):
+    return service.status(session, season)
+
+
+@router.post("/refresh")
+def refresh(
+    request: Request, season: Season, x_rosteriq_refresh: Annotated[str | None, Header()] = None
+):
+    if x_rosteriq_refresh != "1":
+        raise HTTPException(400, "Refresh requires the application request header")
+    try:
+        return service.refresh(request.app.state.session_factory, season)
+    except service.RefreshBusy:
+        raise HTTPException(409, "A refresh is already running") from None
+    except service.RefreshCooldown:
+        raise HTTPException(
+            429, "Wait one minute between refresh attempts", headers={"Retry-After": "60"}
+        ) from None
+    except service.RefreshFailed:
+        raise HTTPException(503, "Refresh failed. Previous data is retained.") from None
+
+
+@router.get("/players")
+def players(
+    session: Database,
+    season: Season,
+    history: HistoryWindow,
+    season_type: Literal["REG", "POST"] = "REG",
+    q: Annotated[str, Query(max_length=150)] = "",
+    position: Annotated[str, Query(max_length=10)] = "",
+    sort: str = "points",
+    direction: Literal["asc", "desc"] = "desc",
+    limit: Annotated[int, Query(ge=1, le=100)] = 20,
+    offset: Annotated[int, Query(ge=0)] = 0,
+    basis: Literal["totals", "averages"] = "averages",
+):
+    if sort not in (*METRICS, "name"):
+        raise HTTPException(422, "Unknown sort metric")
+    return service.summaries(
+        session,
+        season,
+        season_type,
+        q.strip(),
+        position,
+        sort,
+        direction,
+        limit,
+        offset,
+        history,
+        basis,
+    )
+
+
+@router.get("/players/{espn_id}/games")
+def games(
+    espn_id: str,
+    session: Database,
+    season: Season,
+    history: HistoryWindow,
+    season_type: Literal["REG", "POST"] = "REG",
+):
+    result = service.game_logs(session, espn_id, season, season_type, history)
+    if result is None:
+        raise HTTPException(404, "NBA statistical player not found")
+    return result
