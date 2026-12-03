@@ -1,0 +1,10 @@
+{
+  "description": "Synthetic, hand-calculated NBA examples. Oldest first; first three are baseline, final three recent. Minutes and points are per game.",
+  "examples": [
+    {"name": "hot_scoring", "minutes": [20,20,20,20,20,20], "points": [10,10,10,20,20,20], "role": "steady", "production": "rising", "role_delta": 0, "production_delta": 10, "production_relative": 100},
+    {"name": "more_opportunity", "minutes": [20,20,20,30,30,30], "points": [10,10,10,10,10,10], "role": "rising", "production": "steady", "role_delta": 10, "production_delta": 0, "production_relative": 0},
+    {"name": "less_opportunity", "minutes": [30,30,30,20,20,20], "points": [20,20,20,10,10,10], "role": "falling", "production": "falling", "role_delta": -10, "production_delta": -10, "production_relative": -50},
+    {"name": "missing_role", "minutes": [20,20,20,30,null,30], "points": [10,10,10,20,20,20], "role": "insufficient_evidence", "production": "rising", "role_delta": null, "production_delta": 10, "production_relative": 100},
+    {"name": "zero_baseline", "minutes": [0,0,0,10,10,10], "points": [0,0,0,10,10,10], "role": "rising", "production": "rising", "role_delta": 10, "production_delta": 10, "production_relative": null}
+  ]
+}
