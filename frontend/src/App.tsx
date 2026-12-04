@@ -3,26 +3,21 @@ import { getJson, listPlayers, type PlayerPage, type Sport } from "./api";
 import PlayerDetails from "./PlayerDetails";
 import NflResearch from "./NflResearch";
 import NbaResearch from "./NbaResearch";
+import Trends from "./Trends";
+
+const currentView = () => {
+  const hash = window.location.hash.slice(1);
+  return ["nba", "nfl", "trends", "trends-nba", "trends-nfl"].includes(hash)
+    ? hash
+    : "catalog";
+};
 
 const format = (value: number) => value.toLocaleString();
 
 export default function App() {
-  const [view, setView] = useState(
-    window.location.hash === "#nba"
-      ? "nba"
-      : window.location.hash === "#nfl"
-        ? "nfl"
-        : "catalog",
-  );
+  const [view, setView] = useState(currentView);
   useEffect(() => {
-    const change = () =>
-      setView(
-        window.location.hash === "#nba"
-          ? "nba"
-          : window.location.hash === "#nfl"
-            ? "nfl"
-            : "catalog",
-      );
+    const change = () => setView(currentView());
     window.addEventListener("hashchange", change);
     return () => window.removeEventListener("hashchange", change);
   }, []);
@@ -119,7 +114,7 @@ export default function App() {
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main">
-        Skip to player catalog
+        Skip to main content
       </a>
       <aside className="sidebar">
         <a href="/" className="brand" aria-label="RosterIQ home">
@@ -131,6 +126,13 @@ export default function App() {
         <div className="sidebar-body">
           <p className="nav-label">WORKSPACE</p>
           <nav aria-label="Main navigation">
+            <a
+              className={`nav-item ${view.startsWith("trends") ? "active" : ""}`}
+              href="#trends"
+              aria-current={view.startsWith("trends") ? "page" : undefined}
+            >
+              Player trends <span className="nav-arrow">↗</span>
+            </a>
             <a
               className={`nav-item ${view === "catalog" ? "active" : ""}`}
               href="#main"
@@ -183,11 +185,13 @@ export default function App() {
           <span>
             Workspace <span className="breadcrumb-separator">/</span>{" "}
             <strong>
-              {view === "nba"
-                ? "NBA research"
-                : view === "nfl"
-                  ? "NFL research"
-                  : "Player catalog"}
+              {view.startsWith("trends")
+                ? "Player trends"
+                : view === "nba"
+                  ? "NBA research"
+                  : view === "nfl"
+                    ? "NFL research"
+                    : "Player catalog"}
             </strong>
           </span>
           <span className={`connection ${ready}`} role="status">
@@ -200,7 +204,12 @@ export default function App() {
           </span>
         </header>
         <main id="main">
-          {view === "nba" ? (
+          {view.startsWith("trends") ? (
+            <Trends
+              key={view}
+              initialSport={view === "trends-nfl" ? "NFL" : "NBA"}
+            />
+          ) : view === "nba" ? (
             <NbaResearch />
           ) : view === "nfl" ? (
             <NflResearch />
