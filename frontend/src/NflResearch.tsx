@@ -459,6 +459,9 @@ export default function NflResearch() {
         <div>
           <p className="eyebrow">NFL · PLAYER INTELLIGENCE</p>
           <h1>Find your next edge.</h1>
+          <a className="trend-entry" href="#trends-nfl">
+            Explore rising & falling players ↗
+          </a>
           <p className="intro">
             Season production. Weekly opportunity. Every game in context.
           </p>

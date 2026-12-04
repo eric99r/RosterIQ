@@ -2,8 +2,9 @@
 
 `GET /api/v1/trends?sport=NBA` (or `NFL`) compares non-overlapping historical
 observations. It reads the existing logs; no migration, refresh job, Redis or queue
-is introduced. The UI for this evidence is RIQ-14. Explore this endpoint now in
-`http://localhost:8000/docs`.
+is introduced. The RIQ-14 UI is at `http://localhost:3000/#trends`; the sidebar and
+both sport research pages link to it. The sport-specific entry URLs are
+`/#trends-nba` and `/#trends-nfl`. Explore the API in `http://localhost:8000/docs`.
 
 ## Windows and samples
 
@@ -111,3 +112,31 @@ minimums, position changes, inclusive as-of boundaries, corrections, filters and
 pagination. Run focused tests in the existing Linux checks image during edits,
 then the full backend pipeline once before delivery. No live provider calls are
 needed for trend calculations or tests.
+
+## Research UI — RIQ-14
+
+The standalone page requires no fantasy profile. Choose a sport, season, phase,
+position and comparison preset (3/3, 3/5 or 5/10). Direction filters apply to the
+selected opportunity/production dimension, while every card still shows both.
+Sorting and pagination use the backend's calculated results. Changing sport resets
+incompatible positions and restores its default window; other filters reset paging.
+
+Cards show recent/baseline averages, absolute changes, sample counts, and readable
+threshold or missing-evidence reasons. Missing averages display an em dash; zero
+is preserved. Source age, latest import outcome and last successful refresh stay
+separate. A failed refresh never masquerades as a fresh success.
+
+The native dialog supports Escape, focus containment and return to the invoking
+button. It fetches the player's season logs, then matches only the game IDs in the
+returned recent/baseline windows. It never constructs comparison windows in the
+browser. Removed/unavailable source games display missing rows. Source corrections
+between the two reads can change the log values; the dialog explains that trends
+should be reloaded after source refresh. Immutable point-in-time snapshots remain
+future work.
+
+This view uses existing log APIs; #20 remains open for its broader opponent/status
+filters, game-log pagination and schedule coverage. No backend or database changes
+are required for RIQ-14. React tests cover query filters, paging reset, null/zero,
+disjoint log membership, insufficient history, errors/retry and focus restoration.
+Chromium checks standalone and research-page navigation, desktop/mobile layout and
+real imported evidence. No provider network calls are made by these tests.

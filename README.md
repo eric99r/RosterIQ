@@ -3,8 +3,11 @@
 Explainable NBA/NFL trend evidence is available at `/api/v1/trends?sport=NBA`
 and `/api/v1/trends?sport=NFL`. It separates opportunity and production changes,
 uses non-overlapping windows, and reports insufficient samples explicitly.
-See [trend rules and examples](docs/architecture/trends.md). The trend UI is a
-separate next step; try the API through `http://localhost:8000/docs`.
+Open `http://localhost:3000/#trends` for rising/falling views, sport/position/window
+filters, source freshness, and the exact games behind each comparison. NBA and NFL
+research pages link directly to their sport's trend view. See
+[trend rules and examples](docs/architecture/trends.md), or try the API through
+`http://localhost:8000/docs`.
 
 NBA research is available at `http://localhost:3000/#nba`: free SportsDataverse/
 hoopR ESPN box scores, season totals and per-played-game averages, last 3/5 games,

@@ -177,6 +177,9 @@ export default function NbaResearch() {
         <div>
           <p className="eyebrow">NBA RESEARCH</p>
           <h1>Numbers behind the game</h1>
+          <a className="trend-entry" href="#trends-nba">
+            Explore rising & falling players ↗
+          </a>
           <p>Box scores, shooting efficiency, and recent performance.</p>
         </div>
         <button

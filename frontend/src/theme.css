@@ -1,4 +1,126 @@
 /* RosterIQ research theme: navy surfaces, teal actions, readable dense statistics. */
+.trend-entry {
+  display: inline-block;
+  color: #78f1d1;
+  margin: 10px 0;
+  font-size: 13px;
+}
+.trend-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 24px;
+}
+.trend-tabs [aria-pressed="true"] {
+  background: #184b48;
+  border-color: #5de3bd;
+  color: #b1ffe9;
+}
+.trend-filters {
+  padding: 0 0 20px;
+}
+.trend-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.trend-card {
+  background: #172432;
+  border: 1px solid #34465e;
+  border-radius: 12px;
+  padding: 20px;
+  min-width: 0;
+}
+.trend-card-heading,
+.trend-change > div:first-child {
+  display: flex;
+  justify-content: space-between;
+  align-items: start;
+  gap: 12px;
+}
+.trend-card h2 {
+  font-size: 18px;
+  margin: 0;
+}
+.trend-card h3 {
+  font-size: 13px;
+  margin: 0;
+}
+.trend-card p {
+  color: #a9bbd0;
+  font-size: 12px;
+  line-height: 1.6;
+}
+.trend-badge {
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 5px;
+  background: #26384b;
+  color: #d0def0;
+}
+.trend-badge.rising {
+  background: #17473e;
+  color: #91f7d5;
+}
+.trend-badge.falling {
+  background: #492c3b;
+  color: #ffb2cc;
+}
+.trend-badge.insufficient_evidence {
+  background: #463d2b;
+  color: #f5d48f;
+}
+.trend-change {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #34465e;
+}
+.trend-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.trend-values span {
+  color: #a9bbd0;
+  font-size: 11px;
+}
+.trend-values strong {
+  display: block;
+  color: #e4f0fc;
+  font-size: 23px;
+  margin-top: 6px;
+}
+.trend-reason {
+  min-height: 38px;
+}
+.trend-comparisons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+}
+.trend-dialog p {
+  color: #a9bbd0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 900px) {
+  .trend-grid,
+  .trend-comparisons {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .trend-card {
+    padding: 15px;
+  }
+  .trend-card-heading {
+    flex-wrap: wrap;
+  }
+  .trend-values strong {
+    font-size: 20px;
+  }
+}
 .history-cards {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
