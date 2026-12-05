@@ -10,6 +10,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import get_settings
+from app.core.game_research import LogFilters, matches, nfl_status, schedule_context
 from app.identities.models import ProviderIdentity
 from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import resolve_identity
@@ -260,7 +261,9 @@ def summaries(
     }
 
 
-def game_logs(session, gsis_id: str, season: int, kind: str, window: Window = Window()):
+def game_logs(
+    session, gsis_id: str, season: int, kind: str, window: Window = Window(), filters=LogFilters()
+):
     athlete = session.get(NflAthlete, gsis_id)
     if athlete is None:
         return None
@@ -275,7 +278,13 @@ def game_logs(session, gsis_id: str, season: int, kind: str, window: Window = Wi
         )
         .order_by(NflGame.gameday.desc(), NflGame.game_id.desc())
     ).all()
-    records = window.select(records)
+    records = window.select(
+        [
+            (log, game)
+            for log, game in records
+            if matches(log, nfl_status(game), "recorded", filters)
+        ]
+    )
     return {
         "gsis_id": gsis_id,
         "name": athlete.name,
@@ -285,6 +294,20 @@ def game_logs(session, gsis_id: str, season: int, kind: str, window: Window = Wi
         "summary": aggregate(records, window),
         "selection": window.describe(),
         "source": "nflverse",
+        "source_status": freshness(
+            session, source="nflverse", dataset="weekly_stats", scope=str(season)
+        ),
+        "total": len(records),
+        "limit": filters.limit,
+        "offset": filters.offset,
+        "summary_scope": "all matching selected records before pagination",
+        "schedule": schedule_context(
+            session, "NFL", gsis_id, season, kind, datetime.now(UTC).date()
+        ),
+        "corrections": (
+            "Current corrected snapshot; last successful run identifies the version. "
+            "No per-stat revision history."
+        ),
         "last_successful_run": freshness(
             session, source="nflverse", dataset="weekly_stats", scope=str(season)
         )["last_successful_run"],
@@ -299,8 +322,10 @@ def game_logs(session, gsis_id: str, season: int, kind: str, window: Window = Wi
                 "stats": log.stats,
                 "home_score": game.home_score,
                 "away_score": game.away_score,
+                "game_status": nfl_status(game),
+                "participation": "recorded",
             }
-            for log, game in records
+            for log, game in records[filters.offset : filters.offset + filters.limit]
         ],
     }
 

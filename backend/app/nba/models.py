@@ -31,3 +31,16 @@ class NbaLog(Base):
     starter: Mapped[bool | None]
     reason: Mapped[str | None] = mapped_column(String(250))
     stats: Mapped[dict] = mapped_column(JSON)
+
+
+class NbaGame(Base):
+    __tablename__ = "nba_games"
+
+    game_id: Mapped[str] = mapped_column(String(100), primary_key=True)
+    season: Mapped[int] = mapped_column(index=True)
+    season_type: Mapped[str] = mapped_column(String(4))
+    gameday: Mapped[date]
+    home_team: Mapped[str] = mapped_column(String(10))
+    away_team: Mapped[str] = mapped_column(String(10))
+    status: Mapped[str] = mapped_column(String(20))
+    source_status: Mapped[str] = mapped_column(String(100))

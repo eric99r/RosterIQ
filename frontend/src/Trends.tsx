@@ -132,6 +132,8 @@ function Evidence({
       date_to: asOf,
       window: "season",
     });
+    params.set("limit", "100");
+    for (const id of [...trend.recent_window.game_ids, ...trend.baseline_window.game_ids]) params.append("game_id", id);
     getJson<{ items: Log[] }>(
       `/api/v1/${sport.toLowerCase()}/players/${encodeURIComponent(trend.provider_player_id)}/games?${params}`,
       controller.signal,
@@ -141,7 +143,7 @@ function Evidence({
         if (!controller.signal.aborted) setError(true);
       });
     return () => controller.abort();
-  }, [trend.provider_player_id, sport, season, phase, asOf, retry]);
+  }, [trend, sport, season, phase, asOf, retry]);
   const fields = [
     ...new Set([...trend.role.fields, ...trend.production.fields]),
   ];

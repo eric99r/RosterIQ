@@ -16,7 +16,9 @@ test("NBA research supports imported logs and mobile layout", async ({
       .getByRole("button", { name: data.items[0].name, exact: true })
       .click();
     await expect(
-      page.getByRole("region", { name: "NBA game logs" }).getByRole("table"),
+      page
+        .getByRole("region", { name: "NBA game logs" })
+        .getByRole("table", { name: /Game logs for/ }),
     ).toBeVisible();
   } else
     await expect(

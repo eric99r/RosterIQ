@@ -1,3 +1,4 @@
+import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useState } from "react";
 import { getJson } from "./api";
 
@@ -32,20 +33,6 @@ interface Status {
   } | null;
   latest_run: { effective_status: string } | null;
 }
-interface Logs {
-  name: string;
-  summary: Summary;
-  items: {
-    game_id: string;
-    gameday: string;
-    team: string;
-    opponent: string;
-    did_not_play: boolean | null;
-    starter: boolean | null;
-    reason: string | null;
-    stats: Stats;
-  }[];
-}
 const columns = [
   ["minutes", "MIN"],
   ["points", "PTS"],
@@ -76,10 +63,10 @@ export default function NbaResearch() {
     null,
   );
   const [selected, setSelected] = useState<string | null>(null);
-  const [logs, setLogs] = useState<Logs | null>(null);
+
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
-  const [logError, setLogError] = useState("");
+
   const [refreshing, setRefreshing] = useState(false);
   const params = new URLSearchParams({
     season_type: kind,
@@ -130,23 +117,6 @@ export default function NbaResearch() {
       controller.abort();
     };
   }, [search, revision, invalid]);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLogs(null);
-    setLogError("");
-    if (selected && !invalid)
-      getJson<Logs>(
-        `/api/v1/nba/players/${encodeURIComponent(selected)}/games?${search}`,
-        controller.signal,
-      )
-        .then(setLogs)
-        .catch(() => {
-          if (!controller.signal.aborted)
-            setLogError("Could not load game logs.");
-        });
-    return () => controller.abort();
-  }, [selected, search, revision, invalid]);
-
   async function refresh() {
     setRefreshing(true);
     setRefreshError("");
@@ -413,58 +383,20 @@ export default function NbaResearch() {
       )}
       {selected && (
         <section aria-label="NBA game logs" className="history-explanation">
-          <button onClick={() => setSelected(null)}>Close game logs</button>
-          {logError && <p role="alert">{logError}</p>}
-          {!logs && !logError && !invalid && (
-            <p role="status">Loading game logs…</p>
-          )}
-          {logs && (
-            <>
-              <h2>{logs.name}</h2>
-              <p>
-                {logs.summary.logs} played records ·{" "}
-                {logs.summary.period_start ?? "—"} through{" "}
-                {logs.summary.period_end ?? "—"}. Full-season logs include
-                explicit DNPs; recent windows show played games only.
-              </p>
-              <div className="table-scroll">
-                <table className="research-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>Opponent</th>
-                      <th>Participation</th>
-                      {columns.map(([key, label]) => (
-                        <th key={key}>{label}</th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {logs.items.map((log) => (
-                      <tr key={log.game_id}>
-                        <td>{log.gameday}</td>
-                        <td>
-                          {log.team} vs {log.opponent}
-                        </td>
-                        <td>
-                          {log.did_not_play === true
-                            ? `DNP${log.reason ? `: ${log.reason}` : ""}`
-                            : log.did_not_play === false
-                              ? log.starter
-                                ? "Starter"
-                                : "Played"
-                              : "Unknown"}
-                        </td>
-                        {columns.map(([key]) => (
-                          <td key={key}>{value(log.stats[key])}</td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          )}
+          <button className="button" onClick={() => setSelected(null)}>
+            Close game logs
+          </button>
+          <GameLogExplorer
+            key={[selected, season, kind, windowName, from, through].join(":")}
+            sport="NBA"
+            player={selected}
+            season={season}
+            phase={kind}
+            history={windowName}
+            dateFrom={from}
+            dateTo={through}
+            revision={revision}
+          />
         </section>
       )}
       <p className="research-note">

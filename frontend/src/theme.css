@@ -1,4 +1,5 @@
 /* RosterIQ research theme: navy surfaces, teal actions, readable dense statistics. */
+.log-filters { padding-left: 0; padding-right: 0; }
 .trend-entry {
   display: inline-block;
   color: #78f1d1;

@@ -8,8 +8,9 @@ from sqlalchemy import func, select
 from app.db import get_session
 from app.imports.models import ImportRun, RunStatus
 from app.nba import service
-from app.nba.models import NbaLog
+from app.nba.models import NbaGame, NbaLog
 from app.nba.provider import METRICS, normalize
+from app.nba.schedule import normalize_schedule
 
 
 def snapshot(rows):
@@ -18,6 +19,29 @@ def snapshot(rows):
     writer.writeheader()
     writer.writerows(rows)
     return output.getvalue().encode()
+
+
+@pytest.fixture(autouse=True)
+def schedule_source(monkeypatch):
+    monkeypatch.setattr(
+        service,
+        "fetch_schedule",
+        lambda season: snapshot(
+            [
+                {
+                    "game_id": f"g{i}",
+                    "season": str(season + 1),
+                    "season_type": "2",
+                    "game_date": f"{season}-10-{18 + i * 2}",
+                    "home_abbreviation": "BOS",
+                    "away_abbreviation": "NY",
+                    "status_type_name": "STATUS_FINAL",
+                    "status_type_completed": "true",
+                }
+                for i in range(1, 4)
+            ]
+        ),
+    )
 
 
 def observations():
@@ -178,3 +202,102 @@ def test_history_boundary_and_validation(client, factory, monkeypatch):
     service._refresh(factory, 2026)
     with pytest.raises(service.RefreshCooldown):
         service.refresh(factory, 2026)
+
+
+def test_paginated_logs_status_opponent_and_exact_evidence(client, factory, monkeypatch):
+    monkeypatch.setattr(service, "fetch", lambda season: snapshot(observations()))
+    service._refresh(factory, 2026)
+    url = "/api/v1/nba/players/001/games"
+    first = client.get(url + "?limit=1").json()
+    second = client.get(url + "?limit=1&offset=1").json()
+    assert first["total"] == 3 and len(first["items"]) == 1
+    assert first["items"][0]["game_id"] != second["items"][0]["game_id"]
+    assert first["summary"] == second["summary"]
+    assert first["summary"]["logs"] == 2
+    assert first["source_status"]["last_successful_run"]["snapshot_sha256"]
+    assert client.get(url + "?opponent=ny&game_status=final").json()["total"] == 3
+    dnp = client.get(url + "?participation=dnp").json()
+    assert dnp["total"] == 1 and dnp["summary"]["logs"] == 0
+    assert client.get(url + "?game_id=g1&game_id=g2").json()["total"] == 2
+    assert (
+        client.get(url + "?date_from=2026-10-22&date_to=2026-10-22").json()["items"][0]["stats"][
+            "points"
+        ]
+        == 0
+    )
+    assert client.get(url + "?opponent=LA").json()["total"] == 0
+    assert client.get(url + "?offset=100").json()["items"] == []
+    with factory() as session:
+        session.get(NbaGame, "g1").status = "postponed"
+        session.delete(session.get(NbaGame, "g2"))
+        session.commit()
+    assert client.get(url + "?game_status=postponed").json()["total"] == 1
+    assert client.get(url + "?game_status=unknown").json()["items"][0]["game_id"] == "g2"
+    for query in (
+        "limit=101",
+        "offset=-1",
+        "game_status=bad",
+        "participation=bye",
+        "game_id=" + "x" * 101,
+    ):
+        assert client.get(url + "?" + query).status_code == 422
+
+
+def test_schedule_validation_failure_retains_logs_and_schedule(client, factory, monkeypatch):
+    monkeypatch.setattr(service, "fetch", lambda season: snapshot(observations()))
+    service._refresh(factory, 2026)
+    monkeypatch.setattr(service, "fetch_schedule", lambda season: b"bad,schema\n1,2")
+    with pytest.raises(service.RefreshFailed):
+        service._refresh(factory, 2026)
+    with factory() as session:
+        assert session.scalar(select(func.count()).select_from(NbaGame)) == 3
+        assert session.scalar(select(func.count()).select_from(NbaLog)) == 3
+    assert client.get("/api/v1/nba/status").json()["latest_run"]["status"] == "failed"
+
+
+def test_schedule_statuses_and_conflicting_completion():
+    row = {
+        "game_id": "g1",
+        "season": "2027",
+        "season_type": "2",
+        "game_date": "2026-10-20",
+        "home_abbreviation": "BOS",
+        "away_abbreviation": "NY",
+        "status_type_name": "STATUS_CANCELED",
+        "status_type_completed": "true",
+    }
+    assert normalize_schedule(snapshot([row]), 2026)[0]["status"] == "cancelled"
+    placeholder = dict(
+        row,
+        home_abbreviation="TBD",
+        away_abbreviation="TBD",
+        status_type_name="STATUS_SCHEDULED",
+        status_type_completed="false",
+    )
+    assert normalize_schedule(snapshot([placeholder]), 2026)[0]["home_team"] == "TBD"
+    with pytest.raises(ValueError):
+        normalize_schedule(
+            snapshot(
+                [dict(placeholder, status_type_name="STATUS_FINAL", status_type_completed="true")]
+            ),
+            2026,
+        )
+    for name, expected in [
+        ("STATUS_POSTPONED", "postponed"),
+        ("STATUS_SCHEDULED", "scheduled"),
+        ("STATUS_IN_PROGRESS", "in_progress"),
+        ("OTHER", "unknown"),
+    ]:
+        assert (
+            normalize_schedule(snapshot([dict(row, status_type_name=name)]), 2026)[0]["status"]
+            == expected
+        )
+    with pytest.raises(ValueError):
+        normalize_schedule(
+            snapshot([dict(row, status_type_name="STATUS_FINAL", status_type_completed="false")]),
+            2026,
+        )
+    with pytest.raises(ValueError):
+        normalize_schedule(snapshot([row, row]), 2026)
+    with pytest.raises(ValueError):
+        normalize_schedule(snapshot([dict(row, season="2026")]), 2026)

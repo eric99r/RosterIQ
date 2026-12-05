@@ -1,5 +1,11 @@
 # RosterIQ
 
+Player game history now supports opponent, date, game-status and participation
+filters with pagination. NBA refreshes include the free schedule feed; both sports
+show source freshness and upcoming context for the player's last observed team.
+See [game-log API and design notes](docs/architecture/game-log-research.md) for
+request parameters, summary semantics and explicit source coverage limitations.
+
 Explainable NBA/NFL trend evidence is available at `/api/v1/trends?sport=NBA`
 and `/api/v1/trends?sport=NFL`. It separates opportunity and production changes,
 uses non-overlapping windows, and reports insufficient samples explicitly.

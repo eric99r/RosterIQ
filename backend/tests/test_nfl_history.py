@@ -175,3 +175,30 @@ def test_correction_is_visible_without_rebuilding_summaries(client, history):
     item = summary(client)
     assert item["stats"]["fantasy_points_ppr"] == 132
     assert item["averages"]["fantasy_points_ppr"] == 26.4
+
+
+def test_game_log_pagination_filters_and_schedule_context(client, history):
+    url = "/api/v1/nfl/players/history-a/games"
+    first = client.get(url + "?limit=2").json()
+    second = client.get(url + "?limit=2&offset=2").json()
+    assert first["total"] == 5
+    assert len(first["items"]) == len(second["items"]) == 2
+    assert first["summary"] == second["summary"]
+    assert not {row["game_id"] for row in first["items"]} & {
+        row["game_id"] for row in second["items"]
+    }
+    assert client.get(url + "?opponent=buf&window=last3").json()["total"] == 3
+    assert client.get(url + "?opponent=KC").json()["total"] == 0
+    assert client.get(url + "?participation=dnp").json()["total"] == 0
+    assert first["items"][0]["participation"] == "recorded"
+    assert first["schedule"]["team"] == "KC"
+    with history() as session:
+        game = session.get(NflGame, "history-6")
+        game.home_score = 0
+        game.away_score = 3
+        session.commit()
+    result = client.get(url + "?game_status=result_available").json()
+    assert result["total"] == 1
+    assert result["items"][0]["home_score"] == 0
+    assert client.get(url + "?game_status=final").json()["total"] == 0
+    assert client.get(url + "?game_id=history-1&game_id=history-6").json()["total"] == 2
