@@ -4,10 +4,18 @@ import PlayerDetails from "./PlayerDetails";
 import NflResearch from "./NflResearch";
 import NbaResearch from "./NbaResearch";
 import Trends from "./Trends";
+import Discovery from "./Discovery";
 
 const currentView = () => {
   const hash = window.location.hash.slice(1);
-  return ["nba", "nfl", "trends", "trends-nba", "trends-nfl"].includes(hash)
+  return [
+    "discover",
+    "nba",
+    "nfl",
+    "trends",
+    "trends-nba",
+    "trends-nfl",
+  ].includes(hash)
     ? hash
     : "catalog";
 };
@@ -127,6 +135,13 @@ export default function App() {
           <p className="nav-label">WORKSPACE</p>
           <nav aria-label="Main navigation">
             <a
+              className={`nav-item ${view === "discover" ? "active" : ""}`}
+              href="#discover"
+              aria-current={view === "discover" ? "page" : undefined}
+            >
+              Player discovery
+            </a>
+            <a
               className={`nav-item ${view.startsWith("trends") ? "active" : ""}`}
               href="#trends"
               aria-current={view.startsWith("trends") ? "page" : undefined}
@@ -185,13 +200,15 @@ export default function App() {
           <span>
             Workspace <span className="breadcrumb-separator">/</span>{" "}
             <strong>
-              {view.startsWith("trends")
-                ? "Player trends"
-                : view === "nba"
-                  ? "NBA research"
-                  : view === "nfl"
-                    ? "NFL research"
-                    : "Player catalog"}
+              {view === "discover"
+                ? "Player discovery"
+                : view.startsWith("trends")
+                  ? "Player trends"
+                  : view === "nba"
+                    ? "NBA research"
+                    : view === "nfl"
+                      ? "NFL research"
+                      : "Player catalog"}
             </strong>
           </span>
           <span className={`connection ${ready}`} role="status">
@@ -204,7 +221,9 @@ export default function App() {
           </span>
         </header>
         <main id="main">
-          {view.startsWith("trends") ? (
+          {view === "discover" ? (
+            <Discovery />
+          ) : view.startsWith("trends") ? (
             <Trends
               key={view}
               initialSport={view === "trends-nfl" ? "NFL" : "NBA"}

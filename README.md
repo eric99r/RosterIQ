@@ -1,5 +1,9 @@
 # RosterIQ
 
+Open `http://localhost:3000/#discover` for canonical player discovery: alternate
+source names, sport/team/position filters, identity status and linked game logs.
+See [discovery rules and NBA catalog backfill](docs/architecture/player-discovery.md).
+
 Player game history now supports opponent, date, game-status and participation
 filters with pagination. NBA refreshes include the free schedule feed; both sports
 show source freshness and upcoming context for the player's last observed team.
