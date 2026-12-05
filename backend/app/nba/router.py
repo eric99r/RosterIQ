@@ -3,6 +3,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from app.core.config import get_settings
+from app.core.game_research import Filters
 from app.nba import service
 from app.nba.provider import METRICS
 from app.nfl.router import Database, HistoryWindow
@@ -80,9 +81,10 @@ def games(
     session: Database,
     season: Season,
     history: HistoryWindow,
+    filters: Filters,
     season_type: Literal["REG", "POST"] = "REG",
 ):
-    result = service.game_logs(session, espn_id, season, season_type, history)
+    result = service.game_logs(session, espn_id, season, season_type, history, filters)
     if result is None:
         raise HTTPException(404, "NBA statistical player not found")
     return result

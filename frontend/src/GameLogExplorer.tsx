@@ -1,0 +1,465 @@
+import { useEffect, useState } from "react";
+import { getJson, type Sport } from "./api";
+
+interface Summary {
+  logs: number;
+  stats: Record<string, number | null>;
+  averages: Record<string, number | null>;
+  period_start: string | null;
+  period_end: string | null;
+  coverage?: Record<string, { missing: number }>;
+  rates?: Record<
+    string,
+    {
+      value: number | null;
+      numerator: number | null;
+      denominator: number | null;
+    }
+  >;
+}
+interface Result {
+  name: string;
+  season?: number;
+  identity_status?: string;
+  total?: number;
+  summary?: Summary;
+  source_status?: {
+    source: string;
+    freshness: string;
+    last_successful_run: {
+      id: string;
+      ended_at: string | null;
+      snapshot_sha256: string | null;
+    } | null;
+  };
+  corrections?: string;
+  schedule?: {
+    team: string | null;
+    team_basis: string;
+    total: number;
+    coverage: string;
+    bye_status: string;
+    items: {
+      game_id: string;
+      gameday: string;
+      home_team: string;
+      away_team: string;
+      status: string;
+    }[];
+  };
+  items: {
+    game_id: string;
+    gameday: string;
+    week?: number;
+    team: string;
+    opponent: string;
+    home?: boolean;
+    game_status?: string;
+    participation?: string;
+    did_not_play?: boolean | null;
+    reason?: string | null;
+    stats: Record<string, number | null>;
+  }[];
+}
+const nbaColumns = [
+  ["minutes", "MIN"],
+  ["points", "PTS"],
+  ["rebounds", "REB"],
+  ["assists", "AST"],
+  ["steals", "STL"],
+  ["blocks", "BLK"],
+  ["turnovers", "TO"],
+  ["field_goals_made", "FGM"],
+  ["field_goals_attempted", "FGA"],
+  ["three_point_field_goals_made", "3PM"],
+  ["three_point_field_goals_attempted", "3PA"],
+  ["free_throws_made", "FTM"],
+  ["free_throws_attempted", "FTA"],
+];
+const nflColumns = [
+  ["fantasy_points_ppr", "PPR"],
+  ["passing_yards", "Pass YDS"],
+  ["passing_tds", "Pass TD"],
+  ["passing_interceptions", "INT"],
+  ["carries", "CAR"],
+  ["rushing_yards", "Rush YDS"],
+  ["rushing_tds", "Rush TD"],
+  ["targets", "TGT"],
+  ["receptions", "REC"],
+  ["receiving_yards", "Rec YDS"],
+  ["receiving_tds", "Rec TD"],
+  ["fg_made", "FGM"],
+];
+const value = (n: number | null | undefined) =>
+  n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
+const statusName = (status?: string) =>
+  (status ?? "unknown").replaceAll("_", " ");
+
+export default function GameLogExplorer({
+  sport,
+  player,
+  season,
+  phase,
+  history = "season",
+  dateFrom = "",
+  dateTo = "",
+  revision = 0,
+}: {
+  sport: Sport;
+  player: string;
+  season?: number;
+  phase: string;
+  history?: string;
+  dateFrom?: string;
+  dateTo?: string;
+  revision?: number;
+}) {
+  const [from, setFrom] = useState(dateFrom);
+  const [through, setThrough] = useState(dateTo);
+  const [opponent, setOpponent] = useState("");
+  const [gameStatus, setGameStatus] = useState("");
+  const [participation, setParticipation] = useState("");
+  const [offset, setOffset] = useState(0);
+  const [data, setData] = useState<Result | null>(null);
+  const [error, setError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const params = new URLSearchParams({
+    season_type: phase,
+    window: history,
+    limit: "10",
+    offset: String(offset),
+  });
+  if (season) params.set("season", String(season));
+  if (from) params.set("date_from", from);
+  if (through) params.set("date_to", through);
+  if (opponent.trim()) params.set("opponent", opponent.trim());
+  if (gameStatus) params.set("game_status", gameStatus);
+  if (participation) params.set("participation", participation);
+  const search = params.toString();
+  const invalid = !!(from && through && from > through);
+  useEffect(() => {
+    const controller = new AbortController();
+    setData(null);
+    setError(false);
+    if (invalid) return () => controller.abort();
+    const timer = setTimeout(
+      () =>
+        getJson<Result>(
+          `/api/v1/${sport.toLowerCase()}/players/${encodeURIComponent(player)}/games?${search}`,
+          controller.signal,
+        )
+          .then(setData)
+          .catch(() => {
+            if (!controller.signal.aborted) setError(true);
+          }),
+      200,
+    );
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [sport, player, search, revision, attempt, invalid]);
+  const columns = sport === "NBA" ? nbaColumns : nflColumns;
+  const total = data?.total ?? data?.items.length ?? 0;
+  const run = data?.source_status?.last_successful_run;
+  return (
+    <section aria-label={`${sport} player game history`}>
+      <h2>{data?.name ?? "Player game history"}</h2>
+      <div className="research-filters log-filters">
+        <label>
+          Game date from
+          <input
+            type="date"
+            value={from}
+            onChange={(e) => {
+              setFrom(e.target.value);
+              setOffset(0);
+            }}
+          />
+        </label>
+        <label>
+          Game date through
+          <input
+            type="date"
+            value={through}
+            onChange={(e) => {
+              setThrough(e.target.value);
+              setOffset(0);
+            }}
+          />
+        </label>
+        <label>
+          Opponent abbreviation
+          <input
+            value={opponent}
+            maxLength={10}
+            placeholder={sport === "NBA" ? "BOS" : "KC"}
+            onChange={(e) => {
+              setOpponent(e.target.value);
+              setOffset(0);
+            }}
+          />
+        </label>
+        <label>
+          Game status
+          <select
+            value={gameStatus}
+            onChange={(e) => {
+              setGameStatus(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="">All statuses</option>
+            {(sport === "NBA"
+              ? [
+                  "final",
+                  "scheduled",
+                  "in_progress",
+                  "postponed",
+                  "cancelled",
+                  "unknown",
+                ]
+              : ["result_available", "unknown"]
+            ).map((s) => (
+              <option key={s} value={s}>
+                {statusName(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Participation
+          <select
+            value={participation}
+            onChange={(e) => {
+              setParticipation(e.target.value);
+              setOffset(0);
+            }}
+          >
+            <option value="">All participation</option>
+            {(sport === "NBA"
+              ? ["played", "dnp", "unknown"]
+              : ["recorded"]
+            ).map((s) => (
+              <option key={s} value={s}>
+                {s === "dnp" ? "DNP" : statusName(s)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {invalid && <p role="alert">Start date must not be after end date.</p>}
+      {error && (
+        <div role="alert">
+          Could not load game logs.{" "}
+          <button className="button" onClick={() => setAttempt((n) => n + 1)}>
+            Retry game logs
+          </button>
+        </div>
+      )}
+      {!data && !error && !invalid && <p role="status">Loading game logs…</p>}
+      {data && (
+        <>
+          <p className="fine-print">
+            Source:{" "}
+            {data.source_status?.source ??
+              (sport === "NBA" ? "SportsDataverse / hoopR" : "nflverse")}{" "}
+            · {data.source_status?.freshness ?? "Freshness unknown"} · Last
+            successful refresh:{" "}
+            {run?.ended_at
+              ? new Date(run.ended_at).toLocaleString()
+              : "Unknown"}
+            {run?.snapshot_sha256
+              ? ` · Snapshot ${run.snapshot_sha256.slice(0, 12)}`
+              : ""}
+          </p>
+          {data.identity_status === "unresolved" && (
+            <p className="coverage-note">
+              Source player verified by GSIS ID. Link to the catalog is awaiting
+              identity review.
+            </p>
+          )}
+          {data.summary && (
+            <section aria-label="Historical summary">
+              <p>
+                <strong>
+                  {data.summary.logs}{" "}
+                  {sport === "NBA" ? "played records" : "recorded games"}
+                </strong>{" "}
+                · {data.summary.period_start ?? "No observations"} through{" "}
+                {data.summary.period_end ?? "—"}. Summary covers all matching
+                games before pagination.
+              </p>
+              <div className="history-cards">
+                {(sport === "NBA"
+                  ? [
+                      ["points", "Points"],
+                      ["rebounds", "Rebounds"],
+                      ["assists", "Assists"],
+                    ]
+                  : [["fantasy_points_ppr", "PPR"]]
+                ).map(([key, label]) => (
+                  <div key={key}>
+                    <span>{label} total</span>
+                    <strong>{value(data.summary?.stats[key])}</strong>
+                    <small>
+                      {value(data.summary?.averages?.[key])} per{" "}
+                      {sport === "NBA" ? "played" : "recorded"} game
+                    </small>
+                  </div>
+                ))}
+                {Object.entries(data.summary.rates ?? {}).map(([key, rate]) => (
+                  <div key={key}>
+                    <span>{key.replaceAll("_", " ")}</span>
+                    <strong>
+                      {value(rate.value)}
+                      {rate.value == null ? "" : "%"}
+                    </strong>
+                    <small>
+                      {value(rate.numerator)} / {value(rate.denominator)}
+                    </small>
+                  </div>
+                ))}
+              </div>
+              {Object.values(data.summary.coverage ?? {}).some(
+                (c) => c.missing > 0,
+              ) && (
+                <p className="coverage-note">
+                  Some selected statistics are missing. Their totals and
+                  averages remain unavailable.
+                </p>
+              )}
+            </section>
+          )}
+          {!data.items.length ? (
+            <p className="table-state">
+              No recorded game logs match these filters.
+            </p>
+          ) : (
+            <div className="table-scroll">
+              <table className="research-table">
+                <caption className="sr-only">Game logs for {data.name}</caption>
+                <thead>
+                  <tr>
+                    {sport === "NFL" && <th>WK</th>}
+                    <th>Date</th>
+                    <th>Matchup</th>
+                    <th>Game status</th>
+                    <th>Participation</th>
+                    {columns.map(([key, label]) => (
+                      <th key={key}>{label}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.items.map((log) => (
+                    <tr key={log.game_id}>
+                      {sport === "NFL" && <td>{log.week}</td>}
+                      <td>{log.gameday}</td>
+                      <td>
+                        {log.team}{" "}
+                        {sport === "NFL" && log.home === false ? "@" : "vs"}{" "}
+                        {log.opponent}
+                      </td>
+                      <td>{statusName(log.game_status)}</td>
+                      <td>
+                        {log.participation === "dnp" ||
+                        log.did_not_play === true
+                          ? `DNP${log.reason ? `: ${log.reason}` : ""}`
+                          : (log.participation ??
+                            (sport === "NFL"
+                              ? "recorded"
+                              : log.did_not_play === false
+                                ? "played"
+                                : "unknown"))}
+                      </td>
+                      {columns.map(([key]) => (
+                        <td key={key}>{value(log.stats[key])}</td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {total > 0 && (
+            <div className="pagination">
+              <button
+                className="button"
+                disabled={!offset}
+                onClick={() => setOffset((n) => Math.max(0, n - 10))}
+              >
+                Previous games
+              </button>
+              <span>
+                {Math.min(offset + 1, total)}–{Math.min(offset + 10, total)} of{" "}
+                {total}
+              </span>
+              <button
+                className="button"
+                disabled={offset + 10 >= total}
+                onClick={() => setOffset((n) => n + 10)}
+              >
+                Next games
+              </button>
+            </div>
+          )}
+          <section aria-label="Team schedule context">
+            <h3>Upcoming team schedule</h3>
+            <p>
+              {data.schedule?.team
+                ? `${data.schedule.team}: last observed team in this season, not a verified current roster.`
+                : "No observed team or schedule is available."}
+            </p>
+            {!!data.schedule?.items.length && (
+              <div className="table-scroll">
+                <table className="research-table">
+                  <thead>
+                    <tr>
+                      <th>Date</th>
+                      <th>Matchup</th>
+                      <th>Game status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.schedule.items.map((game) => (
+                      <tr key={game.game_id}>
+                        <td>{game.gameday}</td>
+                        <td>
+                          {game.away_team} @ {game.home_team}
+                        </td>
+                        <td>{statusName(game.status)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <p>
+                  Showing {data.schedule.items.length} of {data.schedule.total}{" "}
+                  upcoming recorded team fixtures.
+                </p>
+              </div>
+            )}
+            {!data.schedule?.items.length && (
+              <p>
+                No upcoming fixtures recorded. Schedule coverage may be
+                unavailable or this season may be over.
+              </p>
+            )}
+          </section>
+          <p className="coverage-note">
+            A missing player row is not a zero or DNP. Bye status is unverified;
+            no scheduled fixture alone does not prove a bye.{" "}
+            {sport === "NFL"
+              ? "NFL scores mean result available; final/live status and participation are not supplied."
+              : "NBA game status comes from the separate schedule feed; an unmatched game is unknown. DNPs are explicit source flags."}{" "}
+            — means unavailable.
+          </p>
+          <p className="fine-print">
+            {data.corrections ??
+              "Current corrected source snapshot; per-stat revision history is unavailable."}
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

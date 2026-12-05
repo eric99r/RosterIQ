@@ -8,12 +8,14 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import get_settings
+from app.core.game_research import LogFilters, matches, nba_participation, schedule_context
 from app.identities.schemas import IdentityInput
 from app.identities.service import resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
-from app.nba.models import NbaAthlete, NbaLog
+from app.nba.models import NbaAthlete, NbaGame, NbaLog
 from app.nba.provider import METRICS, RATES, fetch, normalize
+from app.nba.schedule import fetch_schedule, normalize_schedule
 from app.nfl.aggregation import aggregate
 from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.players.models import Sport
@@ -73,6 +75,8 @@ def _refresh(factory, season):
     )
     try:
         raw = fetch(season)
+        schedule_raw = fetch_schedule(season)
+        games = normalize_schedule(schedule_raw, season)
         fetched_at = datetime.now(UTC)
         athletes, logs, skipped = normalize(raw, season)
         with factory() as session:
@@ -97,12 +101,15 @@ def _refresh(factory, season):
                     )
                 )
             session.execute(delete(NbaLog).where(NbaLog.season == season))
+            session.execute(delete(NbaGame).where(NbaGame.season == season))
+            for start in range(0, len(games), 100):
+                session.execute(insert(NbaGame).values(games[start : start + 100]))
             for start in range(0, len(logs), 100):
                 session.execute(insert(NbaLog).values(logs[start : start + 100]))
             run = session.get(ImportRun, run_id)
             run.status = RunStatus.SUCCEEDED
             run.fetched_at = fetched_at
-            run.snapshot_sha256 = hashlib.sha256(raw).hexdigest()
+            run.snapshot_sha256 = hashlib.sha256(raw + b"\0" + schedule_raw).hexdigest()
             run.rows_seen = len(logs) + skipped
             run.rows_written = len(logs)
             run.rows_skipped = skipped
@@ -113,6 +120,7 @@ def _refresh(factory, season):
             "season": season,
             "players": len(athletes),
             "game_logs": len(logs),
+            "schedule_games": len(games),
         }
     except (KeyboardInterrupt, SystemExit):
         fail_run(factory, run_id, interrupted=True)
@@ -178,7 +186,7 @@ def summaries(session, season, kind, q, position, sort, direction, limit, offset
     }
 
 
-def game_logs(session, player, season, kind, window):
+def game_logs(session, player, season, kind, window, filters=LogFilters()):
     athlete = session.get(NbaAthlete, player)
     if athlete is None:
         return None
@@ -187,6 +195,15 @@ def game_logs(session, player, season, kind, window):
             NbaLog.espn_id == player, NbaLog.season == season, NbaLog.season_type == kind
         )
     ).all()
+    games = {
+        game.game_id: game
+        for game in session.scalars(select(NbaGame).where(NbaGame.season == season))
+    }
+
+    def game_status(log):
+        return games[log.game_id].status if log.game_id in games else "unknown"
+
+    logs = [log for log in logs if matches(log, game_status(log), nba_participation(log), filters)]
     records = selected(logs, window)
     # Date-bounded full log list includes explicit DNPs. Recent windows show played observations.
     visible = window.select([(log, log) for log in logs]) if window.name == "season" else records
@@ -194,9 +211,29 @@ def game_logs(session, player, season, kind, window):
         "name": athlete.name,
         "espn_id": player,
         "source": SOURCE,
+        "season": season,
+        "season_type": kind,
+        "source_status": freshness(session, source=SOURCE, dataset=DATASET, scope=str(season)),
+        "total": len(visible),
+        "limit": filters.limit,
+        "offset": filters.offset,
+        "summary_scope": (
+            "all matching selected records before pagination; explicit DNP/unknown excluded"
+        ),
+        "schedule": schedule_context(
+            session, "NBA", player, season, kind, datetime.now(UTC).date()
+        ),
+        "corrections": (
+            "Current corrected snapshot; last successful run identifies the version. "
+            "No per-stat revision history."
+        ),
         "summary": aggregate(records, window, METRICS, RATES),
         "items": [
-            {column.name: getattr(log, column.name) for column in NbaLog.__table__.columns}
-            for log, _ in visible
+            {
+                **{column.name: getattr(log, column.name) for column in NbaLog.__table__.columns},
+                "game_status": game_status(log),
+                "participation": nba_participation(log),
+            }
+            for log, _ in visible[filters.offset : filters.offset + filters.limit]
         ],
     }

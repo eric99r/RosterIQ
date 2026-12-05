@@ -6,6 +6,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.game_research import Filters
 from app.db import get_session
 from app.nfl import service
 from app.nfl.aggregation import Window, WindowName
@@ -98,9 +99,10 @@ def games(
     session: Database,
     season: Season,
     history: HistoryWindow,
+    filters: Filters,
     season_type: Literal["REG", "POST"] = "REG",
 ):
-    result = service.game_logs(session, gsis_id, season, season_type, history)
+    result = service.game_logs(session, gsis_id, season, season_type, history, filters)
     if result is None:
         raise HTTPException(404, "NFL statistical player not found")
     return result

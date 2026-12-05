@@ -19,7 +19,9 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
       .getByRole("button", { name: stats.items[0].name, exact: true })
       .click();
     const dialog = page.getByRole("dialog", { name: "NFL game logs" });
-    await expect(dialog.getByRole("table")).toBeVisible();
+    await expect(
+      dialog.getByRole("table", { name: /Game logs for/ }),
+    ).toBeVisible();
     await page.screenshot({
       path: "test-results/nfl-game-logs.png",
       fullPage: true,

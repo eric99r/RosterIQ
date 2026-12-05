@@ -1,3 +1,4 @@
+import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
 import { getJson } from "./api";
 
@@ -49,24 +50,6 @@ interface Page {
   items: Summary[];
   total: number;
 }
-interface Logs {
-  name: string;
-  identity_status: string;
-  summary?: Aggregation;
-  last_successful_run?: Run | null;
-  items: {
-    game_id: string;
-    week: number;
-    gameday: string;
-    team: string;
-    opponent: string;
-    home: boolean;
-    stats: Stats;
-    home_score: number | null;
-    away_score: number | null;
-  }[];
-}
-
 const columns = [
   ["fantasy_points_ppr", "PPR"],
   ["passing_yards", "Pass YDS"],
@@ -103,158 +86,20 @@ export function GameLogs({
   dateFrom?: string;
   dateTo?: string;
 }) {
-  const [logs, setLogs] = useState<Logs | null>(null);
-  const [error, setError] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLogs(null);
-    setError(false);
-    getJson<Logs>(
-      `/api/v1/nfl/players/${encodeURIComponent(gsis)}/games?season_type=${kind}${season ? `&season=${season}` : ""}&window=${history}${dateFrom ? `&date_from=${dateFrom}` : ""}${dateTo ? `&date_to=${dateTo}` : ""}`,
-      controller.signal,
-    )
-      .then(setLogs)
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [gsis, season, kind, revision, history, dateFrom, dateTo]);
-  if (error)
-    return (
-      <p role="alert">
-        Couldn’t load game logs. Close and reopen this player to retry.
-      </p>
-    );
-  if (!logs) return <p role="status">Loading game logs…</p>;
   return (
-    <section aria-label="Game logs">
-      <div className="log-heading">
-        <div>
-          <p className="eyebrow">WEEK BY WEEK</p>
-          <h2>{logs.name}</h2>
-        </div>
-        <span className="small-badge">
-          {season || "Current season"} ·{" "}
-          {kind === "REG" ? "Regular season" : "Postseason"}
-        </span>
-      </div>
-      {logs.summary && (
-        <section className="history-summary" aria-label="Historical summary">
-          <p>
-            <strong>{logs.summary.logs} recorded games</strong> ·{" "}
-            {logs.summary.period_start || "No observations"}
-            {logs.summary.period_end ? ` to ${logs.summary.period_end}` : ""}
-          </p>
-          {logs.summary.short_sample && (
-            <p className="coverage-note">
-              Short sample: {logs.summary.logs} of {logs.summary.requested_logs}{" "}
-              requested games available.
-            </p>
-          )}
-          <div className="history-cards">
-            <div>
-              <span>PPR total</span>
-              <strong>{value(logs.summary.stats.fantasy_points_ppr)}</strong>
-            </div>
-            <div>
-              <span>PPR / recorded game</span>
-              <strong>{value(logs.summary.averages.fantasy_points_ppr)}</strong>
-            </div>
-            {Object.entries(logs.summary.rates).map(([key, rate]) => (
-              <div key={key} title={rate.definition}>
-                <span>
-                  {
-                    (
-                      {
-                        completion_pct: "Completion %",
-                        catch_pct: "Catch %",
-                        field_goal_pct: "Field goal %",
-                      } as Record<string, string>
-                    )[key]
-                  }
-                </span>
-                <strong>
-                  {value(rate.value)}
-                  {rate.value != null ? "%" : ""}
-                </strong>
-                <small>
-                  {value(rate.numerator)} / {value(rate.denominator)}
-                </small>
-              </div>
-            ))}
-          </div>
-          <p className="fine-print">
-            Averages divide complete totals by {logs.summary.logs} recorded
-            games. Percentages divide summed counts; missing or zero
-            denominators show “—”. Last successful refresh:{" "}
-            {timestamp(logs.last_successful_run?.ended_at)}.
-          </p>
-          {Object.values(logs.summary.coverage).some((c) => c.missing > 0) && (
-            <p className="coverage-note">
-              Some metrics are missing. Their totals and averages remain
-              unavailable rather than treating missing values as zero.
-            </p>
-          )}
-        </section>
-      )}
-      {logs.identity_status === "unresolved" && (
-        <p className="coverage-note">
-          Source player verified by GSIS ID. Link to the catalog is awaiting
-          identity review.
-        </p>
-      )}
-      {!logs.items.length ? (
-        <p className="table-state">
-          No recorded game logs for this season and phase.
-        </p>
-      ) : (
-        <div className="table-scroll">
-          <table className="research-table">
-            <caption className="sr-only">
-              Weekly game logs for {logs.name}
-            </caption>
-            <thead>
-              <tr>
-                <th>WK</th>
-                <th>DATE</th>
-                <th>MATCHUP</th>
-                {columns.map(([key, label]) => (
-                  <th key={key}>{label}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {logs.items.map((log) => (
-                <tr key={log.game_id}>
-                  <td>{log.week}</td>
-                  <td>{log.gameday}</td>
-                  <td>
-                    {log.team} {log.home ? "vs" : "@"} {log.opponent}
-                  </td>
-                  {columns.map(([key]) => (
-                    <td
-                      key={key}
-                      className={
-                        key === "fantasy_points_ppr" ? "ppr-value" : ""
-                      }
-                    >
-                      {value(log.stats[key])}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <p className="fine-print">
-        Missing rows are not labeled DNP or zero. PPR is nflverse’s scoring, not
-        your league’s custom scoring. “—” means unavailable.
-      </p>
-    </section>
+    <GameLogExplorer
+      key={[gsis, season, kind, history, dateFrom, dateTo].join(":")}
+      sport="NFL"
+      player={gsis}
+      season={season}
+      phase={kind}
+      revision={revision}
+      history={history}
+      dateFrom={dateFrom}
+      dateTo={dateTo}
+    />
   );
 }
-
 function LogDialog({
   gsis,
   season,
