@@ -1,0 +1,224 @@
+"""Canonical discovery over provider identities; names are search terms, never join keys."""
+
+import unicodedata
+from uuid import NAMESPACE_URL, uuid5
+
+from sqlalchemy import func, select
+
+from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
+from app.imports.models import ImportRun
+from app.imports.service import freshness
+from app.nba.models import NbaAthlete, NbaLog
+from app.nfl.models import NflAthlete, NflGame, NflLog
+from app.players.models import Player, Sport
+
+
+def normalized(value):
+    """Case/accent insensitive, punctuation and whitespace independent; no invented nicknames."""
+    return "".join(
+        char for char in unicodedata.normalize("NFKD", value).casefold() if char.isalnum()
+    )
+
+
+def latest_observations(session, sport):
+    log, athlete, key = (
+        (NbaLog, NbaAthlete, NbaLog.espn_id)
+        if sport == Sport.NBA
+        else (NflLog, NflAthlete, NflLog.gsis_id)
+    )
+    day = NbaLog.gameday if sport == Sport.NBA else NflGame.gameday
+    query = select(
+        athlete.identity_id.label("identity_id"),
+        key.label("source_id"),
+        log.team,
+        log.position,
+        log.season,
+        day.label("gameday"),
+        func.row_number()
+        .over(partition_by=key, order_by=(day.desc(), log.game_id.desc()))
+        .label("rank"),
+    ).join(athlete)
+    if sport == Sport.NFL:
+        query = query.join(NflGame)
+    ranked = query.subquery()
+    return {
+        row.identity_id: dict(row._mapping)
+        for row in session.execute(select(ranked).where(ranked.c.rank == 1))
+    }
+
+
+def populate_nba_catalog(session):
+    """Idempotently expose verified ESPN IDs in the legacy catalog without resolving names.
+
+    Derive attributes from the latest persisted observation across all imported seasons,
+    so refreshing an older season cannot regress team/position. Caller owns transaction.
+    """
+    observations = latest_observations(session, Sport.NBA)
+    identities = session.scalars(
+        select(ProviderIdentity).where(
+            ProviderIdentity.id.in_(observations),
+            ProviderIdentity.sport == Sport.NBA,
+        )
+    ).all()
+    existing = {
+        (row.provider, row.provider_player_id): row
+        for row in session.scalars(select(Player).where(Player.sport == Sport.NBA))
+    }
+    for identity in identities:
+        observation = observations[identity.id]
+        player = existing.get((identity.provider, identity.provider_player_id))
+        if player is None:
+            player = Player(
+                id=uuid5(
+                    NAMESPACE_URL, f"rosteriq:NBA:{identity.provider}:{identity.provider_player_id}"
+                ),
+                provider=identity.provider,
+                provider_player_id=identity.provider_player_id,
+                sport=Sport.NBA,
+                name=identity.source_name,
+            )
+            session.add(player)
+            session.flush()
+        player.team = observation["team"] or None
+        player.position = observation["position"] or None
+        if identity.player_id not in (None, player.id):
+            raise ValueError("NBA identity already belongs to another catalog record")
+        identity.player_id = player.id
+    session.flush()
+    return len(identities)
+
+
+def discover(
+    session,
+    sport=None,
+    q="",
+    team="",
+    position="",
+    resolution="all",
+    sort="name",
+    direction="asc",
+    limit=20,
+    offset=0,
+):
+    filters = [ProviderIdentity.asset_type == AssetType.ATHLETE]
+    if sport:
+        filters.append(ProviderIdentity.sport == sport)
+    observations = {}
+    for selected in [sport] if sport else [Sport.NBA, Sport.NFL]:
+        observations.update(latest_observations(session, selected))
+    groups = {}
+    query = (
+        select(ProviderIdentity, FantasyAsset, Player)
+        .outerjoin(FantasyAsset, ProviderIdentity.asset_id == FantasyAsset.id)
+        .outerjoin(Player, ProviderIdentity.player_id == Player.id)
+        .where(*filters)
+    )
+    for identity, asset, player in session.execute(query):
+        key = f"athlete:{asset.id}" if asset else f"identity:{identity.id}"
+        entry = groups.setdefault(
+            key,
+            {
+                "id": key,
+                "canonical_id": str(asset.id) if asset else None,
+                "name": asset.name if asset else identity.source_name,
+                "sport": identity.sport,
+                "resolution": "resolved" if asset else "unresolved",
+                "aliases": set(),
+                "sources": [],
+                "observations": [],
+                "catalog": [],
+            },
+        )
+        entry["aliases"].update([identity.source_name, player.name if player else entry["name"]])
+        observation = observations.get(identity.id)
+        entry["sources"].append(
+            {
+                "provider": identity.provider,
+                "provider_player_id": identity.provider_player_id,
+                "identity_id": str(identity.id),
+                "catalog_id": str(player.id) if player else None,
+                "provenance": identity.provenance,
+                "review_reason": identity.review_reason,
+                "research": (
+                    {"player": observation["source_id"], "season": observation["season"]}
+                    if observation
+                    else None
+                ),
+            }
+        )
+        if observation:
+            entry["observations"].append(observation)
+        if player:
+            entry["catalog"].append(player)
+    items = []
+    needle = normalized(q)
+    for entry in groups.values():
+        observed = sorted(
+            entry.pop("observations"),
+            key=lambda row: (row["gameday"], row["source_id"]),
+            reverse=True,
+        )
+        catalog = sorted(entry.pop("catalog"), key=lambda row: (row.provider, str(row.id)))
+        latest = observed[0] if observed else None
+        entry.update(
+            {
+                "team": latest["team"] or None
+                if latest
+                else (catalog[0].team if catalog else None),
+                "position": latest["position"] or None
+                if latest
+                else (catalog[0].position if catalog else None),
+                "last_observed": latest["gameday"] if latest else None,
+                "attributes_basis": "last recorded game; not a current roster"
+                if latest
+                else "catalog; observation date unknown",
+            }
+        )
+        entry["aliases"] = sorted(entry["aliases"])
+        entry["sources"].sort(key=lambda row: (row["provider"], row["provider_player_id"]))
+        # A punctuation-only query is literal, not an accidental match-all query.
+        if q and not any(
+            (needle in normalized(name) if needle else q.casefold() in name.casefold())
+            for name in [entry["name"], *entry["aliases"]]
+        ):
+            continue
+        if team and (entry["team"] or "").casefold() != team.casefold():
+            continue
+        if position and position.upper() not in (entry["position"] or "").upper().replace(
+            "/", "-"
+        ).split("-"):
+            continue
+        if resolution != "all" and entry["resolution"] != resolution:
+            continue
+        items.append(entry)
+    items.sort(key=lambda row: (normalized(row["name"]), row["id"]))
+    if sort == "last_observed":
+        known = [row for row in items if row["last_observed"] is not None]
+        unknown = [row for row in items if row["last_observed"] is None]
+        known.sort(key=lambda row: row["last_observed"], reverse=direction == "desc")
+        items = known + unknown
+    elif direction == "desc":
+        items.reverse()
+    runs = session.execute(
+        select(ImportRun.source, ImportRun.dataset, ImportRun.scope).distinct()
+    ).all()
+    source_status = [
+        freshness(session, source=source, dataset=dataset, scope=scope)
+        for source, dataset, scope in sorted(runs)
+        if (
+            not sport
+            or (sport == Sport.NBA and source == "sportsdataverse")
+            or (sport == Sport.NFL and source in ("sleeper", "nflverse"))
+        )
+    ]
+    return {
+        "items": items[offset : offset + limit],
+        "total": len(items),
+        "limit": limit,
+        "offset": offset,
+        "source_status": source_status,
+        "coverage": (
+            "Imported identities only; unresolved records remain separate. "
+            "Team/position reflect last recorded evidence, not current eligibility."
+        ),
+    }

@@ -18,6 +18,7 @@ from app.nba.provider import METRICS, RATES, fetch, normalize
 from app.nba.schedule import fetch_schedule, normalize_schedule
 from app.nfl.aggregation import aggregate
 from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
+from app.players.discovery import populate_nba_catalog
 from app.players.models import Sport
 
 SOURCE = "sportsdataverse"
@@ -106,6 +107,7 @@ def _refresh(factory, season):
                 session.execute(insert(NbaGame).values(games[start : start + 100]))
             for start in range(0, len(logs), 100):
                 session.execute(insert(NbaLog).values(logs[start : start + 100]))
+            populate_nba_catalog(session)
             run = session.get(ImportRun, run_id)
             run.status = RunStatus.SUCCEEDED
             run.fetched_at = fetched_at
