@@ -59,10 +59,20 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
   );
   await screen.findByRole("button", { name: "Example Guard" });
   await user.selectOptions(screen.getByLabelText("Sport"), "NBA");
+  expect(
+    screen.queryByRole("option", { name: "QB" }),
+  ).not.toBeInTheDocument();
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Position" }),
+    "G",
+  );
   await waitFor(() =>
     expect(
       fetcher.mock.calls.some(
-        ([url]) => url.includes("offset=0") && url.includes("sport=NBA"),
+        ([url]) =>
+          url.includes("offset=0") &&
+          url.includes("sport=NBA") &&
+          url.includes("position=G"),
       ),
     ).toBe(true),
   );
