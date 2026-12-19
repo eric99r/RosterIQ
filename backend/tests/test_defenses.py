@@ -37,6 +37,15 @@ def test_team_refresh_and_recovery(client, monkeypatch):
     corrected = client.get(url.replace("LA", "LAR") + "?limit=1").json()
     assert corrected["asset_id"] == original["asset_id"]
     assert corrected["summary"]["stats"]["sacks"] == 6
+    page = client.get(
+        "/api/v1/nfl/defenses?basis=averages&limit=1&sort=sacks&direction=desc"
+    ).json()
+    assert page["total"] == 32
+    assert len(page["items"]) == 1
+    assert page["items"][0]["team"] == "LAR"
+    assert page["items"][0]["averages"]["sacks"] == 3
+    next_page = client.get("/api/v1/nfl/defenses?limit=1&offset=1&sort=sacks").json()
+    assert next_page["items"][0]["team"] == "KC"
     assert client.get("/api/v1/discovery/players?asset_type=TEAM_DEFENSE").json()["total"] == 32
     assert client.get("/api/v1/players").json()["total"] == 0
     for broken in [data + [data[1]], data[:-1], data[:-2]]:

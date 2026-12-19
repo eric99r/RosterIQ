@@ -1,7 +1,7 @@
 # RosterIQ
 
-Open [NFL research](http://localhost:3000/#nfl), choose **Team D/ST**, select a
-season and click **Refresh D/ST**. Select a franchise for weekly logs. In
+Open [NFL research](http://localhost:3000/#nfl), choose **D/ST** in Position, select a
+season and click **Force refresh NFL data**. Select a franchise for weekly logs. In
 Discovery, choose **NFL team D/ST** under Asset type. Migration 0007 adds unit
 and game tables. Each season from 2023 through the configured NFL season has
 its own snapshot and refresh time under `/api/v1/nfl/defenses`. Use GET on

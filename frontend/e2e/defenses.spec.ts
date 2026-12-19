@@ -5,17 +5,31 @@ test("NFL defense research and discovery", async ({ page, request }) => {
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
   await page.goto("/#nfl");
+  await page.getByRole("combobox", { name: "Values" }).selectOption("averages");
+  await page.getByRole("textbox", { name: "Search NFL statistics" }).fill("");
   await page
     .getByRole("combobox", { name: "Position", exact: true })
     .selectOption("D/ST");
+  await expect(
+    page.getByRole("heading", { name: "Find your next edge." }),
+  ).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Values" })).toHaveValue(
+    "averages",
+  );
   if (!data.source_status.last_successful_run) {
-    await expect(page.getByText(/Use Refresh D\/ST/)).toBeVisible();
+    await expect(page.getByText(/Use Force refresh NFL data/)).toBeVisible();
     return;
   }
-  const name = data.items[0].name;
-  await page.getByRole("button", { name, exact: true }).click();
   await expect(
-    page.getByRole("table", { name: "Game logs for " + name }),
+    page.getByRole("table", { name: "NFL season defense statistics" }),
+  ).toBeVisible();
+  await page
+    .getByRole("table", { name: "NFL season defense statistics" })
+    .locator("tbody button")
+    .first()
+    .click();
+  await expect(
+    page.getByRole("table", { name: /Game logs for/ }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
@@ -23,6 +37,13 @@ test("NFL defense research and discovery", async ({ page, request }) => {
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBeTruthy();
+  await page.getByRole("button", { name: "Close game logs" }).click();
+  await page
+    .getByRole("combobox", { name: "Position", exact: true })
+    .selectOption("QB");
+  await expect(page.getByRole("combobox", { name: "Values" })).toHaveValue(
+    "averages",
+  );
   await page.goto("/#discover");
   await page
     .getByRole("combobox", { name: "Position", exact: true })

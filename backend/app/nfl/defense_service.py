@@ -173,7 +173,9 @@ def records(session, season, kind, team=None):
     return session.execute(query).all()
 
 
-def summaries(session, season, kind, window, q, sort, direction):
+def summaries(
+    session, season, kind, window, q, sort, direction, basis="totals", limit=100, offset=0
+):
     groups = {}
     for log, game in records(session, season, kind):
         groups.setdefault(log.team, []).append((log, game))
@@ -191,15 +193,16 @@ def summaries(session, season, kind, window, q, sort, direction):
                 **aggregate(selected, window, provider.METRICS, {}),
             }
         )
+    field = "averages" if basis == "averages" else "stats"
     if sort != "name":
-        known = [row for row in items if row["stats"][sort] is not None]
-        missing = [row for row in items if row["stats"][sort] is None]
-        known.sort(key=lambda row: row["stats"][sort], reverse=direction == "desc")
+        known = [row for row in items if row[field][sort] is not None]
+        missing = [row for row in items if row[field][sort] is None]
+        known.sort(key=lambda row: row[field][sort], reverse=direction == "desc")
         items = known + missing
     else:
         items.sort(key=lambda row: (row["name"], row["team"]), reverse=direction == "desc")
     return {
-        "items": items,
+        "items": items[offset : offset + limit],
         "total": len(items),
         "source_status": status(session, season),
         "unavailable": provider.UNAVAILABLE,

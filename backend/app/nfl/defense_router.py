@@ -40,10 +40,15 @@ def units(
     q: Annotated[str, Query(max_length=150)] = "",
     sort: str = "sacks",
     direction: Literal["asc", "desc"] = "desc",
+    basis: Literal["totals", "averages"] = "totals",
+    limit: Annotated[int, Query(ge=1, le=100)] = 100,
+    offset: Annotated[int, Query(ge=0)] = 0,
 ):
     if sort not in (*defense_provider.METRICS, "name"):
         raise HTTPException(422, "Unknown defense metric")
-    return service.summaries(session, season, season_type, history, q.strip(), sort, direction)
+    return service.summaries(
+        session, season, season_type, history, q.strip(), sort, direction, basis, limit, offset
+    )
 
 
 @router.get("/{team}/games")

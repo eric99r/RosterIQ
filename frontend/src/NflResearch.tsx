@@ -64,6 +64,17 @@ const columns = [
   ["receiving_tds", "Rec TD"],
   ["fg_made", "FGM"],
 ] as const;
+const defenseColumns = [
+  ["sacks", "Sacks"],
+  ["interceptions", "INT"],
+  ["defensive_tds", "Def TD"],
+  ["special_teams_tds", "ST TD"],
+  ["safeties", "Safeties"],
+  ["blocked_punts", "Punt BLK"],
+  ["blocked_field_goals", "FG BLK"],
+  ["blocked_extra_points", "XP BLK"],
+  ["scoreboard_points_against", "Scoreboard PA"],
+] as const;
 const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const timestamp = (s: string | null | undefined) =>
@@ -77,7 +88,9 @@ export function GameLogs({
   history = "season",
   dateFrom = "",
   dateTo = "",
+  defense = false,
 }: {
+  defense?: boolean;
   gsis: string;
   season?: number;
   kind: string;
@@ -89,6 +102,7 @@ export function GameLogs({
   return (
     <GameLogExplorer
       key={[gsis, season, kind, history, dateFrom, dateTo].join(":")}
+      defense={defense}
       sport="NFL"
       player={gsis}
       season={season}
@@ -106,6 +120,7 @@ function LogDialog({
   kind,
   revision,
   close,
+  defense,
   history,
   dateFrom,
   dateTo,
@@ -115,6 +130,7 @@ function LogDialog({
   kind: string;
   revision: number;
   close: () => void;
+  defense: boolean;
   history: string;
   dateFrom: string;
   dateTo: string;
@@ -145,6 +161,7 @@ function LogDialog({
           </button>
         </div>
         <GameLogs
+          defense={defense}
           gsis={gsis}
           season={season}
           kind={kind}
@@ -158,35 +175,11 @@ function LogDialog({
   );
 }
 
-import Defenses from "./Defenses";
 export default function NflResearch() {
   const [position, setPosition] = useState("");
-  const units = position === "D/ST";
-  return (
-    <>
-      <div className="sport-tabs">
-        <button aria-pressed={!units} onClick={() => setPosition("")}>
-          Individual players
-        </button>
-        <button aria-pressed={units} onClick={() => setPosition("D/ST")}>
-          Team D/ST
-        </button>
-      </div>
-      {units ? (
-        <Defenses onPositionChange={setPosition} />
-      ) : (
-        <Individuals position={position} setPosition={setPosition} />
-      )}
-    </>
-  );
-}
-function Individuals({
-  position,
-  setPosition,
-}: {
-  position: string;
-  setPosition: (value: string) => void;
-}) {
+  const defense = position === "D/ST";
+  const endpoint = defense ? "/api/v1/nfl/defenses" : "/api/v1/nfl";
+  const visibleColumns = defense ? defenseColumns : columns;
   const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [kind, setKind] = useState("REG");
@@ -220,7 +213,7 @@ function Individuals({
     setStatus(null);
     setStatusError(false);
     getJson<Status>(
-      `/api/v1/nfl/status${season ? `?season=${season}` : ""}`,
+      `${endpoint}/status${season ? `?season=${season}` : ""}`,
       controller.signal,
     )
       .then((data) => {
@@ -231,7 +224,7 @@ function Individuals({
         if (!controller.signal.aborted) setStatusError(true);
       });
     return () => controller.abort();
-  }, [season, revision]);
+  }, [season, revision, endpoint]);
   useEffect(() => {
     if (season === null) return;
     const controller = new AbortController();
@@ -255,8 +248,25 @@ function Individuals({
     });
     if (dateFrom) params.set("date_from", dateFrom);
     if (dateTo) params.set("date_to", dateTo);
-    getJson<Page>(`/api/v1/nfl/players?${params}`, controller.signal)
-      .then(setPage)
+    getJson<Page>(
+      `${endpoint}${defense ? "" : "/players"}?${params}`,
+      controller.signal,
+    )
+      .then((data) => {
+        if (!controller.signal.aborted)
+          setPage(
+            defense
+              ? {
+                  ...data,
+                  items: data.items.map((row) => ({
+                    ...row,
+                    gsis_id: row.team,
+                    position: "D/ST",
+                  })),
+                }
+              : data,
+          );
+      })
       .catch(() => {
         if (!controller.signal.aborted)
           setError("Couldn’t load NFL stats. Please retry.");
@@ -266,6 +276,8 @@ function Individuals({
     season,
     kind,
     position,
+    endpoint,
+    defense,
     query,
     sort,
     direction,
@@ -283,7 +295,7 @@ function Individuals({
     setRefreshError("");
     setNotice("");
     try {
-      const response = await fetch(`/api/v1/nfl/refresh?season=${season}`, {
+      const response = await fetch(`${endpoint}/refresh?season=${season}`, {
         method: "POST",
         headers: { "X-RosterIQ-Refresh": "1", Accept: "application/json" },
       });
@@ -408,7 +420,10 @@ function Individuals({
               Season leaders{" "}
               <span className="small-badge">{season || "NFL"}</span>
             </h2>
-            <p>Select a player to explore weekly game logs.</p>
+            <p>
+              Select {defense ? "a team defense" : "a player"} to explore weekly
+              game logs.
+            </p>
           </div>
         </div>
         <div className="research-filters">
@@ -447,8 +462,18 @@ function Individuals({
             Position
             <select
               value={position}
+              disabled={busy}
               onChange={(e) => {
-                setPosition(e.target.value);
+                const next = e.target.value;
+                if ((next === "D/ST") !== defense) {
+                  setSort(next === "D/ST" ? "sacks" : "fantasy_points_ppr");
+                  setDirection("desc");
+                  setSelected(null);
+                  setPage(null);
+                  setNotice("");
+                  setRefreshError("");
+                }
+                setPosition(next);
                 setOffset(0);
               }}
             >
@@ -535,6 +560,12 @@ function Individuals({
             </button>
           )}
         </div>
+        {defense && (
+          <p className="coverage-note">
+            Scoreboard PA includes all opposing points. Fantasy D/ST scoring is
+            unavailable.
+          </p>
+        )}
         <p className="history-explanation">
           Dates are inclusive. Recent windows use each player’s latest recorded
           games inside the date range, not calendar weeks. Missing games are not
@@ -566,7 +597,8 @@ function Individuals({
         ) : (
           <>
             <div className="result-meta">
-              {page.total.toLocaleString()} players ·{" "}
+              {page.total.toLocaleString()}{" "}
+              {defense ? "team defenses" : "players"} ·{" "}
               {basis === "averages"
                 ? "Averages per recorded game"
                 : "Totals across recorded logs"}
@@ -574,7 +606,9 @@ function Individuals({
             <div className="table-scroll">
               <table className="research-table">
                 <caption className="sr-only">
-                  NFL season player statistics
+                  {defense
+                    ? "NFL season defense statistics"
+                    : "NFL season player statistics"}
                 </caption>
                 <thead>
                   <tr>
@@ -591,7 +625,7 @@ function Individuals({
                     </th>
                     <th>TEAM / POS</th>
                     <th>LOGS</th>
-                    {columns.map(([key, label]) => (
+                    {visibleColumns.map(([key, label]) => (
                       <th
                         key={key}
                         aria-sort={
@@ -643,7 +677,7 @@ function Individuals({
                           <span className="sample-badge">Short sample</span>
                         )}
                       </td>
-                      {columns.map(([key]) => (
+                      {visibleColumns.map(([key]) => (
                         <td
                           key={key}
                           title={
@@ -701,6 +735,7 @@ function Individuals({
       </p>
       {selected && season && (
         <LogDialog
+          defense={defense}
           gsis={selected}
           season={season}
           kind={kind}
