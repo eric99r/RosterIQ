@@ -4,8 +4,8 @@ from sqlalchemy import select
 
 from app.imports.service import freshness
 from app.nba.models import NbaAthlete, NbaLog
-from app.nfl.models import NflAthlete, NflGame, NflLog
-from app.trends.calculation import RULE_VERSION, Observation, calculate
+from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
+from app.trends.calculation import DEFENSE_RULE_VERSION, RULE_VERSION, Observation, calculate
 
 
 def list_trends(
@@ -25,7 +25,33 @@ def list_trends(
     limit,
     offset,
 ):
-    if sport == "NBA":
+    defense = sport == "NFL" and position == "D/ST"
+    if defense:
+        query = (
+            select(DefenseLog, NflGame, DefenseUnit.name)
+            .join(NflGame, DefenseLog.game_id == NflGame.game_id)
+            .join(DefenseUnit, DefenseLog.team == DefenseUnit.team)
+            .where(
+                DefenseLog.season == season,
+                DefenseLog.season_type == kind,
+                NflGame.gameday <= as_of,
+            )
+        )
+        if q:
+            query = query.where(
+                DefenseUnit.name.icontains(q, autoescape=True)
+                | DefenseUnit.team.icontains(q, autoescape=True)
+            )
+        rows = [
+            (
+                log.team,
+                name,
+                Observation(log.game_id, game.gameday, log.stats, "D/ST", log.team),
+            )
+            for log, game, name in session.execute(query)
+        ]
+        source, dataset, namespace = "nflverse", "team_defense_stats", "sleeper:nfl"
+    elif sport == "NBA":
         query = (
             select(NbaLog, NbaAthlete.name)
             .join(NbaAthlete)
@@ -104,12 +130,17 @@ def list_trends(
         "season_type": kind,
         "as_of": as_of,
         "calculated_at": datetime.now(UTC),
-        "rule_version": RULE_VERSION,
+        "rule_version": DEFENSE_RULE_VERSION if defense else RULE_VERSION,
         "source_status": freshness(session, source=source, dataset=dataset, scope=str(season)),
         "historical_caveat": (
             "As-of filters game dates in current corrected data; not a point-in-time archive"
         ),
         "interpretation": (
-            "Descriptive opportunity and production changes; not predictions or injury explanations"
+            "Descriptive sacks and interceptions per recorded team game"
+            if defense
+            else (
+                "Descriptive opportunity and production changes; "
+                "not predictions or injury explanations"
+            )
         ),
     }

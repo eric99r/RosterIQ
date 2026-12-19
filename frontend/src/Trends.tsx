@@ -75,6 +75,8 @@ const metrics: Record<string, string> = {
   attempts: "Pass attempts",
   carries: "Carries",
   targets: "Targets",
+  sacks: "Sacks",
+  interceptions: "Interceptions",
 };
 const reasons: Record<string, string> = {
   short_recent_sample: "Too few recent games",
@@ -97,6 +99,11 @@ const reason = (change: Change) =>
         .map((r) => reasons[r] ?? "Evidence unavailable")
         .join(" · ")
     : `Change ${signed(change.absolute_delta)}; classification threshold ±${value(change.threshold?.effective_absolute)} per game.`;
+
+function dimensionName(d: Dimension, defense: boolean) {
+  if (defense) return d === "role" ? "Sacks" : "Interceptions";
+  return d === "role" ? "Opportunity" : "Production";
+}
 
 function Evidence({
   trend,
@@ -133,9 +140,13 @@ function Evidence({
       window: "season",
     });
     params.set("limit", "100");
-    for (const id of [...trend.recent_window.game_ids, ...trend.baseline_window.game_ids]) params.append("game_id", id);
+    for (const id of [
+      ...trend.recent_window.game_ids,
+      ...trend.baseline_window.game_ids,
+    ])
+      params.append("game_id", id);
     getJson<{ items: Log[] }>(
-      `/api/v1/${sport.toLowerCase()}/players/${encodeURIComponent(trend.provider_player_id)}/games?${params}`,
+      `/api/v1/${sport.toLowerCase()}/${trend.position === "D/ST" ? "defenses" : "players"}/${encodeURIComponent(trend.provider_player_id)}/games?${params}`,
       controller.signal,
     )
       .then((data) => setLogs(data.items))
@@ -176,7 +187,7 @@ function Evidence({
           {(["role", "production"] as const).map((d) => (
             <section key={d}>
               <h3>
-                {d === "role" ? "Opportunity" : "Production"}:{" "}
+                {dimensionName(d, trend.position === "D/ST")}:{" "}
                 {labels[trend[d].label]}
               </h3>
               <p>
@@ -277,6 +288,7 @@ function SportTrends({ sport }: { sport: Sport }) {
   const [statusError, setStatusError] = useState(false);
   const [phase, setPhase] = useState("REG");
   const [position, setPosition] = useState("");
+  const defense = sport === "NFL" && position === "D/ST";
   const [query, setQuery] = useState("");
   const [windows, setWindows] = useState(sport === "NBA" ? "5,10" : "3,3");
   const [dimension, setDimension] = useState<Dimension>("role");
@@ -383,7 +395,7 @@ function SportTrends({ sport }: { sport: Sport }) {
             <option value="">All positions</option>
             {(sport === "NBA"
               ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-              : ["QB", "RB", "WR", "TE", "K"]
+              : ["QB", "RB", "WR", "TE", "K", "D/ST"]
             ).map((p) => (
               <option key={p}>{p}</option>
             ))}
@@ -411,7 +423,9 @@ function SportTrends({ sport }: { sport: Sport }) {
               setQuery(e.target.value);
               reset();
             }}
-            placeholder="Player name"
+            placeholder={
+              defense ? "Team defense name or abbreviation" : "Player name"
+            }
           />
         </label>
         <label>
@@ -423,8 +437,10 @@ function SportTrends({ sport }: { sport: Sport }) {
               reset();
             }}
           >
-            <option value="role">Opportunity</option>
-            <option value="production">Production</option>
+            <option value="role">{dimensionName("role", defense)}</option>
+            <option value="production">
+              {dimensionName("production", defense)}
+            </option>
           </select>
         </label>
         <label>
@@ -437,8 +453,12 @@ function SportTrends({ sport }: { sport: Sport }) {
             }}
           >
             <option value="name">Player name</option>
-            <option value="role_delta">Opportunity change</option>
-            <option value="production_delta">Production change</option>
+            <option value="role_delta">
+              {dimensionName("role", defense)} change
+            </option>
+            <option value="production_delta">
+              {dimensionName("production", defense)} change
+            </option>
           </select>
         </label>
         <label>
@@ -473,9 +493,11 @@ function SportTrends({ sport }: { sport: Sport }) {
         ))}
       </div>
       <p className="coverage-note">
-        {sport === "NBA"
-          ? "Opportunity measures minutes; production measures points. DNP and unknown participation are excluded."
-          : "Opportunity measures pass attempts, carries + targets, or targets by position; production measures source PPR. Filter a position to compare like units."}{" "}
+        {defense
+          ? "D/ST trends measure sacks and interceptions per recorded team game. Rising means more events per game. Fantasy D/ST scoring is unavailable."
+          : sport === "NBA"
+            ? "Opportunity measures minutes; production measures points. DNP and unknown participation are excluded."
+            : "Opportunity measures pass attempts, carries + targets, or targets by position; production measures source PPR. Select D/ST for team-defense trends. Filter a position to compare like units."}{" "}
         Full window samples are required. These are observed changes, not
         predictions or injury explanations.
       </p>
@@ -561,7 +583,7 @@ function SportTrends({ sport }: { sport: Sport }) {
                 {(["role", "production"] as const).map((d) => (
                   <section key={d} className="trend-change">
                     <div>
-                      <h3>{d === "role" ? "Opportunity" : "Production"}</h3>
+                      <h3>{dimensionName(d, trend.position === "D/ST")}</h3>
                       <span className={`trend-badge ${trend[d].label}`}>
                         {labels[trend[d].label]}
                       </span>

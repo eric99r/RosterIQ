@@ -82,6 +82,41 @@ test("standalone trends navigation, live evidence and mobile layout", async ({
     page.getByRole("button", { name: "NFL", exact: true }),
   ).toHaveAttribute("aria-pressed", "true");
   await expect(page.getByLabel("Compare windows")).toHaveValue("3,3");
+  const defenses = await request.get(
+    "/api/v1/trends?sport=NFL&position=D%2FST&limit=1",
+  );
+  expect(defenses.ok()).toBeTruthy();
+  const defenseData = await defenses.json();
+  await page
+    .getByRole("combobox", { name: "Position", exact: true })
+    .selectOption("D/ST");
+  await expect(page.getByLabel("Compare windows")).toHaveValue("3,3");
+  await expect(
+    page.getByRole("combobox", { name: "Trend dimension" }),
+  ).toHaveValue("role");
+  if (defenseData.total) {
+    await page
+      .getByRole("button", {
+        name: `Inspect ${defenseData.items[0].name}`,
+        exact: true,
+      })
+      .click();
+    const dialog = page.getByRole("dialog", { name: "Trend evidence" });
+    const table = dialog
+      .getByRole("region", { name: "Recent games" })
+      .getByRole("table");
+    await expect(
+      table.getByRole("columnheader", { name: "Sacks" }),
+    ).toBeVisible();
+    await expect(
+      table.getByRole("columnheader", { name: "Interceptions" }),
+    ).toBeVisible();
+    await dialog.getByRole("button", { name: "Close trend evidence" }).click();
+  } else {
+    await expect(
+      page.getByRole("heading", { name: "No matching trend evidence." }),
+    ).toBeVisible();
+  }
   await page.route("**/api/v1/trends?*", (route) =>
     route.fulfill({ status: 503, contentType: "application/json", body: "{}" }),
   );

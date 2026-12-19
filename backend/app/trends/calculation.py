@@ -5,6 +5,7 @@ from datetime import date
 from math import fsum
 
 RULE_VERSION = "observed-opportunity-v1"
+DEFENSE_RULE_VERSION = "observed-defense-events-v1"
 LABELS = ("rising", "falling", "steady", "insufficient_evidence")
 
 
@@ -110,6 +111,7 @@ def calculate(observations, sport, policy=Policy()):
     baseline = eligible[policy.recent_games : policy.recent_games + policy.baseline_games]
     latest = eligible[0] if eligible else (ordered[0] if ordered else None)
     position = latest.position if latest else ""
+    defense = sport == "NFL" and position == "D/ST"
     role_fields = (
         ("minutes",)
         if sport == "NBA"
@@ -118,6 +120,7 @@ def calculate(observations, sport, policy=Policy()):
             "RB": ("carries", "targets"),
             "WR": ("targets",),
             "TE": ("targets",),
+            "D/ST": ("sacks",),
         }.get(position)
     )
     role = (
@@ -134,8 +137,10 @@ def calculate(observations, sport, policy=Policy()):
             "threshold": None,
         }
     )
-    production_field = "points" if sport == "NBA" else "fantasy_points_ppr"
-    production = comparison(recent, baseline, (production_field,), 2, policy)
+    production_field = (
+        "interceptions" if defense else "points" if sport == "NBA" else "fantasy_points_ppr"
+    )
+    production = comparison(recent, baseline, (production_field,), 0.5 if defense else 2, policy)
     # A position change changes the interpretation of NFL opportunity; don't classify it.
     if sport == "NFL" and len({r.position for r in recent + baseline}) > 1:
         role["label"] = "insufficient_evidence"
@@ -175,7 +180,7 @@ def calculate(observations, sport, policy=Policy()):
                 "definition": "100 * sum(makes) / sum(attempts)",
             }
     return {
-        "rule_version": RULE_VERSION,
+        "rule_version": DEFENSE_RULE_VERSION if defense else RULE_VERSION,
         "position": position,
         "team": latest.team if latest else None,
         "role": role,
