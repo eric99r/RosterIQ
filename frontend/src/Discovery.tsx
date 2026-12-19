@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getJson, type Sport } from "./api";
+import { getJson, rosterLabels, rosterLabel, type Sport } from "./api";
 import GameLogExplorer from "./GameLogExplorer";
 
 interface Source {
@@ -25,6 +25,23 @@ interface Athlete {
   team: string | null;
   position: string | null;
   last_observed: string | null;
+  last_observed_team?: string | null;
+  roster_status?: string;
+  roster_freshness?: string;
+  roster_evidence?: {
+    provider: string;
+    team: string | null;
+    raw_status: string | null;
+    active: boolean | null;
+    fetched_at: string | null;
+    nflverse?: {
+      status: string;
+      week: number;
+      season: number;
+      fetched_at: string;
+    };
+  }[];
+
   attributes_basis: string;
   sources: Source[];
 }
@@ -78,8 +95,27 @@ function Details({
         <p>Searchable names: {player.aliases.join(", ")}</p>
         <p>
           {player.attributes_basis}. Last observed:{" "}
-          {player.last_observed ?? "Unknown"}.
+          {player.last_observed ?? "Unknown"}. Last game team:{" "}
+          {player.last_observed_team ?? "Unknown"}.
         </p>
+        <p>{rosterLabel(player.roster_status, player.roster_freshness)}</p>
+        {player.roster_evidence?.map((e) => (
+          <p key={e.provider}>
+            {e.provider}: {e.team ?? "Team not provided"} ?{" "}
+            {e.raw_status ?? "Status unavailable"} ? Active{" "}
+            {e.active == null ? "unknown" : String(e.active)} ? Fetched{" "}
+            {e.fetched_at ? new Date(e.fetched_at).toLocaleString() : "unknown"}
+            {e.nflverse && (
+              <>
+                <br />
+                nflverse {e.nflverse.season} week {e.nflverse.week}:{" "}
+                {e.nflverse.status} ? Fetched{" "}
+                {new Date(e.nflverse.fetched_at).toLocaleString()}
+              </>
+            )}
+          </p>
+        ))}
+
         <ul>
           {player.sources.map((source) => (
             <li key={source.identity_id}>
@@ -113,6 +149,7 @@ export default function Discovery() {
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("");
   const [position, setPosition] = useState("");
+  const [rosterStatus, setRosterStatus] = useState("");
   const [resolution, setResolution] = useState("all");
   const [sort, setSort] = useState("name");
   const [offset, setOffset] = useState(0);
@@ -126,6 +163,7 @@ export default function Discovery() {
     team,
     position,
     resolution,
+    roster_status: rosterStatus,
     sort,
     limit: "20",
     offset: String(offset),
@@ -273,6 +311,20 @@ export default function Discovery() {
             </select>
           </label>
           <label>
+            Roster status
+            <select
+              value={rosterStatus}
+              onChange={(e) => change(setRosterStatus, e.target.value)}
+            >
+              <option value="">All statuses</option>
+              {Object.entries(rosterLabels).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
             Identity status
             <select
               value={resolution}
@@ -343,7 +395,24 @@ export default function Discovery() {
                           </button>
                         </td>
                         <td>{player.sport}</td>
-                        <td>{player.team ?? "Not provided"}</td>
+                        <td>
+                          {player.team ?? "Not provided"}
+                          {player.asset_type !== "TEAM_DEFENSE" && (
+                            <small
+                              className="muted"
+                              style={{ display: "block" }}
+                            >
+                              {rosterLabel(
+                                player.roster_status,
+                                player.roster_freshness,
+                              )}
+                              {player.last_observed_team &&
+                              player.roster_status === "unknown"
+                                ? " ? Historical team"
+                                : ""}
+                            </small>
+                          )}
+                        </td>
                         <td>{player.position ?? "Unknown"}</td>
                         <td>
                           {player.resolution === "resolved"

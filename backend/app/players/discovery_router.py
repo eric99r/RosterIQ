@@ -21,6 +21,7 @@ def players(
     direction: Literal["asc", "desc"] = "asc",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
+    roster_status: Annotated[str, Query(max_length=30)] = "",
     asset_type: Literal["ATHLETE", "TEAM_DEFENSE"] = "ATHLETE",
 ):
     return discover(
@@ -35,4 +36,5 @@ def players(
         limit,
         offset,
         asset_type,
+        roster_status,
     )

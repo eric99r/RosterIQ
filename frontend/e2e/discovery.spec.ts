@@ -13,7 +13,9 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   await expect(
     page.getByRole("heading", { name: "Find the player behind the stats." }),
   ).toBeVisible();
-  await page.getByRole("combobox", { name: "Sport", exact: true }).selectOption("NBA");
+  await page
+    .getByRole("combobox", { name: "Sport", exact: true })
+    .selectOption("NBA");
   if (data.total) {
     await page.getByLabel("Search names or aliases").fill(data.items[0].name);
     await page
@@ -40,4 +42,33 @@ test("discovery filters live identities and fits a mobile viewport", async ({
     path: "test-results/discovery-mobile.png",
     fullPage: true,
   });
+  await page.getByLabel("Search names or aliases").fill("");
+  await page
+    .getByRole("combobox", { name: "Sport", exact: true })
+    .selectOption("NFL");
+  const retired = await request.get(
+    "/api/v1/discovery/players?sport=NFL&roster_status=retired",
+  );
+  expect(retired.ok()).toBeTruthy();
+  const matches = await retired.json();
+  await page
+    .getByRole("combobox", { name: "Roster status" })
+    .selectOption("retired");
+  if (matches.total) {
+    await expect(
+      page
+        .getByRole("table", { name: "Discovered players" })
+        .getByText("Reported retired")
+        .first(),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("button", { name: matches.items[0].name, exact: true })
+        .first(),
+    ).toBeVisible();
+  } else {
+    await expect(
+      page.getByText("No players match these filters."),
+    ).toBeVisible();
+  }
 });

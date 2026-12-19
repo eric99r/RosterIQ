@@ -3,7 +3,7 @@
 from uuid import UUID
 
 from sqlalchemy import and_, func, select
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
 from app.identities.schemas import IdentityInput, SourceIdentity
@@ -35,13 +35,21 @@ def seed_catalog_identities(
     UUIDs are deterministic (the original player UUID) in each new table. Existing
     mappings, including unresolved ones, are retained on repeated imports/backfills.
     """
-    query = select(Player, ProviderIdentity).outerjoin(
-        ProviderIdentity,
-        and_(
-            Player.provider == ProviderIdentity.provider,
-            Player.sport == ProviderIdentity.sport,
-            Player.provider_player_id == ProviderIdentity.provider_player_id,
-        ),
+    query = (
+        select(Player, ProviderIdentity)
+        .options(
+            load_only(
+                Player.id, Player.provider, Player.provider_player_id, Player.sport, Player.name
+            )
+        )
+        .outerjoin(
+            ProviderIdentity,
+            and_(
+                Player.provider == ProviderIdentity.provider,
+                Player.sport == ProviderIdentity.sport,
+                Player.provider_player_id == ProviderIdentity.provider_player_id,
+            ),
+        )
     )
     if player_ids is not None:
         query = query.where(Player.id.in_(player_ids))

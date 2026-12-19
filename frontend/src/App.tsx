@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { getJson, listPlayers, type PlayerPage, type Sport } from "./api";
+import {
+  getJson,
+  listPlayers,
+  rosterLabels,
+  rosterLabel,
+  type PlayerPage,
+  type Sport,
+} from "./api";
 import PlayerDetails from "./PlayerDetails";
 import NflResearch from "./NflResearch";
 import NbaResearch from "./NbaResearch";
@@ -30,6 +37,7 @@ export default function App() {
     return () => window.removeEventListener("hashchange", change);
   }, []);
   const [sport, setSport] = useState<Sport | "">("");
+  const [rosterStatus, setRosterStatus] = useState("");
   const [input, setInput] = useState("");
   const [query, setQuery] = useState("");
   const [offset, setOffset] = useState(0);
@@ -60,7 +68,7 @@ export default function App() {
     const controller = new AbortController();
     setLoading(true);
     setError(false);
-    listPlayers(sport, query, offset, controller.signal)
+    listPlayers(sport, query, offset, controller.signal, rosterStatus)
       .then(setPage)
       .catch(() => {
         if (!controller.signal.aborted) setError(true);
@@ -69,7 +77,7 @@ export default function App() {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [sport, query, offset, refresh]);
+  }, [sport, query, offset, refresh, rosterStatus]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,9 +123,10 @@ export default function App() {
     setInput("");
     setQuery("");
     setSport("");
+    setRosterStatus("");
     setOffset(0);
   };
-  const hasFilters = !!(sport || input);
+  const hasFilters = !!(sport || input || rosterStatus);
 
   return (
     <div className="app-shell">
@@ -337,6 +346,25 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                <div className="research-filters">
+                  <label>
+                    Roster status
+                    <select
+                      value={rosterStatus}
+                      onChange={(e) => {
+                        setRosterStatus(e.target.value);
+                        setOffset(0);
+                      }}
+                    >
+                      <option value="">All statuses</option>
+                      {Object.entries(rosterLabels).map(([key, label]) => (
+                        <option key={key} value={key}>
+                          {label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
                 <div className="result-meta">
                   <span aria-live="polite">
                     {loading
@@ -419,6 +447,18 @@ export default function App() {
                                 {player.team || (
                                   <span className="muted">Not listed</span>
                                 )}
+                                <small
+                                  className="muted"
+                                  style={{ display: "block" }}
+                                >
+                                  {rosterLabel(
+                                    player.roster_status,
+                                    player.roster_freshness,
+                                  )}
+                                  {player.sport === "NBA"
+                                    ? " ? Historical team"
+                                    : ""}
+                                </small>
                               </td>
                               <td>
                                 <span className="position">

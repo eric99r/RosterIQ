@@ -24,7 +24,7 @@ def main() -> int:
     parser.add_argument(
         "--activity-file",
         type=Path,
-        required=True,
+        required=False,
         help="Current-season nflverse players.csv (GSIS IDs and last_season)",
     )
     parser.add_argument(
@@ -32,10 +32,21 @@ def main() -> int:
         action="store_true",
         help="Also remove confirmed obsolete, isolated seed records in the same transaction",
     )
+    parser.add_argument(
+        "--existing-only", action="store_true", help="Refresh roster evidence for existing players"
+    )
     args = parser.parse_args()
+    if not args.activity_file and not args.existing_only:
+        parser.error("--activity-file is required for catalog seeding")
+    if args.existing_only and args.prune_obsolete:
+        parser.error("Cannot prune in evidence-only mode")
+    if args.existing_only and not args.file and args.season != get_settings().nfl_season:
+        parser.error("Roster evidence requires the configured current NFL season")
     engine = None
     try:
-        eligibility = load_eligibility(args.activity_file, args.season)
+        eligibility = (
+            load_eligibility(args.activity_file, args.season) if args.activity_file else None
+        )
         engine = build_engine(get_settings().database_url)
         result = run_import(
             build_session_factory(engine),
@@ -43,6 +54,8 @@ def main() -> int:
             offline=args.file is not None,
             eligibility=eligibility,
             prune_obsolete=args.prune_obsolete,
+            existing_only=args.existing_only,
+            roster_season=args.season if args.existing_only and not args.file else None,
         )
         print(json.dumps(result))
         return 0

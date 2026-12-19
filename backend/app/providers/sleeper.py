@@ -165,3 +165,41 @@ def import_catalog(
     if eligibility is not None:
         result["skipped_obsolete"] = len(obsolete)
     return result
+
+
+def reconcile_roster(session, payload, fetched_at, observed_at):
+    """Attach exact source-ID evidence to existing catalog records.
+
+    A replay with unknown or older fetch time cannot replace dated evidence.
+    Missing records retain their last evidence and receive a missing flag.
+    """
+    from app.imports.service import utc
+
+    updated = 0
+    for player in session.scalars(
+        select(Player).where(Player.provider == "sleeper:nfl", Player.sport == Sport.NFL)
+    ):
+        if player.roster_fetched_at and (
+            not fetched_at or utc(fetched_at) < utc(player.roster_fetched_at)
+        ):
+            if player.roster_present:
+                player.team = player.roster_team
+            continue
+        row = payload.get(player.provider_player_id)
+        player.roster_observed_at = observed_at
+        player.roster_fetched_at = fetched_at
+        player.roster_present = row is not None
+        updated += 1
+        if row is None:
+            player.roster_team = None
+            player.provider_status = None
+            player.provider_active = None
+            continue
+        player.roster_team = row.get("team") or None
+        player.team = player.roster_team
+        raw_status = row.get("status")
+        player.provider_status = raw_status if isinstance(raw_status, str) else None
+        active = row.get("active")
+        player.provider_active = active if isinstance(active, bool) else None
+    session.flush()
+    return updated
