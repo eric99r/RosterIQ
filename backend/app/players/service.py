@@ -40,12 +40,30 @@ def create_player(session: Session, data: PlayerCreate) -> Player:
 
 
 def list_players(
-    session: Session, sport: Sport | None, limit: int, offset: int, q: str | None = None
+    session: Session,
+    sport: Sport | None,
+    limit: int,
+    offset: int,
+    q: str | None = None,
+    roster_status: str = "",
 ):
     filters = [Player.sport == sport] if sport else []
     if q:
         # Escape SQL LIKE wildcards: user input is a literal substring.
         filters.append(Player.name.icontains(q, autoescape=True))
+    if roster_status:
+        rows = [
+            player
+            for player in session.scalars(select(Player).where(*filters).order_by(Player.id))
+            if roster_status
+            == (player.roster_freshness if roster_status == "stale" else player.roster_status)
+        ]
+        return {
+            "items": rows[offset : offset + limit],
+            "total": len(rows),
+            "limit": limit,
+            "offset": offset,
+        }
     total = session.scalar(select(func.count()).select_from(Player).where(*filters))
     items = session.scalars(
         select(Player).where(*filters).order_by(Player.id).limit(limit).offset(offset)

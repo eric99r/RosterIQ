@@ -31,6 +31,14 @@ class PlayerRead(PlayerCreate):
 
     id: UUID
     created_at: datetime
+    roster_team: str | None = None
+    provider_status: str | None = None
+    provider_active: bool | None = None
+    roster_observed_at: datetime | None = None
+    roster_fetched_at: datetime | None = None
+    nflverse_roster: dict | None = None
+    roster_status: str = "unknown"
+    roster_freshness: str = "unknown"
 
 
 class PlayerPage(BaseModel):

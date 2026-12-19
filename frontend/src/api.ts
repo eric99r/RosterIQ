@@ -8,6 +8,19 @@ export interface Player {
   team: string | null;
   position: string | null;
   created_at: string;
+  roster_team?: string | null;
+  roster_status?: string;
+  roster_freshness?: string;
+  provider_status?: string | null;
+  provider_active?: boolean | null;
+  roster_fetched_at?: string | null;
+  nflverse_roster?: {
+    status: string;
+    team: string;
+    week: number;
+    season: number;
+    fetched_at: string;
+  } | null;
 }
 export interface PlayerPage {
   items: Player[];
@@ -33,9 +46,28 @@ export function listPlayers(
   q: string,
   offset: number,
   signal?: AbortSignal,
+  rosterStatus = "",
 ) {
   const params = new URLSearchParams({ limit: "20", offset: String(offset) });
+  if (rosterStatus) params.set("roster_status", rosterStatus);
   if (sport) params.set("sport", sport);
   if (q.trim()) params.set("q", q.trim());
   return getJson<PlayerPage>(`/api/v1/players?${params}`, signal);
+}
+
+export const rosterLabels: Record<string, string> = {
+  unknown: "Unknown roster status",
+  team_not_provided: "Team not provided",
+  team_reported: "Team reported",
+  retired: "Reported retired",
+  free_agent: "Reported free agent",
+  conflicting: "Conflicting evidence",
+  missing_from_source: "Missing from source",
+  stale: "Stale evidence",
+};
+export function rosterLabel(status?: string, freshness?: string) {
+  return (
+    (rosterLabels[status || "unknown"] || status) +
+    (freshness === "stale" ? " ? Stale" : "")
+  );
 }

@@ -61,7 +61,9 @@ def test_existing_player_api_and_new_identity_read(client):
     response = client.post("/api/v1/players", json=PLAYER)
     assert response.status_code == 201
     player = response.json()
-    assert set(player) == {"id", "created_at", "team", "position", *PLAYER}
+    assert {"id", "created_at", "team", "position", *PLAYER} <= set(player)
+    assert player["roster_status"] == "unknown"
+    assert player["roster_fetched_at"] is None
     page = client.get(f"/api/v1/identities?player_id={player['id']}").json()
     assert page["total"] == 1
     assert page["items"][0]["player_id"] == player["id"]

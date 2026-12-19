@@ -100,6 +100,7 @@ def discover(
     limit=20,
     offset=0,
     asset_type="ATHLETE",
+    roster_status="",
 ):
     filters = [ProviderIdentity.asset_type == AssetType(asset_type)]
     if sport:
@@ -184,6 +185,40 @@ def discover(
                 else "catalog; observation date unknown",
             }
         )
+        evidence = [
+            {
+                "provider": p.provider,
+                "team": p.roster_team,
+                "status": p.roster_status,
+                "freshness": p.roster_freshness,
+                "raw_status": p.provider_status,
+                "active": p.provider_active,
+                "fetched_at": p.roster_fetched_at,
+                "observed_at": p.roster_observed_at,
+                "nflverse": p.nflverse_roster,
+            }
+            for p in catalog
+            if p.roster_present is not None or p.nflverse_roster
+        ]
+        evidence.sort(key=lambda e: (e["freshness"] != "fresh", e["provider"]))
+        statuses = {(e["team"], e["status"]) for e in evidence if e["freshness"] == "fresh"}
+        entry["roster_status"] = (
+            "conflicting"
+            if len(statuses) > 1
+            else (evidence[0]["status"] if evidence else "unknown")
+        )
+        entry["roster_freshness"] = evidence[0]["freshness"] if evidence else "unknown"
+        entry["roster_evidence"] = evidence
+        entry["last_observed_team"] = latest["team"] if latest else None
+        if evidence:
+            entry["team"] = evidence[0]["team"] if len(statuses) <= 1 else None
+            entry["attributes_basis"] = "provider roster snapshot; see freshness"
+        if (
+            roster_status
+            and roster_status
+            != entry["roster_freshness" if roster_status == "stale" else "roster_status"]
+        ):
+            continue
         entry["aliases"] = sorted(entry["aliases"])
         if entry["asset_type"] == AssetType.TEAM_DEFENSE:
             defense = defenses.get(entry["canonical_id"])

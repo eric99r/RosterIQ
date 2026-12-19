@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getJson, type Player } from "./api";
+import { getJson, rosterLabel, type Player } from "./api";
 import { GameLogs } from "./NflResearch";
 
 export default function PlayerDetails({
@@ -93,8 +93,39 @@ export default function PlayerDetails({
             </p>
             <dl className="details-grid">
               <div>
-                <dt>Team</dt>
+                <dt>
+                  {player.sport === "NBA"
+                    ? "Last observed team"
+                    : "Catalog team"}
+                </dt>
                 <dd>{player.team || "Not listed"}</dd>
+              </div>
+              <div>
+                <dt>Roster status</dt>
+                <dd>
+                  {rosterLabel(player.roster_status, player.roster_freshness)}
+                </dd>
+              </div>
+              <div>
+                <dt>Provider roster evidence</dt>
+                <dd>
+                  {player.provider_status ?? "Unknown"} ? Active{" "}
+                  {player.provider_active == null
+                    ? "unknown"
+                    : String(player.provider_active)}{" "}
+                  ?{" "}
+                  {player.roster_fetched_at
+                    ? new Date(player.roster_fetched_at).toLocaleString()
+                    : "Fetch time unknown"}
+                  {player.nflverse_roster && (
+                    <>
+                      <br />
+                      nflverse {player.nflverse_roster.season} week{" "}
+                      {player.nflverse_roster.week}:{" "}
+                      {player.nflverse_roster.status}
+                    </>
+                  )}
+                </dd>
               </div>
               <div>
                 <dt>Sport</dt>

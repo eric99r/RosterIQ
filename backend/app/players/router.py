@@ -40,8 +40,9 @@ def list_players(
         StringConstraints(strip_whitespace=True, min_length=1, max_length=150),
         Query(description="Case-insensitive literal substring of the player name"),
     ] = None,
+    roster_status: Annotated[str, Query(max_length=30)] = "",
 ):
-    return service.list_players(session, sport, limit, offset, q)
+    return service.list_players(session, sport, limit, offset, q, roster_status)
 
 
 @router.get("/{player_id}", response_model=PlayerRead)

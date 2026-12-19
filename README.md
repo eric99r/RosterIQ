@@ -1,5 +1,39 @@
 # RosterIQ
 
+Catalog and Player Discovery include roster-status filters and provider evidence.
+Refresh the existing NFL catalog's roster metadata using the current season:
+
+```sh
+docker compose exec api python -m app.providers.import_players --season 2026 --existing-only --cache /home/appuser/.cache/rosteriq/roster-sleeper.json
+```
+
+This tracked import enriches existing player IDs with Sleeper team, status, active
+flag and verified fetch time, plus current-season nflverse roster codes and week.
+It does not reseed the catalog. A cached replay retains the original verified fetch
+time when available. Both sources lack a verified per-player publication timestamp,
+so freshness describes fetch age (24 hours), and nflverse week indicates the
+recorded roster period.
+
+Sleeper's undocumented Active/Inactive combinations are kept as raw evidence.
+Explicit nflverse RET and UFA codes report retirement and unrestricted free agency.
+CUT and other codes remain raw evidence. The latest current-season roster row is
+matched by exact Sleeper ID, with contradictory GSIS IDs and tied discordant rows
+flagged as conflicting. A conflicting team assignment also requires review.
+Missing team, missing source record, and stale evidence have distinct labels.
+Free agency here describes professional roster evidence, independent of league
+availability.
+
+The NBA box-score imports supply last-observed teams and game dates. Current NBA
+career/roster status remains unknown. SportsDataverse documents ESPN roster and
+player core feeds, but the current installed adapter validates historical box
+scores and schedules only. Current roster coverage requires a separate validated
+adapter.
+
+Sources: [Sleeper API](https://docs.sleeper.com/),
+[nflverse roster data](https://nflreadr.nflverse.com/reference/load_rosters.html),
+[roster status dictionary](https://nflverse.github.io/dictionary/#rosters.status),
+[hoopR NBA sources](https://github.com/sportsdataverse/hoopR-nba-data).
+
 Open [NFL research](http://localhost:3000/#nfl), choose **D/ST** in Position, select a
 season and click **Force refresh NFL data**. Select a franchise for weekly logs. In
 Discovery, choose **NFL team D/ST** under Asset type. Migration 0007 adds unit
