@@ -71,6 +71,16 @@ research pages link directly to their sport's trend view. See
 [trend rules and examples](docs/architecture/trends.md), or try the API through
 `http://localhost:8000/docs`.
 
+NFL Trends supports **D/ST** in the existing Position filter. Compare average
+sacks and interceptions over disjoint recorded team-game windows. Rising means
+an increase in the selected event count per game. The classification threshold
+is the larger of 10% of the baseline or one sack / half an interception per
+game, respectively. Missing metric values or incomplete samples remain
+insufficient evidence. Select a defense to inspect both game windows. The
+defense import has independent freshness metadata and raw team observations.
+Fantasy D/ST scoring is unavailable. Refresh team data from NFL Research with
+D/ST selected.
+
 NBA research is available at `http://localhost:3000/#nba`: free SportsDataverse/
 hoopR ESPN box scores, season totals and per-played-game averages, last 3/5 games,
 date filters, game logs, and force refresh with last-success timestamps. The initial

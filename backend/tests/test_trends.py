@@ -2,14 +2,16 @@ import json
 from contextlib import contextmanager
 from datetime import date, timedelta
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
 from app.db import get_session
+from app.identities.models import AssetType, FantasyAsset
 from app.identities.schemas import IdentityInput
 from app.identities.service import resolve_identity
 from app.nba.models import NbaAthlete, NbaLog
-from app.nfl.models import NflAthlete, NflGame, NflLog
+from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
 from app.players.models import Sport
 from app.trends.calculation import Observation, Policy, calculate
 
@@ -232,6 +234,50 @@ def test_api_as_of_phase_season_and_nfl_default(client, seeded):
     assert early["role"]["label"] == "insufficient_evidence"
     for suffix in ("season_type=POST", "season=2023", "as_of=2026-01-01"):
         assert client.get("/api/v1/trends?sport=NBA&" + suffix).json()["total"] == 0
+
+
+def test_defense_trends_use_team_game_evidence(client, seeded):
+    with seeded() as session:
+        asset = FantasyAsset(
+            id=uuid4(), sport=Sport.NFL, asset_type=AssetType.TEAM_DEFENSE, name="Test Bills D/ST"
+        )
+        session.add(asset)
+        session.flush()
+        session.add(DefenseUnit(team="BUF", asset_id=asset.id, name=asset.name))
+        session.flush()
+        for i in range(6):
+            session.add(
+                DefenseLog(
+                    team="BUF",
+                    game_id=f"nfl-{i}",
+                    season=2026,
+                    season_type="REG",
+                    week=i + 1,
+                    opponent="KC",
+                    stats={"sacks": 1 if i < 3 else 3, "interceptions": 1 if i < 3 else 0},
+                )
+            )
+        session.commit()
+    url = "/api/v1/trends?sport=NFL&position=D%2FST&as_of=2026-12-01"
+    data = client.get(url).json()
+    assert data["total"] == 1
+    assert data["source_status"]["dataset"] == "team_defense_stats"
+    row = data["items"][0]
+    assert row["provider_player_id"] == "BUF"
+    assert row["role"]["fields"] == ["sacks"]
+    assert row["role"]["label"] == "rising"
+    assert row["production"]["fields"] == ["interceptions"]
+    assert row["production"]["label"] == "falling"
+    assert row["production"]["recent"]["average"] == 0
+    assert row["recent_window"]["game_ids"] == ["nfl-5", "nfl-4", "nfl-3"]
+    assert client.get(url + "&q=BUF&role_label=rising").json()["total"] == 1
+    assert client.get(url + "&production_label=rising").json()["total"] == 0
+    assert client.get("/api/v1/trends?sport=NFL&position=WR").json()["total"] == 1
+    with seeded() as session:
+        log = session.get(DefenseLog, ("BUF", "nfl-5"))
+        log.stats = {"sacks": 0, "interceptions": None}
+        session.commit()
+    assert client.get(url).json()["items"][0]["production"]["label"] == "insufficient_evidence"
 
 
 @pytest.mark.parametrize(
