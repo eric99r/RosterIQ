@@ -12,11 +12,13 @@ import NflResearch from "./NflResearch";
 import NbaResearch from "./NbaResearch";
 import Trends from "./Trends";
 import Discovery from "./Discovery";
+import Comparison from "./Comparison";
 
 const currentView = () => {
-  const hash = window.location.hash.slice(1);
+  const hash = window.location.hash.slice(1).split("?")[0];
   return [
     "discover",
+    "compare",
     "nba",
     "nfl",
     "trends",
@@ -144,6 +146,13 @@ export default function App() {
           <p className="nav-label">WORKSPACE</p>
           <nav aria-label="Main navigation">
             <a
+              className={`nav-item ${view === "compare" ? "active" : ""}`}
+              href="#compare"
+              aria-current={view === "compare" ? "page" : undefined}
+            >
+              Player comparison
+            </a>
+            <a
               className={`nav-item ${view === "discover" ? "active" : ""}`}
               href="#discover"
               aria-current={view === "discover" ? "page" : undefined}
@@ -209,15 +218,17 @@ export default function App() {
           <span>
             Workspace <span className="breadcrumb-separator">/</span>{" "}
             <strong>
-              {view === "discover"
-                ? "Player discovery"
-                : view.startsWith("trends")
-                  ? "Player trends"
-                  : view === "nba"
-                    ? "NBA research"
-                    : view === "nfl"
-                      ? "NFL research"
-                      : "Player catalog"}
+              {view === "compare"
+                ? "Player comparison"
+                : view === "discover"
+                  ? "Player discovery"
+                  : view.startsWith("trends")
+                    ? "Player trends"
+                    : view === "nba"
+                      ? "NBA research"
+                      : view === "nfl"
+                        ? "NFL research"
+                        : "Player catalog"}
             </strong>
           </span>
           <span className={`connection ${ready}`} role="status">
@@ -230,7 +241,9 @@ export default function App() {
           </span>
         </header>
         <main id="main">
-          {view === "discover" ? (
+          {view === "compare" ? (
+            <Comparison />
+          ) : view === "discover" ? (
             <Discovery />
           ) : view.startsWith("trends") ? (
             <Trends
