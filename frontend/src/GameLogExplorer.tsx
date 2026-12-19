@@ -18,6 +18,7 @@ interface Summary {
   >;
 }
 interface Result {
+  unavailable?: Record<string, string>;
   name: string;
   season?: number;
   identity_status?: string;
@@ -34,6 +35,7 @@ interface Result {
   };
   corrections?: string;
   schedule?: {
+    regular_season_bye?: number | null;
     team: string | null;
     team_basis: string;
     total: number;
@@ -104,6 +106,7 @@ export default function GameLogExplorer({
   dateFrom = "",
   dateTo = "",
   revision = 0,
+  defense = false,
 }: {
   sport: Sport;
   player: string;
@@ -113,6 +116,7 @@ export default function GameLogExplorer({
   dateFrom?: string;
   dateTo?: string;
   revision?: number;
+  defense?: boolean;
 }) {
   const [from, setFrom] = useState(dateFrom);
   const [through, setThrough] = useState(dateTo);
@@ -145,7 +149,7 @@ export default function GameLogExplorer({
     const timer = setTimeout(
       () =>
         getJson<Result>(
-          `/api/v1/${sport.toLowerCase()}/players/${encodeURIComponent(player)}/games?${search}`,
+          `/api/v1/${sport.toLowerCase()}/${defense ? "defenses" : "players"}/${encodeURIComponent(player)}/games?${search}`,
           controller.signal,
         )
           .then(setData)
@@ -158,8 +162,23 @@ export default function GameLogExplorer({
       clearTimeout(timer);
       controller.abort();
     };
-  }, [sport, player, search, revision, attempt, invalid]);
-  const columns = sport === "NBA" ? nbaColumns : nflColumns;
+  }, [sport, player, search, revision, attempt, invalid, defense]);
+  const columns = defense
+    ? [
+        ["sacks", "Sacks"],
+        ["interceptions", "INT"],
+        ["defensive_tds", "DEF TD"],
+        ["special_teams_tds", "ST TD"],
+        ["safeties", "Safeties"],
+        ["blocked_punts", "Punt BLK"],
+        ["blocked_field_goals", "FG BLK"],
+        ["blocked_extra_points", "XP BLK"],
+        ["opponent_fumble_recoveries_all_units", "Opp FR (all units)"],
+        ["scoreboard_points_against", "Scoreboard PA"],
+      ]
+    : sport === "NBA"
+      ? nbaColumns
+      : nflColumns;
   const total = data?.total ?? data?.items.length ?? 0;
   const run = data?.source_status?.last_successful_run;
   return (
@@ -291,13 +310,20 @@ export default function GameLogExplorer({
                 games before pagination.
               </p>
               <div className="history-cards">
-                {(sport === "NBA"
+                {(defense
                   ? [
-                      ["points", "Points"],
-                      ["rebounds", "Rebounds"],
-                      ["assists", "Assists"],
+                      ["sacks", "Sacks"],
+                      ["interceptions", "Interceptions"],
+                      ["defensive_tds", "Defensive TDs"],
+                      ["special_teams_tds", "Special teams TDs"],
                     ]
-                  : [["fantasy_points_ppr", "PPR"]]
+                  : sport === "NBA"
+                    ? [
+                        ["points", "Points"],
+                        ["rebounds", "Rebounds"],
+                        ["assists", "Assists"],
+                      ]
+                    : [["fantasy_points_ppr", "PPR"]]
                 ).map(([key, label]) => (
                   <div key={key}>
                     <span>{label} total</span>
@@ -407,9 +433,11 @@ export default function GameLogExplorer({
           <section aria-label="Team schedule context">
             <h3>Upcoming team schedule</h3>
             <p>
-              {data.schedule?.team
-                ? `${data.schedule.team}: last observed team in this season, not a verified current roster.`
-                : "No observed team or schedule is available."}
+              {defense
+                ? `${data.schedule?.team ?? player}: whole team defense/special teams unit.`
+                : data.schedule?.team
+                  ? `${data.schedule.team}: last observed team in this season, not a verified current roster.`
+                  : "No observed team or schedule is available."}
             </p>
             {!!data.schedule?.items.length && (
               <div className="table-scroll">
@@ -447,8 +475,7 @@ export default function GameLogExplorer({
             )}
           </section>
           <p className="coverage-note">
-            A missing player row is not a zero or DNP. Bye status is unverified;
-            no scheduled fixture alone does not prove a bye.{" "}
+            {defense ? (data.schedule?.regular_season_bye ? "Regular-season bye: week " + data.schedule.regular_season_bye + " (derived from 17 scheduled games). " : "Regular-season bye unverified. ") : "Missing rows do not prove a zero, DNP or bye. Bye status is unverified. "}
             {sport === "NFL"
               ? "NFL scores mean result available; final/live status and participation are not supplied."
               : "NBA game status comes from the separate schedule feed; an unmatched game is unknown. DNPs are explicit source flags."}{" "}
@@ -458,6 +485,23 @@ export default function GameLogExplorer({
             {data.corrections ??
               "Current corrected source snapshot; per-stat revision history is unavailable."}
           </p>
+          {data.unavailable && (
+            <div className="coverage-note">
+              <strong>Coverage limits</strong>
+              <ul>
+                {Object.entries(data.unavailable).map(([key, reason]) => (
+                  <li key={key}>
+                    {key.replaceAll("_", " ")}: {reason}
+                  </li>
+                ))}
+              </ul>
+              <p>
+                Scoreboard PA includes all opposing points; it is not fantasy
+                points allowed. Opp FR is the team's opponent-fumble recoveries
+                across all units, not a verified D/ST scoring input.
+              </p>
+            </div>
+          )}
         </>
       )}
     </section>

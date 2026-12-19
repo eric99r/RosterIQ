@@ -45,3 +45,24 @@ class NflLog(Base):
     opponent: Mapped[str] = mapped_column(String(10))
     position: Mapped[str] = mapped_column(String(10))
     stats: Mapped[dict] = mapped_column(JSON)
+
+
+class DefenseUnit(Base):
+    __tablename__ = "nfl_defenses"
+
+    team: Mapped[str] = mapped_column(String(10), primary_key=True)
+    asset_id: Mapped[UUID] = mapped_column(ForeignKey("fantasy_assets.id"), unique=True)
+    name: Mapped[str] = mapped_column(String(150))
+
+
+class DefenseLog(Base):
+    __tablename__ = "nfl_defense_logs"
+    __table_args__ = (Index("ix_defense_logs_season_type", "season", "season_type"),)
+
+    team: Mapped[str] = mapped_column(ForeignKey("nfl_defenses.team"), primary_key=True)
+    game_id: Mapped[str] = mapped_column(ForeignKey("nfl_games.game_id"), primary_key=True)
+    season: Mapped[int]
+    season_type: Mapped[str] = mapped_column(String(4))
+    week: Mapped[int]
+    opponent: Mapped[str] = mapped_column(String(10))
+    stats: Mapped[dict] = mapped_column(JSON)

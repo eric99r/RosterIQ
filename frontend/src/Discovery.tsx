@@ -8,13 +8,18 @@ interface Source {
   provenance: string;
   identity_id: string;
   review_reason: string | null;
-  research: { player: string; season: number } | null;
+  research: {
+    player: string;
+    season: number | null;
+    asset_type?: string;
+  } | null;
 }
 interface Athlete {
   id: string;
   canonical_id: string | null;
   name: string;
   sport: Sport;
+  asset_type?: string;
   resolution: string;
   aliases: string[];
   team: string | null;
@@ -31,6 +36,7 @@ interface Page {
   coverage: string;
   source_status: {
     source: string;
+    dataset: string;
     scope: string;
     freshness: string;
     last_successful_run: { ended_at: string | null } | null;
@@ -64,7 +70,9 @@ function Details({
         <p>
           {player.sport} ·{" "}
           {player.resolution === "resolved"
-            ? "Canonical athlete"
+            ? player.asset_type === "TEAM_DEFENSE"
+              ? "Team defense / special teams"
+              : "Canonical athlete"
             : "Unresolved source identity — not merged by name"}
         </p>
         <p>Searchable names: {player.aliases.join(", ")}</p>
@@ -85,7 +93,8 @@ function Details({
           <GameLogExplorer
             sport={player.sport}
             player={research.player}
-            season={research.season}
+            season={research.season ?? undefined}
+            defense={player.asset_type === "TEAM_DEFENSE"}
             phase="REG"
           />
         ) : (
@@ -100,6 +109,7 @@ function Details({
 
 export default function Discovery() {
   const [sport, setSport] = useState<Sport | "">("");
+  const [assetType, setAssetType] = useState("ATHLETE");
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("");
   const [position, setPosition] = useState("");
@@ -111,6 +121,7 @@ export default function Discovery() {
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<Athlete | null>(null);
   const params = new URLSearchParams({
+    asset_type: assetType,
     q,
     team,
     position,
@@ -164,6 +175,7 @@ export default function Discovery() {
               value={sport}
               onChange={(e) => {
                 setSport(e.target.value as Sport | "");
+                if (e.target.value === "NBA") setAssetType("ATHLETE");
                 setOffset(0);
                 setTeam("");
                 setPosition("");
@@ -183,6 +195,22 @@ export default function Discovery() {
             />
           </label>
           <label>
+            Asset type
+            <select
+              value={assetType}
+              onChange={(e) => {
+                setAssetType(e.target.value);
+                setPosition("");
+                setOffset(0);
+              }}
+            >
+              <option value="ATHLETE">Individual players</option>
+              {sport !== "NBA" && (
+                <option value="TEAM_DEFENSE">NFL team D/ST</option>
+              )}
+            </select>
+          </label>
+          <label>
             Team abbreviation
             <input
               value={team}
@@ -198,41 +226,46 @@ export default function Discovery() {
               onChange={(e) => change(setPosition, e.target.value)}
             >
               <option value="">All positions</option>
+              {assetType === "TEAM_DEFENSE" && <option>D/ST</option>}
               {[
-                ...new Set([
-                  ...(sport !== "NFL"
-                    ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-                    : []),
-                  ...(sport !== "NBA"
-                    ? [
-                        "QB",
-                        "RB",
-                        "FB",
-                        "WR",
-                        "TE",
-                        "K",
-                        "P",
-                        "LS",
-                        "OL",
-                        "OT",
-                        "OG",
-                        "C",
-                        "T",
-                        "DL",
-                        "DE",
-                        "DT",
-                        "NT",
-                        "LB",
-                        "ILB",
-                        "OLB",
-                        "DB",
-                        "CB",
-                        "S",
-                        "FS",
-                        "SS",
-                      ]
-                    : []),
-                ]),
+                ...new Set(
+                  assetType === "TEAM_DEFENSE"
+                    ? []
+                    : [
+                        ...(sport !== "NFL"
+                          ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
+                          : []),
+                        ...(sport !== "NBA"
+                          ? [
+                              "QB",
+                              "RB",
+                              "FB",
+                              "WR",
+                              "TE",
+                              "K",
+                              "P",
+                              "LS",
+                              "OL",
+                              "OT",
+                              "OG",
+                              "C",
+                              "T",
+                              "DL",
+                              "DE",
+                              "DT",
+                              "NT",
+                              "LB",
+                              "ILB",
+                              "OLB",
+                              "DB",
+                              "CB",
+                              "S",
+                              "FS",
+                              "SS",
+                            ]
+                          : []),
+                      ],
+                ),
               ].map((value) => (
                 <option key={value}>{value}</option>
               ))}
@@ -352,9 +385,9 @@ export default function Discovery() {
               {data.source_status.length ? (
                 <ul>
                   {data.source_status.map((s) => (
-                    <li key={`${s.source}:${s.scope}`}>
-                      {s.source} / {s.scope}: {s.freshness}; last successful
-                      refresh{" "}
+                    <li key={`${s.source}:${s.dataset}:${s.scope}`}>
+                      {s.source} {s.dataset} / {s.scope}: {s.freshness}; last
+                      successful refresh{" "}
                       {s.last_successful_run?.ended_at
                         ? new Date(
                             s.last_successful_run.ended_at,

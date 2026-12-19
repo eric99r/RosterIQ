@@ -158,7 +158,24 @@ function LogDialog({
   );
 }
 
+import Defenses from "./Defenses";
 export default function NflResearch() {
+  const [units, setUnits] = useState(false);
+  return (
+    <>
+      <div className="sport-tabs">
+        <button aria-pressed={!units} onClick={() => setUnits(false)}>
+          Individual players
+        </button>
+        <button aria-pressed={units} onClick={() => setUnits(true)}>
+          Team D/ST
+        </button>
+      </div>
+      {units ? <Defenses /> : <Individuals />}
+    </>
+  );
+}
+function Individuals() {
   const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [kind, setKind] = useState("REG");
