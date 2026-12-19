@@ -3,6 +3,10 @@
 Recorded November 20, 2026. This is a design reference, not a current pickup list.
 Implementation work is tracked in [the backlog](../BACKLOG.md).
 
+The [December 19 advanced research inventory](advanced-research-inventory.md)
+updates provider offerings, verified source coverage and the bounded metric set
+for #23. It supersedes the early source-dependent feature recommendations here.
+
 ## Product objective
 
 Answer: **Who is improving, why, and would adding them help this particular team?**
