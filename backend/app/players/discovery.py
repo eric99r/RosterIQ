@@ -9,7 +9,7 @@ from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
 from app.imports.models import ImportRun
 from app.imports.service import freshness
 from app.nba.models import NbaAthlete, NbaLog
-from app.nfl.models import NflAthlete, NflGame, NflLog
+from app.nfl.models import DefenseUnit, NflAthlete, NflGame, NflLog
 from app.players.models import Player, Sport
 
 
@@ -99,14 +99,20 @@ def discover(
     direction="asc",
     limit=20,
     offset=0,
+    asset_type="ATHLETE",
 ):
-    filters = [ProviderIdentity.asset_type == AssetType.ATHLETE]
+    filters = [ProviderIdentity.asset_type == AssetType(asset_type)]
     if sport:
         filters.append(ProviderIdentity.sport == sport)
     observations = {}
     for selected in [sport] if sport else [Sport.NBA, Sport.NFL]:
         observations.update(latest_observations(session, selected))
     groups = {}
+    defenses = (
+        {str(unit.asset_id): unit for unit in session.scalars(select(DefenseUnit))}
+        if asset_type == "TEAM_DEFENSE"
+        else {}
+    )
     query = (
         select(ProviderIdentity, FantasyAsset, Player)
         .outerjoin(FantasyAsset, ProviderIdentity.asset_id == FantasyAsset.id)
@@ -122,6 +128,7 @@ def discover(
                 "canonical_id": str(asset.id) if asset else None,
                 "name": asset.name if asset else identity.source_name,
                 "sport": identity.sport,
+                "asset_type": identity.asset_type,
                 "resolution": "resolved" if asset else "unresolved",
                 "aliases": set(),
                 "sources": [],
@@ -131,6 +138,7 @@ def discover(
         )
         entry["aliases"].update([identity.source_name, player.name if player else entry["name"]])
         observation = observations.get(identity.id)
+        defense = defenses.get(str(identity.asset_id))
         entry["sources"].append(
             {
                 "provider": identity.provider,
@@ -142,6 +150,8 @@ def discover(
                 "research": (
                     {"player": observation["source_id"], "season": observation["season"]}
                     if observation
+                    else {"player": defense.team, "season": None, "asset_type": "TEAM_DEFENSE"}
+                    if defense
                     else None
                 ),
             }
@@ -175,6 +185,13 @@ def discover(
             }
         )
         entry["aliases"] = sorted(entry["aliases"])
+        if entry["asset_type"] == AssetType.TEAM_DEFENSE:
+            defense = defenses.get(entry["canonical_id"])
+            entry.update(
+                team=defense.team if defense else None,
+                position="D/ST",
+                attributes_basis="verified team defense franchise identity",
+            )
         entry["sources"].sort(key=lambda row: (row["provider"], row["provider_player_id"]))
         # A punctuation-only query is literal, not an accidental match-all query.
         if q and not any(
@@ -184,9 +201,12 @@ def discover(
             continue
         if team and (entry["team"] or "").casefold() != team.casefold():
             continue
-        if position and position.upper() not in (entry["position"] or "").upper().replace(
-            "/", "-"
-        ).split("-"):
+        if (
+            position
+            and position.upper() != entry["position"]
+            and position.upper()
+            not in (entry["position"] or "").upper().replace("/", "-").split("-")
+        ):
             continue
         if resolution != "all" and entry["resolution"] != resolution:
             continue

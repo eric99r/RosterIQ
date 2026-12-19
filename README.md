@@ -1,5 +1,23 @@
 # RosterIQ
 
+Open [NFL research](http://localhost:3000/#nfl), choose **D/ST** in Position, select a
+season and click **Force refresh NFL data**. Select a franchise for weekly logs. In
+Discovery, choose **NFL team D/ST** under Asset type. Migration 0007 adds unit
+and game tables. Each season from 2023 through the configured NFL season has
+its own snapshot and refresh time under `/api/v1/nfl/defenses`. Use GET on
+that path, `/status` or `/{team}/games`, and POST to `/refresh?season=2026`
+with the `X-RosterIQ-Refresh: 1` header. Athlete refreshes run separately.
+
+[Sleeper](https://docs.sleeper.com/) DEF codes identify 32 whole units.
+[nflverse weekly team stats](https://nflreadr.nflverse.com/reference/load_team_stats.html)
+supply the counts. The Rams use LA in nflverse and LAR in Sleeper.
+The importer checks both sides against the schedule, rejects incomplete
+replacements and commits corrected stats and identities together. Missing
+weeks contribute no observations. A gap alone cannot establish a bye.
+Opponent fumble recoveries include all units. Scoreboard points include all
+opposing scores. Fantasy points and fantasy-specific points and yards allowed
+remain unavailable because scoring attribution varies by league.
+
 Open `http://localhost:3000/#discover` for canonical player discovery: alternate
 source names, sport/team/position filters, identity status and linked game logs.
 See [discovery rules and NBA catalog backfill](docs/architecture/player-discovery.md).
