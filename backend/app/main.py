@@ -10,6 +10,7 @@ from app.imports.router import router as imports_router
 from app.nba.router import router as nba_router
 from app.nfl.defense_router import router as defense_router
 from app.nfl.router import router as nfl_router
+from app.players.comparison import router as comparison_router
 from app.players.discovery_router import router as discovery_router
 from app.players.router import router as players_router
 from app.trends.router import router as trends_router
@@ -29,6 +30,7 @@ def create_app() -> FastAPI:
     app.include_router(health_router)
     app.include_router(players_router, prefix="/api/v1")
     app.include_router(discovery_router, prefix="/api/v1")
+    app.include_router(comparison_router, prefix="/api/v1")
     app.include_router(identities_router, prefix="/api/v1")
     app.include_router(imports_router, prefix="/api/v1")
     app.include_router(nfl_router, prefix="/api/v1")

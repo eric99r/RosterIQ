@@ -71,6 +71,16 @@ research pages link directly to their sport's trend view. See
 [trend rules and examples](docs/architecture/trends.md), or try the API through
 `http://localhost:8000/docs`.
 
+Open `http://localhost:3000/#compare` for standalone historical comparisons.
+Choose two to four canonical athletes, source identities awaiting resolution,
+or NFL D/ST units of the same asset type. Season, phase and optional date bounds
+apply to all selections. The URL stores the stable identity keys and period.
+The comparison API reuses existing historical summaries with actual game counts,
+weighted percentage components, missing-value coverage and source refresh times.
+NBA denominators include explicitly played games. NFL and D/ST denominators use
+recorded games. A source identity with no matching statistical record remains
+visible with unavailable metrics. Conflicting statistical mappings require review.
+
 NFL Trends supports **D/ST** in the existing Position filter. Compare average
 sacks and interceptions over disjoint recorded team-game windows. Rising means
 an increase in the selected event count per game. The classification threshold
