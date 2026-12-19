@@ -160,22 +160,33 @@ function LogDialog({
 
 import Defenses from "./Defenses";
 export default function NflResearch() {
-  const [units, setUnits] = useState(false);
+  const [position, setPosition] = useState("");
+  const units = position === "D/ST";
   return (
     <>
       <div className="sport-tabs">
-        <button aria-pressed={!units} onClick={() => setUnits(false)}>
+        <button aria-pressed={!units} onClick={() => setPosition("")}>
           Individual players
         </button>
-        <button aria-pressed={units} onClick={() => setUnits(true)}>
+        <button aria-pressed={units} onClick={() => setPosition("D/ST")}>
           Team D/ST
         </button>
       </div>
-      {units ? <Defenses /> : <Individuals />}
+      {units ? (
+        <Defenses onPositionChange={setPosition} />
+      ) : (
+        <Individuals position={position} setPosition={setPosition} />
+      )}
     </>
   );
 }
-function Individuals() {
+function Individuals({
+  position,
+  setPosition,
+}: {
+  position: string;
+  setPosition: (value: string) => void;
+}) {
   const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [kind, setKind] = useState("REG");
@@ -183,7 +194,6 @@ function Individuals() {
   const [basis, setBasis] = useState("totals");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
-  const [position, setPosition] = useState("");
   const [query, setQuery] = useState("");
   const [input, setInput] = useState("");
   const [sort, setSort] = useState("fantasy_points_ppr");
@@ -443,7 +453,7 @@ function Individuals() {
               }}
             >
               <option value="">All positions</option>
-              {["QB", "RB", "WR", "TE", "K"].map((p) => (
+              {["QB", "RB", "WR", "TE", "K", "D/ST"].map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>

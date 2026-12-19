@@ -223,49 +223,50 @@ export default function Discovery() {
             Position
             <select
               value={position}
-              onChange={(e) => change(setPosition, e.target.value)}
+              onChange={(e) => {
+                setAssetType(
+                  e.target.value === "D/ST" ? "TEAM_DEFENSE" : "ATHLETE",
+                );
+                change(setPosition, e.target.value);
+              }}
             >
               <option value="">All positions</option>
-              {assetType === "TEAM_DEFENSE" && <option>D/ST</option>}
+              {sport !== "NBA" && <option>D/ST</option>}
               {[
-                ...new Set(
-                  assetType === "TEAM_DEFENSE"
-                    ? []
-                    : [
-                        ...(sport !== "NFL"
-                          ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-                          : []),
-                        ...(sport !== "NBA"
-                          ? [
-                              "QB",
-                              "RB",
-                              "FB",
-                              "WR",
-                              "TE",
-                              "K",
-                              "P",
-                              "LS",
-                              "OL",
-                              "OT",
-                              "OG",
-                              "C",
-                              "T",
-                              "DL",
-                              "DE",
-                              "DT",
-                              "NT",
-                              "LB",
-                              "ILB",
-                              "OLB",
-                              "DB",
-                              "CB",
-                              "S",
-                              "FS",
-                              "SS",
-                            ]
-                          : []),
-                      ],
-                ),
+                ...new Set([
+                  ...(sport !== "NFL"
+                    ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
+                    : []),
+                  ...(sport !== "NBA"
+                    ? [
+                        "QB",
+                        "RB",
+                        "FB",
+                        "WR",
+                        "TE",
+                        "K",
+                        "P",
+                        "LS",
+                        "OL",
+                        "OT",
+                        "OG",
+                        "C",
+                        "T",
+                        "DL",
+                        "DE",
+                        "DT",
+                        "NT",
+                        "LB",
+                        "ILB",
+                        "OLB",
+                        "DB",
+                        "CB",
+                        "S",
+                        "FS",
+                        "SS",
+                      ]
+                    : []),
+                ]),
               ].map((value) => (
                 <option key={value}>{value}</option>
               ))}

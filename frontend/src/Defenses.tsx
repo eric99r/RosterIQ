@@ -28,7 +28,11 @@ interface Page {
     stats: Record<string, number | null>;
   }[];
 }
-export default function Defenses() {
+export default function Defenses({
+  onPositionChange,
+}: {
+  onPositionChange: (position: string) => void;
+}) {
   const [season, setSeason] = useState("");
   const [phase, setPhase] = useState("REG");
   const [sort, setSort] = useState("sacks");
@@ -97,6 +101,18 @@ export default function Defenses() {
       </p>
       {message && <p role="status">{message}</p>}
       <div className="research-filters">
+        <label>
+          Position
+          <select
+            value="D/ST"
+            onChange={(e) => onPositionChange(e.target.value)}
+          >
+            <option value="">All positions</option>
+            {["QB", "RB", "WR", "TE", "K", "D/ST"].map((p) => (
+              <option key={p}>{p}</option>
+            ))}
+          </select>
+        </label>
         <label>
           Season
           <select
