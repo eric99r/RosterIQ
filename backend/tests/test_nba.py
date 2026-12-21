@@ -8,7 +8,7 @@ from sqlalchemy import func, select
 from app.db import get_session
 from app.imports.models import ImportRun, RunStatus
 from app.nba import service
-from app.nba.models import NbaGame, NbaLog
+from app.nba.models import NbaAthlete, NbaGame, NbaLog
 from app.nba.provider import METRICS, normalize
 from app.nba.schedule import normalize_schedule
 
@@ -253,6 +253,52 @@ def test_schedule_validation_failure_retains_logs_and_schedule(client, factory, 
         assert session.scalar(select(func.count()).select_from(NbaGame)) == 3
         assert session.scalar(select(func.count()).select_from(NbaLog)) == 3
     assert client.get("/api/v1/nba/status").json()["latest_run"]["status"] == "failed"
+
+
+def test_incomplete_snapshot_retains_previous_success(client, factory, monkeypatch):
+    rows = observations()
+    monkeypatch.setattr(service, "fetch", lambda season: snapshot(rows))
+    first = service._refresh(factory, 2026)
+    schedule = list(csv.DictReader(io.StringIO(service.fetch_schedule(2026).decode())))
+    monkeypatch.setattr(service, "fetch_schedule", lambda season: snapshot(schedule))
+    rows.pop(0)
+    with pytest.raises(service.RefreshFailed):
+        service._refresh(factory, 2026)
+    rows.insert(0, observations()[0])
+    schedule.pop()
+    with pytest.raises(service.RefreshFailed):
+        service._refresh(factory, 2026)
+    state = client.get("/api/v1/nba/status").json()
+    assert state["last_successful_run"]["id"] == first["run_id"]
+    assert state["latest_run"]["status"] == "failed"
+    with factory() as session:
+        assert session.scalar(select(func.count()).select_from(NbaGame)) == 3
+        assert session.scalar(select(func.count()).select_from(NbaLog)) == 3
+
+
+def test_schedule_and_player_corrections_preserve_identity(client, factory, monkeypatch):
+    rows = observations()
+    schedule = list(csv.DictReader(io.StringIO(service.fetch_schedule(2026).decode())))
+    monkeypatch.setattr(service, "fetch", lambda season: snapshot(rows))
+    monkeypatch.setattr(service, "fetch_schedule", lambda season: snapshot(schedule))
+    service._refresh(factory, 2026)
+    with factory() as session:
+        identity = session.get(NbaAthlete, "001").identity_id
+    rows.pop(0)
+    schedule[0].update(status_type_name="STATUS_CANCELED", status_type_completed="true")
+    rows[0]["points"] = "8"
+    for row in rows:
+        row["athlete_display_name"] = "Corrected Guard"
+    service._refresh(factory, 2026)
+    service._refresh(factory, 2026)
+    with factory() as session:
+        assert session.get(NbaAthlete, "001").identity_id == identity
+        assert session.get(NbaGame, "g1").status == "cancelled"
+        assert session.scalar(select(func.count()).select_from(NbaGame)) == 3
+        assert session.scalar(select(func.count()).select_from(NbaLog)) == 2
+    result = client.get("/api/v1/nba/players/001/games").json()
+    assert result["name"] == "Corrected Guard"
+    assert result["summary"]["stats"]["points"] == 8
 
 
 def test_schedule_statuses_and_conflicting_completion():

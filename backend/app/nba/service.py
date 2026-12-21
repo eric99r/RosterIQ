@@ -70,6 +70,30 @@ def refresh(factory, season):
         _lock.release()
 
 
+def validate_replacement(session, season, games, logs):
+    """Reject disappearing game coverage while permitting explicit schedule corrections."""
+    statuses = {game["game_id"]: game["status"] for game in games}
+    previous_finals = set(
+        session.scalars(
+            select(NbaGame.game_id).where(NbaGame.season == season, NbaGame.status == "final")
+        )
+    )
+    if previous_finals - statuses.keys():
+        raise ValueError("NBA schedule lost previously completed games")
+
+    previous_played = set(
+        session.scalars(
+            select(NbaLog.game_id)
+            .where(NbaLog.season == season, NbaLog.did_not_play.is_(False))
+            .distinct()
+        )
+    )
+    incoming_played = {log["game_id"] for log in logs if log["did_not_play"] is False}
+    withdrawn = {key for key, status in statuses.items() if status in ("cancelled", "postponed")}
+    if previous_played - incoming_played - withdrawn:
+        raise ValueError("NBA snapshot lost previously played games")
+
+
 def _refresh(factory, season):
     run_id = start_run(
         factory, source=SOURCE, dataset=DATASET, scope=str(season), fetch_mode="network"
@@ -81,6 +105,7 @@ def _refresh(factory, season):
         fetched_at = datetime.now(UTC)
         athletes, logs, skipped = normalize(raw, season)
         with factory() as session:
+            validate_replacement(session, season, games, logs)
             insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
             for player, name in athletes.items():
                 identity = resolve_identity(
