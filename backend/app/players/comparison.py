@@ -114,6 +114,8 @@ def compare(
             if len(keys) == 1
             else None
         )
+        if sport == Sport.NFL and not is_defense and len(keys) == 1 and result is None:
+            raise HTTPException(404, "NFL fantasy player not found")
         items.append(
             {
                 "selection": requested,

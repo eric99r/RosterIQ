@@ -93,7 +93,7 @@ def test_nba_catalog_replay_latest_evidence_and_missing_attributes(client):
                     opponent="BOS",
                     position="G-F",
                     did_not_play=False,
-                    stats={},
+                    stats={"points": 20 if year == 2026 else 12},
                 )
             )
         session.flush()
@@ -111,12 +111,22 @@ def test_nba_catalog_replay_latest_evidence_and_missing_attributes(client):
     assert entry["last_observed"] == "2026-11-01"
     assert entry["sources"][0]["research"] == {"player": "001", "season": 2026}
     assert entry["resolution"] == "unresolved"
+    result = client.get(
+        "/api/v1/discovery/players?sport=NBA&current_only=true&include_stats=true&sort=performance"
+    ).json()
+    assert result["total"] == 1
+    summary = result["items"][0]["season_stats"]
+    assert summary["logs"] == 1
+    assert summary["averages"]["points"] == 20
+    assert summary["averages"]["rebounds"] is None
     with next(client.app.dependency_overrides[get_session]()) as session:
         latest = session.get(NbaLog, ("001", "2026"))
         latest.team = ""
         latest.position = ""
+        latest.season = 2025
         session.commit()
     missing = client.get("/api/v1/discovery/players").json()["items"][0]
     assert missing["team"] is None and missing["position"] is None
+    assert client.get("/api/v1/discovery/players?sport=NBA&current_only=true").json()["total"] == 0
     with next(client.app.dependency_overrides[get_session]()) as session:
         assert session.scalar(select(ProviderIdentity)).player_id == first_id

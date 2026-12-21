@@ -87,7 +87,7 @@ export default function App() {
     Promise.all(
       ["", "NFL", "NBA"].map((value) =>
         getJson<PlayerPage>(
-          `/api/v1/players?limit=1${value ? `&sport=${value}` : ""}`,
+          `/api/v1/players?limit=1&fantasy_only=true${value ? `&sport=${value}` : ""}`,
           controller.signal,
         ),
       ),

@@ -18,6 +18,7 @@ from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
 from app.nfl.aggregation import Window, aggregate
 from app.nfl.models import NflAthlete, NflGame, NflLog
+from app.nfl.positions import FANTASY_POSITIONS
 from app.nfl.provider import fetch_sources, load_espn_crosswalk, normalize
 from app.players.models import Player, Sport
 from app.providers.sleeper import load_catalog
@@ -225,7 +226,7 @@ def summaries(
         latest = records[0][0]
         # Position filtering selects players by their latest selected observation;
         # it does not remove older logs and silently change their denominator.
-        if position and latest.position != position:
+        if latest.position not in FANTASY_POSITIONS or (position and latest.position != position):
             continue
         items.append(
             {
@@ -278,6 +279,19 @@ def game_logs(
         )
         .order_by(NflGame.gameday.desc(), NflGame.game_id.desc())
     ).all()
+    latest_position = (
+        records[0][0].position
+        if records
+        else session.scalar(
+            select(NflLog.position)
+            .join(NflGame)
+            .where(NflLog.gsis_id == gsis_id)
+            .order_by(NflGame.gameday.desc(), NflLog.game_id.desc())
+            .limit(1)
+        )
+    )
+    if latest_position is not None and latest_position not in FANTASY_POSITIONS:
+        return None
     records = window.select(
         [
             (log, game)
@@ -331,7 +345,8 @@ def game_logs(
 
 
 def catalog_link(session, player_id):
-    if session.get(Player, player_id) is None:
+    player = session.get(Player, player_id)
+    if player is None or (player.sport == Sport.NFL and player.position not in FANTASY_POSITIONS):
         return None
     seed = session.scalar(select(ProviderIdentity).where(ProviderIdentity.player_id == player_id))
     gsis = None

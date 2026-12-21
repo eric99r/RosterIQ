@@ -41,8 +41,9 @@ def list_players(
         Query(description="Case-insensitive literal substring of the player name"),
     ] = None,
     roster_status: Annotated[str, Query(max_length=30)] = "",
+    fantasy_only: bool = False,
 ):
-    return service.list_players(session, sport, limit, offset, q, roster_status)
+    return service.list_players(session, sport, limit, offset, q, roster_status, fantasy_only)
 
 
 @router.get("/{player_id}", response_model=PlayerRead)

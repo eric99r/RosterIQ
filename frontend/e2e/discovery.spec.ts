@@ -5,18 +5,22 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   request,
 }) => {
   const response = await request.get(
-    "/api/v1/discovery/players?sport=NBA&limit=1",
+    "/api/v1/discovery/players?sport=NBA&current_only=true&limit=1",
   );
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
   await page.goto("/#discover");
   await expect(
-    page.getByRole("heading", { name: "Find the player behind the stats." }),
+    page.getByRole("heading", { name: "Player discovery" }),
   ).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "PPR", exact: true })).toBeVisible();
+  await page.screenshot({ path: "test-results/discovery-nfl.png", fullPage: true });
   await page
-    .getByRole("combobox", { name: "Sport", exact: true })
-    .selectOption("NBA");
+    .getByRole("button", { name: "NBA", exact: true })
+    .click();
   if (data.total) {
+    await expect(page.getByRole("columnheader", { name: "PTS", exact: true })).toBeVisible();
+    await page.screenshot({ path: "test-results/discovery-nba.png", fullPage: true });
     await page.getByLabel("Search names or aliases").fill(data.items[0].name);
     await page
       .getByRole("button", { name: data.items[0].name, exact: true })
@@ -44,8 +48,10 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   });
   await page.getByLabel("Search names or aliases").fill("");
   await page
-    .getByRole("combobox", { name: "Sport", exact: true })
-    .selectOption("NFL");
+    .getByRole("button", { name: "NFL", exact: true })
+    .click();
+  await page.getByRole("combobox", { name: "Position" }).selectOption("FANTASY");
+  await page.getByRole("combobox", { name: "Sort players" }).selectOption("name");
   const retired = await request.get(
     "/api/v1/discovery/players?sport=NFL&roster_status=retired",
   );
@@ -71,4 +77,8 @@ test("discovery filters live identities and fits a mobile viewport", async ({
       page.getByText("No players match these filters."),
     ).toBeVisible();
   }
+  await page.getByRole("combobox", { name: "Player pool" }).selectOption("current");
+  await page.getByRole("combobox", { name: "Position" }).selectOption("D/ST");
+  await expect(page.getByRole("columnheader", { name: "Sacks", exact: true })).toBeVisible();
+  await expect(page.getByRole("columnheader", { name: "PPR", exact: true })).toHaveCount(0);
 });

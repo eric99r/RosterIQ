@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.db import get_session
 from app.imports.models import ImportRun, RunStatus
 from app.nfl import service
-from app.nfl.models import NflLog
+from app.nfl.models import NflAthlete, NflLog
 from app.nfl.provider import METRICS, normalize
 from app.providers.sleeper import import_catalog
 
@@ -108,6 +108,42 @@ def test_repeat_import_applies_corrections_without_duplicates(client, factory, p
     row = client.get("/api/v1/nfl/players").json()["items"][0]
     assert row["stats"]["passing_yards"] == 300
     assert client.get("/api/v1/nfl/players/00-test/games").json()["identity_status"] == "unresolved"
+
+
+def test_individual_defenders_are_excluded_from_fantasy_search(client, factory, providers):
+    raw, schedule = sources()
+    rows = list(csv.DictReader(io.StringIO(raw.decode())))
+    rows.append(
+        dict(rows[0], player_id="00-def", player_display_name="Test Defender", position="LB")
+    )
+    providers.return_value = encode(rows), schedule
+    with factory() as session:
+        import_catalog(
+            session,
+            {
+                "123": {"player_id": "123", "full_name": "Test QB", "position": "QB"},
+                "456": {"player_id": "456", "full_name": "Test Defender", "position": "LB"},
+            },
+        )
+    assert service._refresh(factory, 2026)["game_logs"] == 2
+    endpoints = (
+        "/api/v1/players?sport=NFL",
+        "/api/v1/players?fantasy_only=true",
+        "/api/v1/discovery/players?sport=NFL",
+        "/api/v1/discovery/players?sport=NFL&current_only=true",
+        "/api/v1/nfl/players?season=2026",
+        "/api/v1/trends?sport=NFL&season=2026",
+    )
+    for endpoint in endpoints:
+        assert client.get(endpoint).json()["total"] == 1
+        assert client.get(endpoint + "&q=Defender").json()["total"] == 0
+    assert client.get("/api/v1/nfl/players/00-def/games?season=2026").status_code == 404
+    assert client.get("/api/v1/nfl/players/00-def/games?season=2025").status_code == 404
+    assert client.get("/api/v1/discovery/players?sport=NFL&position=LB").json()["total"] == 0
+    with factory() as session:
+        identity = session.get(NflAthlete, "00-def").identity_id
+    result = client.get(f"/api/v1/comparison?sport=NFL&selection=identity:{identity}")
+    assert result.status_code == 404
 
 
 def test_bad_refresh_keeps_previous_data_and_last_success(client, factory, providers):

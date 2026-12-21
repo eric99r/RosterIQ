@@ -5,8 +5,8 @@ over existing provider identities, canonical athletes, catalog records and game
 logs. The original `/players` API remains a provider-record API with stable UUIDs.
 No schema migration, additional service or account connection is needed.
 
-Filters: `sport`, `q`, `team`, `position`, `resolution=all|resolved|unresolved`,
-`sort=name|last_observed`, `direction=asc|desc`, `limit=1..100`, and `offset>=0`.
+Filters include `sport`, `q`, `team`, `position`, `resolution=all|resolved|unresolved`,
+`sort=name|last_observed|performance`, `direction=asc|desc`, `limit=1..100`, and `offset>=0`.
 Default sorting is name ascending; stable identity IDs break name ties. Missing
 observation dates sort last in either direction. Pagination occurs after grouping
 and filtering, so a provider alias cannot produce an extra canonical result.
@@ -16,7 +16,8 @@ and filtering, so a provider alias cannot produce an extra canonical result.
 Resolved mappings group by canonical asset UUID. Each unresolved provider identity
 gets its own result with a null canonical ID and review reason. Matching names,
 teams or positions never establish a link. D/ST assets are excluded from this
-athlete search. Sources and provenance remain inspectable in the details dialog.
+athlete search by default; `asset_type=TEAM_DEFENSE` selects franchise identities.
+Sources and provenance remain inspectable in the details dialog.
 
 Search names comprise the canonical name, mapped provider names and catalog names.
 Unicode NFKD decomposition, case folding and removal of non-alphanumeric characters
@@ -47,8 +48,30 @@ The existing NBA history restrictions remain in force; the backfill fetches noth
 
 ## Coverage and tradeoffs
 
-The page combines NBA and NFL, including imported statistical athletes absent from
-the legacy catalog. Empty attributes are unknown; they are never filled from a
+The NBA and NFL tabs default to `current_only=true`. This includes athletes with
+an observation in the configured current season or fresh explicit active-roster
+evidence, excluding reported retired and free-agent athletes. D/ST includes all
+verified franchise identities. The all-history pool retains older records for
+research. Current-season observation is a proxy for participation, and NBA roster
+status remains unverified without a current roster feed. Injuries, unsigned players,
+and recent roster moves may require additional evidence.
+
+NFL fantasy searches use QB, RB, FB, WR, TE and K as individual positions.
+Defense is represented exclusively by team D/ST identities. The same position
+restriction applies to player discovery, comparison search, NFL research,
+trends and catalog listings. The frontend catalog requests `fantasy_only=true`
+to require a known fantasy position. Source records and their stable IDs remain
+available for ingestion and historical identity maintenance.
+
+`include_stats=true` attaches current regular-season aggregates for exact linked
+source IDs. NBA averages use explicitly played games, NFL averages use recorded
+logs, and D/ST uses verified team-level logs. The UI can switch between totals
+and per-game averages; percentages use weighted makes and attempts. The
+performance sort uses NBA points, NFL PPR points, or D/ST sacks according to the
+chosen `stat_basis=averages|stats`, before pagination. Missing metrics remain null.
+Without performance sorting, aggregation is restricted to the visible page.
+
+Empty attributes are unknown; they are never filled from a
 different player with a similar name. Last-observed team is not a current roster.
 Catalog-only entries have unknown observation dates. Source refresh timestamps
 describe imports, not the date of the athlete's latest appearance. A fresh import

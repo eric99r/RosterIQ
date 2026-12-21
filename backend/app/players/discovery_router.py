@@ -17,12 +17,15 @@ def players(
     team: Annotated[str, Query(max_length=50)] = "",
     position: Annotated[str, Query(max_length=30)] = "",
     resolution: Literal["all", "resolved", "unresolved"] = "all",
-    sort: Literal["name", "last_observed"] = "name",
+    sort: Literal["name", "last_observed", "performance"] = "name",
     direction: Literal["asc", "desc"] = "asc",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     roster_status: Annotated[str, Query(max_length=30)] = "",
     asset_type: Literal["ATHLETE", "TEAM_DEFENSE"] = "ATHLETE",
+    current_only: bool = False,
+    include_stats: bool = False,
+    stat_basis: Literal["averages", "stats"] = "averages",
 ):
     return discover(
         session,
@@ -37,4 +40,7 @@ def players(
         offset,
         asset_type,
         roster_status,
+        current_only,
+        include_stats,
+        stat_basis,
     )

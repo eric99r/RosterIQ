@@ -47,6 +47,13 @@ def test_team_refresh_and_recovery(client, monkeypatch):
     next_page = client.get("/api/v1/nfl/defenses?limit=1&offset=1&sort=sacks").json()
     assert next_page["items"][0]["team"] == "KC"
     assert client.get("/api/v1/discovery/players?asset_type=TEAM_DEFENSE").json()["total"] == 32
+    discovered = client.get(
+        "/api/v1/discovery/players?sport=NFL&asset_type=TEAM_DEFENSE&position=D/ST"
+        "&current_only=true&include_stats=true&sort=performance&direction=desc&limit=1"
+    ).json()
+    assert discovered["total"] == 32
+    assert discovered["items"][0]["team"] == "LAR"
+    assert discovered["items"][0]["season_stats"]["averages"]["sacks"] == 3
     assert client.get("/api/v1/players").json()["total"] == 0
     for broken in [data + [data[1]], data[:-1], data[:-2]]:
         monkeypatch.setattr(

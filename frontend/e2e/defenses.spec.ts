@@ -48,5 +48,5 @@ test("NFL defense research and discovery", async ({ page, request }) => {
   await page
     .getByRole("combobox", { name: "Position", exact: true })
     .selectOption("D/ST");
-  await expect(page.getByText("32 matching identities")).toBeVisible();
+  await expect(page.getByText("32 NFL defenses")).toBeVisible();
 });

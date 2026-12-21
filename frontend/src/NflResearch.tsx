@@ -477,8 +477,8 @@ export default function NflResearch() {
                 setOffset(0);
               }}
             >
-              <option value="">All positions</option>
-              {["QB", "RB", "WR", "TE", "K", "D/ST"].map((p) => (
+              <option value="">All fantasy positions</option>
+              {["QB", "RB", "WR", "TE", "FB", "K", "D/ST"].map((p) => (
                 <option key={p}>{p}</option>
               ))}
             </select>

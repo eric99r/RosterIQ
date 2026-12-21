@@ -48,7 +48,7 @@ export function listPlayers(
   signal?: AbortSignal,
   rosterStatus = "",
 ) {
-  const params = new URLSearchParams({ limit: "20", offset: String(offset) });
+  const params = new URLSearchParams({ limit: "20", offset: String(offset), fantasy_only: "true" });
   if (rosterStatus) params.set("roster_status", rosterStatus);
   if (sport) params.set("sport", sport);
   if (q.trim()) params.set("q", q.trim());
