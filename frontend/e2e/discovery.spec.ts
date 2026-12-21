@@ -50,7 +50,7 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   await page
     .getByRole("button", { name: "NFL", exact: true })
     .click();
-  await page.getByRole("combobox", { name: "Position" }).selectOption("");
+  await page.getByRole("combobox", { name: "Position" }).selectOption("FANTASY");
   await page.getByRole("combobox", { name: "Sort players" }).selectOption("name");
   const retired = await request.get(
     "/api/v1/discovery/players?sport=NFL&roster_status=retired",

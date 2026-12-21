@@ -392,10 +392,10 @@ function SportTrends({ sport }: { sport: Sport }) {
               reset();
             }}
           >
-            <option value="">All positions</option>
+            <option value="">{sport === "NFL" ? "All fantasy positions" : "All positions"}</option>
             {(sport === "NBA"
               ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-              : ["QB", "RB", "WR", "TE", "K", "D/ST"]
+              : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]
             ).map((p) => (
               <option key={p}>{p}</option>
             ))}

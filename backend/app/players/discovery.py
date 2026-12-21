@@ -15,6 +15,7 @@ from app.nba.provider import RATES as NBA_RATES
 from app.nfl.aggregation import Window, aggregate
 from app.nfl.defense_provider import METRICS as DEFENSE_METRICS
 from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
+from app.nfl.positions import FANTASY_POSITIONS
 from app.players.models import Player, Sport
 
 
@@ -258,11 +259,19 @@ def discover(
             continue
         if team and (entry["team"] or "").casefold() != team.casefold():
             continue
-        if position == "FANTASY":
-            if entry["position"] not in ("QB", "RB", "FB", "WR", "TE", "K"):
-                continue
-        elif (
+        if (
+            entry["sport"] == Sport.NFL
+            and entry["asset_type"] == AssetType.ATHLETE
+            and entry["position"] not in FANTASY_POSITIONS
+        ):
+            continue
+        if position == "FANTASY" and (
+            entry["sport"] != Sport.NFL or entry["asset_type"] != AssetType.ATHLETE
+        ):
+            continue
+        if (
             position
+            and position != "FANTASY"
             and position.upper() != entry["position"]
             and position.upper()
             not in (entry["position"] or "").upper().replace("/", "-").split("-")

@@ -5,6 +5,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.identities.service import IdentityConflictError, seed_catalog_identities
+from app.nfl.positions import FANTASY_POSITIONS
 from app.players.models import Player, Sport
 from app.players.schemas import PlayerCreate
 
@@ -46,8 +47,14 @@ def list_players(
     offset: int,
     q: str | None = None,
     roster_status: str = "",
+    fantasy_only: bool = False,
 ):
     filters = [Player.sport == sport] if sport else []
+    fantasy_positions = (Player.sport != Sport.NFL) | Player.position.in_(FANTASY_POSITIONS)
+    # The raw catalog can include unclassified records; fantasy views require a known position.
+    filters.append(
+        fantasy_positions if fantasy_only else fantasy_positions | Player.position.is_(None)
+    )
     if q:
         # Escape SQL LIKE wildcards: user input is a literal substring.
         filters.append(Player.name.icontains(q, autoescape=True))

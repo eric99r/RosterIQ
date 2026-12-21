@@ -56,6 +56,13 @@ research. Current-season observation is a proxy for participation, and NBA roste
 status remains unverified without a current roster feed. Injuries, unsigned players,
 and recent roster moves may require additional evidence.
 
+NFL fantasy searches use QB, RB, FB, WR, TE and K as individual positions.
+Defense is represented exclusively by team D/ST identities. The same position
+restriction applies to player discovery, comparison search, NFL research,
+trends and catalog listings. The frontend catalog requests `fantasy_only=true`
+to require a known fantasy position. Source records and their stable IDs remain
+available for ingestion and historical identity maintenance.
+
 `include_stats=true` attaches current regular-season aggregates for exact linked
 source IDs. NBA averages use explicitly played games, NFL averages use recorded
 logs, and D/ST uses verified team-level logs. The UI can switch between totals

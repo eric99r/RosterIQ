@@ -4,19 +4,19 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
 import type { Player } from "./api";
 
-const players: Player[] = Array.from({ length: 22 }, (_, index) => ({
+const players: Player[] = Array.from({ length: 23 }, (_, index) => ({
   id: `player-${index}`,
   name:
     index === 0
       ? "Patrick Mahomes"
       : index === 21
         ? "NBA Example"
-        : `NFL Player ${index}`,
+        : index === 22 ? "Individual Defender" : `NFL Player ${index}`,
   sport: index === 21 ? "NBA" : "NFL",
   provider: index === 21 ? "manual" : "sleeper:nfl",
   provider_player_id: String(index),
   team: index === 0 ? "KC" : null,
-  position: index === 0 ? "QB" : null,
+  position: index === 22 ? "LB" : index === 21 ? "G" : "QB",
   created_at: "2026-01-01T00:00:00Z",
 }));
 
@@ -29,9 +29,11 @@ function respond(path: string) {
   const q = url.searchParams.get("q")?.toLowerCase();
   const offset = Number(url.searchParams.get("offset") || 0);
   const limit = Number(url.searchParams.get("limit") || 20);
+  const fantasyOnly = url.searchParams.get("fantasy_only") === "true";
   const matches = players.filter(
     (p) =>
-      (!sport || p.sport === sport) && (!q || p.name.toLowerCase().includes(q)),
+      (!sport || p.sport === sport) && (!q || p.name.toLowerCase().includes(q)) &&
+      (!fantasyOnly || p.sport !== "NFL" || p.position === "QB"),
   );
   return {
     items: matches.slice(offset, offset + limit),
@@ -101,7 +103,7 @@ describe("player catalog", () => {
       screen.getByRole("button", { name: "Patrick Mahomes" }),
     ).toBeVisible();
     await user.clear(search);
-    await user.type(search, "nobody");
+    await user.type(search, "Individual Defender");
     expect(
       await screen.findByText("No players match your search."),
     ).toBeVisible();

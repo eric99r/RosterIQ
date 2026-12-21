@@ -5,6 +5,7 @@ from sqlalchemy import select
 from app.imports.service import freshness
 from app.nba.models import NbaAthlete, NbaLog
 from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
+from app.nfl.positions import FANTASY_POSITIONS
 from app.trends.calculation import DEFENSE_RULE_VERSION, RULE_VERSION, Observation, calculate
 
 
@@ -101,6 +102,8 @@ def list_trends(
     items = []
     for player, group in groups.items():
         result = calculate(group["observations"], sport, policy)
+        if sport == "NFL" and not defense and result["position"] not in FANTASY_POSITIONS:
+            continue
         if position and result["position"] != position:
             continue
         if role_label and result["role"]["label"] != role_label:

@@ -303,8 +303,7 @@ export default function Discovery() {
                 change(setPosition, e.target.value);
               }}
             >
-              {sport === "NFL" && <option value="FANTASY">Fantasy positions</option>}
-              <option value="">All positions</option>
+              {sport === "NFL" ? <option value="FANTASY">All fantasy positions</option> : <option value="">All positions</option>}
               {(sport === "NBA" ? ["G", "F", "C"] : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]).map((value) => (
                 <option key={value} value={value}>
                   {sport === "NBA" ? ({ G: "Guard", F: "Forward", C: "Center" } as Record<string, string>)[value] : value}

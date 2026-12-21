@@ -4,7 +4,7 @@ test("catalog loads live API data and opens player details", async ({
   page,
   request,
 }) => {
-  const response = await request.get("/api/v1/players?limit=1");
+  const response = await request.get("/api/v1/players?limit=1&fantasy_only=true");
   expect(response.ok()).toBeTruthy();
   const catalog = await response.json();
   await page.goto("/");
