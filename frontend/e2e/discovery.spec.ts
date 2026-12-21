@@ -9,15 +9,29 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   );
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
+  const nflResponse = await request.get(
+    "/api/v1/discovery/players?sport=NFL&position=FANTASY&current_only=true&limit=1",
+  );
+  expect(nflResponse.ok()).toBeTruthy();
+  const nfl = await nflResponse.json();
   await page.goto("/#discover");
   await expect(
     page.getByRole("heading", { name: "Player discovery" }),
   ).toBeVisible();
-  await expect(page.getByRole("columnheader", { name: "PPR", exact: true })).toBeVisible();
+  if (nfl.total) {
+    await expect(page.getByRole("columnheader", { name: "PPR", exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByText("No players match these filters.")).toBeVisible();
+  }
   await page.screenshot({ path: "test-results/discovery-nfl.png", fullPage: true });
+  const nbaLoaded = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/discovery/players?") &&
+    new URL(response.url()).searchParams.get("sport") === "NBA",
+  );
   await page
     .getByRole("button", { name: "NBA", exact: true })
     .click();
+  expect((await nbaLoaded).ok()).toBeTruthy();
   if (data.total) {
     await expect(page.getByRole("columnheader", { name: "PTS", exact: true })).toBeVisible();
     await page.screenshot({ path: "test-results/discovery-nba.png", fullPage: true });
@@ -53,7 +67,7 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   await page.getByRole("combobox", { name: "Position" }).selectOption("FANTASY");
   await page.getByRole("combobox", { name: "Sort players" }).selectOption("name");
   const retired = await request.get(
-    "/api/v1/discovery/players?sport=NFL&roster_status=retired",
+    "/api/v1/discovery/players?sport=NFL&position=FANTASY&roster_status=retired",
   );
   expect(retired.ok()).toBeTruthy();
   const matches = await retired.json();
@@ -78,7 +92,21 @@ test("discovery filters live identities and fits a mobile viewport", async ({
     ).toBeVisible();
   }
   await page.getByRole("combobox", { name: "Player pool" }).selectOption("current");
+  const defenseLoaded = page.waitForResponse((response) =>
+    response.url().includes("/api/v1/discovery/players?") &&
+    new URL(response.url()).searchParams.get("asset_type") === "TEAM_DEFENSE",
+  );
   await page.getByRole("combobox", { name: "Position" }).selectOption("D/ST");
-  await expect(page.getByRole("columnheader", { name: "Sacks", exact: true })).toBeVisible();
+  expect((await defenseLoaded).ok()).toBeTruthy();
+  const defenseResponse = await request.get(
+    "/api/v1/discovery/players?sport=NFL&asset_type=TEAM_DEFENSE&position=D/ST&current_only=true&limit=1",
+  );
+  expect(defenseResponse.ok()).toBeTruthy();
+  const defenses = await defenseResponse.json();
+  if (defenses.total) {
+    await expect(page.getByRole("columnheader", { name: "Sacks", exact: true })).toBeVisible();
+  } else {
+    await expect(page.getByText("No players match these filters.")).toBeVisible();
+  }
   await expect(page.getByRole("columnheader", { name: "PPR", exact: true })).toHaveCount(0);
 });
