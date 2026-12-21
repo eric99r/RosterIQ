@@ -1,4 +1,16 @@
 export type Sport = "NFL" | "NBA";
+export interface OpportunityShare {
+  value: number | null;
+  numerator: number | null;
+  denominator: number | null;
+  expected_logs: number;
+  valid_logs: number;
+  missing_player_logs: number;
+  missing_team_logs: number;
+  invalid_logs: number;
+  zero_team_logs: number;
+  complete: boolean;
+}
 export interface Player {
   id: string;
   provider: string;

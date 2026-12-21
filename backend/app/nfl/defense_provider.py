@@ -2,7 +2,7 @@
 
 from datetime import date
 
-from app.nfl.provider import SCHEDULE_URL, download, number, rows
+from app.nfl.provider import SCHEDULE_URL, download, fetch_team_stats, number, rows
 
 TEAMS = frozenset(
     "ARI ATL BAL BUF CAR CHI CIN CLE DAL DEN DET GB HOU IND JAX KC "
@@ -34,10 +34,7 @@ def team_code(value):
 
 def fetch(season):
     return (
-        download(
-            "https://github.com/nflverse/nflverse-data/releases/download/"
-            f"stats_team/stats_team_week_{season}.csv"
-        ),
+        fetch_team_stats(season),
         download(SCHEDULE_URL),
     )
 

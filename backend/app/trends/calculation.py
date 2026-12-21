@@ -197,7 +197,9 @@ def calculate(observations, sport, policy=Policy()):
         "shooting_rates": rates,
         "opportunity_share": {
             "percentage_point_delta": None,
-            "reason": "team_denominators_not_ingested",
+            "reason": "share_trends_not_calculated"
+            if sport == "NFL" and not defense
+            else "not_applicable",
         },
         "context": {"injury": "no_dated_evidence", "routes": "not_available"},
         "denominator": "explicitly played records"

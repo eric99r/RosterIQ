@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from app.db import get_session
 from app.imports.models import ImportRun, RunStatus
 from app.nfl import service
-from app.nfl.models import NflAthlete, NflLog
+from app.nfl.models import NflAthlete, NflLog, NflTeamOpportunity
 from app.nfl.provider import METRICS, normalize
 from app.providers.sleeper import import_catalog
 
@@ -51,6 +51,25 @@ def sources(yards="240", duplicate=False, season=2026):
     return encode([row, row] if duplicate else [row]), encode([game])
 
 
+def team_sources(season=2026):
+    return encode(
+        [
+            dict(
+                season=str(season),
+                season_type="REG",
+                week="1",
+                game_id=f"{season}_01_KC_BAL",
+                team=team,
+                opponent_team=opponent,
+                attempts="40",
+                carries="30",
+                targets="35",
+            )
+            for team, opponent in [("KC", "BAL"), ("BAL", "KC")]
+        ]
+    )
+
+
 @pytest.fixture
 def factory(client):
     return contextmanager(client.app.dependency_overrides[get_session])
@@ -60,6 +79,7 @@ def factory(client):
 def providers():
     with (
         patch("app.nfl.service.fetch_sources", return_value=sources()) as fetch,
+        patch("app.nfl.service.fetch_team_stats", side_effect=team_sources),
         patch("app.nfl.service.load_espn_crosswalk", return_value={}),
         patch(
             "app.nfl.service.load_catalog",
@@ -83,6 +103,7 @@ def test_import_links_exact_ids_and_exposes_logs(client, factory, providers):
         )
     result = service._refresh(factory, 2026)
     assert result["game_logs"] == 1
+    assert result["team_game_logs"] == 2
     player = client.get("/api/v1/players").json()["items"][0]
     assert client.get(f"/api/v1/nfl/catalog/{player['id']}").json()["gsis_id"] == "00-test"
     summary = client.get("/api/v1/nfl/players?season=2026&q=test&position=QB").json()
@@ -92,11 +113,119 @@ def test_import_links_exact_ids_and_exposes_logs(client, factory, providers):
     logs = client.get("/api/v1/nfl/players/00-test/games?season=2026").json()
     assert logs["identity_status"] == "linked"
     assert logs["items"][0]["gameday"] == "2026-09-10"
+    assert logs["items"][0]["team_opportunity"]["attempts"] == 40
+    assert logs["items"][0]["team_opportunity"]["import_run_id"] == result["run_id"]
+    assert logs["summary"]["opportunity_shares"]["target_share"]["missing_player_logs"] == 1
     assert not logs["items"][0]["home"]
     status = client.get("/api/v1/nfl/status?season=2026").json()
     assert status["freshness"] == "fresh"
     assert status["last_successful_run"]["fetched_at"]
     assert status["last_successful_run"]["snapshot_sha256"]
+    assert status["team_opportunity_coverage"]["known_counts"] == {
+        "attempts": 2,
+        "carries": 2,
+        "targets": 2,
+    }
+
+
+def test_team_opportunity_replay_correction_and_missing_coverage(client, factory, providers):
+    raw, schedule = sources()
+    player_rows = list(csv.DictReader(io.StringIO(raw.decode())))
+    schedule_rows = list(csv.DictReader(io.StringIO(schedule.decode())))
+    team_rows = list(csv.DictReader(io.StringIO(team_sources().decode())))
+    new_game = "2026_02_BAL_KC"
+    player_rows[0]["attempts"] = "20"
+    player_rows.append(
+        dict(
+            player_rows[0], game_id=new_game, week="2", team="BAL", opponent_team="KC", attempts="2"
+        )
+    )
+    schedule_rows.append(dict(schedule_rows[0], game_id=new_game, week="2", gameday="2026-09-17"))
+    for week in range(3, 19):
+        if week != 8:
+            schedule_rows.append(
+                dict(
+                    schedule_rows[0],
+                    game_id=f"2026_{week:02}_KC_BAL",
+                    week=str(week),
+                    gameday=(datetime(2026, 9, 10) + timedelta(weeks=week - 1)).date().isoformat(),
+                    home_score="",
+                    away_score="",
+                )
+            )
+    team_rows.extend(dict(row, game_id=new_game, week="2", attempts="20") for row in team_rows[:2])
+    providers.return_value = encode(player_rows), encode(schedule_rows)
+    with patch("app.nfl.service.fetch_team_stats", return_value=encode(team_rows[:2])):
+        service._refresh(factory, 2026)
+        share = client.get("/api/v1/nfl/players/00-test/games").json()["summary"][
+            "opportunity_shares"
+        ]["pass_attempt_share"]
+        assert share["missing_team_logs"] == 1 and share["value"] is None
+    with patch("app.nfl.service.fetch_team_stats", side_effect=lambda season: encode(team_rows)):
+        first = service._refresh(factory, 2026)
+        second = service._refresh(factory, 2026)
+        assert first["team_game_logs"] == second["team_game_logs"] == 4
+        with factory() as session:
+            assert session.scalar(select(func.count()).select_from(NflTeamOpportunity)) == 4
+        url = "/api/v1/nfl/players/00-test/games"
+        result = client.get(url + "?limit=1").json()
+        assert result["schedule"]["regular_season_bye"] == 8 and result["total"] == 2
+        share = result["summary"]["opportunity_shares"]["pass_attempt_share"]
+        assert share["value"] == pytest.approx(100 * 22 / 60)
+        assert share["numerator"] == 22 and share["denominator"] == 60
+        assert result["items"][0]["team_opportunity"]["team"] == "BAL"
+        assert result["items"][0]["team_opportunity"]["import_run_id"] == second["run_id"]
+        ranked = client.get("/api/v1/nfl/players?sort=pass_attempt_share").json()
+        assert ranked["items"][0]["opportunity_shares"]["pass_attempt_share"] == share
+        team_rows[3]["attempts"] = ""
+        service._refresh(factory, 2026)
+        missing = client.get(url).json()["summary"]["opportunity_shares"]["pass_attempt_share"]
+        assert missing["missing_team_logs"] == 1 and missing["value"] is None
+        team_rows[3]["attempts"] = "1"
+        service._refresh(factory, 2026)
+        invalid = client.get(url).json()["summary"]["opportunity_shares"]["pass_attempt_share"]
+        assert invalid["invalid_logs"] == 1 and invalid["value"] is None
+        team_rows[3]["attempts"] = "10"
+        corrected = service._refresh(factory, 2026)
+        corrected_share = client.get(url).json()["summary"]["opportunity_shares"][
+            "pass_attempt_share"
+        ]
+        assert corrected_share["value"] == 44
+        team_rows.pop()
+        with pytest.raises(service.RefreshFailed):
+            service._refresh(factory, 2026)
+        assert (
+            client.get(url).json()["summary"]["opportunity_shares"]["pass_attempt_share"]
+            == corrected_share
+        )
+        assert (
+            client.get("/api/v1/nfl/status").json()["team_opportunity_coverage"]["import_run_id"]
+            == corrected["run_id"]
+        )
+
+
+def test_zero_team_denominator_and_team_schema_validation(client, factory, providers):
+    rows = list(csv.DictReader(io.StringIO(team_sources().decode())))
+    rows[0]["attempts"] = "0"
+    with patch("app.nfl.service.fetch_team_stats", side_effect=lambda season: encode(rows)):
+        successful = service._refresh(factory, 2026)
+        share = client.get("/api/v1/nfl/players/00-test/games").json()["summary"][
+            "opportunity_shares"
+        ]["pass_attempt_share"]
+        assert share["complete"] and share["denominator"] == 0 and share["value"] is None
+        assert share["zero_team_logs"] == 1
+        for invalid in ("-1", "1.5", "NaN"):
+            rows[0]["attempts"] = invalid
+            with pytest.raises(service.RefreshFailed):
+                service._refresh(factory, 2026)
+        rows[0]["attempts"] = "0"
+        rows.append(rows[0])
+        with pytest.raises(service.RefreshFailed):
+            service._refresh(factory, 2026)
+        assert (
+            client.get("/api/v1/nfl/status").json()["team_opportunity_coverage"]["import_run_id"]
+            == successful["run_id"]
+        )
 
 
 def test_repeat_import_applies_corrections_without_duplicates(client, factory, providers):

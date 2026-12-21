@@ -11,7 +11,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
 from app.core.config import get_settings
-from app.core.game_research import LogFilters, matches, nfl_status
+from app.core.game_research import LogFilters, bye_week, matches, nfl_status
 from app.identities.models import AssetType
 from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import create_asset_for_identity, resolve_identity
@@ -208,14 +208,6 @@ def summaries(
         "unavailable": provider.UNAVAILABLE,
         "denominator": "recorded team games; absent weeks are not zero or DNP",
     }
-
-
-def bye_week(weeks):
-    # The supported 18-week regular seasons have 17 distinct games per team.
-    calendar = set(range(1, 19))
-    if len(weeks) == len(set(weeks)) == 17 and set(weeks) <= calendar:
-        return (calendar - set(weeks)).pop()
-    return None
 
 
 def game_logs(session, team, season, kind, window, filters=LogFilters()):

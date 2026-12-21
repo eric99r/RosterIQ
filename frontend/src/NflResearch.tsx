@@ -1,12 +1,13 @@
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
-import { getJson } from "./api";
+import { getJson, type OpportunityShare } from "./api";
 
 type Stats = Record<string, number | null>;
 interface Aggregation {
   logs: number;
   stats: Stats;
   averages: Stats;
+  opportunity_shares?: Record<string, OpportunityShare>;
   coverage: Record<
     string,
     { observed: number; expected: number; missing: number }
@@ -37,6 +38,7 @@ interface Status {
   latest_game_day?: string | null;
   last_successful_run: Run | null;
   latest_run: Run | null;
+  team_opportunity_coverage?: { team_game_logs: number; known_counts: Record<string, number> };
 }
 interface Summary extends Aggregation {
   gsis_id: string;
@@ -52,6 +54,9 @@ interface Page {
 }
 const columns = [
   ["fantasy_points_ppr", "PPR"],
+  ["target_share", "Target Share %"],
+  ["carry_share", "Carry Share %"],
+  ["pass_attempt_share", "Pass Share %"],
   ["passing_yards", "Pass YDS"],
   ["passing_tds", "Pass TD"],
   ["passing_interceptions", "INT"],
@@ -566,6 +571,12 @@ export default function NflResearch() {
             unavailable.
           </p>
         )}
+        {!defense && status?.team_opportunity_coverage && (
+          <p className="history-explanation">
+            Team opportunities: {status.team_opportunity_coverage.team_game_logs.toLocaleString()} team-game records.
+            Shares divide player totals by matching team totals for the selected games. Missing or inconsistent counts leave the share unavailable.
+          </p>
+        )}
         <p className="history-explanation">
           Dates are inclusive. Recent windows use each player’s latest recorded
           games inside the date range, not calendar weeks. Missing games are not
@@ -681,7 +692,9 @@ export default function NflResearch() {
                         <td
                           key={key}
                           title={
-                            p.coverage?.[key]
+                            p.opportunity_shares?.[key]
+                              ? `${p.opportunity_shares[key].valid_logs}/${p.opportunity_shares[key].expected_logs} valid paired games; ${value(p.opportunity_shares[key].numerator)} / ${value(p.opportunity_shares[key].denominator)}`
+                              : p.coverage?.[key]
                               ? `${p.coverage[key].observed}/${p.coverage[key].expected} recorded games have this metric`
                               : "Coverage unavailable"
                           }
@@ -690,7 +703,9 @@ export default function NflResearch() {
                           }
                         >
                           {value(
-                            basis === "averages"
+                            key.endsWith("_share")
+                              ? p.opportunity_shares?.[key]?.value
+                              : basis === "averages"
                               ? p.averages?.[key]
                               : p.stats[key],
                           )}

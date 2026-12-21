@@ -53,6 +53,14 @@ def nfl_status(game):
     )
 
 
+def bye_week(weeks):
+    # Supported NFL seasons schedule 17 distinct regular-season games over 18 weeks.
+    calendar = set(range(1, 19))
+    if len(weeks) == len(set(weeks)) == 17 and set(weeks) <= calendar:
+        return (calendar - set(weeks)).pop()
+    return None
+
+
 def nba_participation(log):
     return (
         "dnp" if log.did_not_play is True else "played" if log.did_not_play is False else "unknown"
@@ -90,13 +98,14 @@ def schedule_context(
         )
         model = NflGame
     team = latest.team if latest else None
+    codes = ["LA", "LAR"] if sport == "NFL" and team in ("LA", "LAR") else [team]
     games = (
         session.scalars(
             select(model)
             .where(
                 model.season == season,
                 model.season_type == kind,
-                or_(model.home_team == team, model.away_team == team),
+                or_(model.home_team.in_(codes), model.away_team.in_(codes)),
             )
             .order_by(model.gameday, model.game_id)
         ).all()
@@ -109,6 +118,16 @@ def schedule_context(
         if (date_from is None or game.gameday >= date_from)
         and (date_to is None or game.gameday <= date_to)
     ]
+    team_bye = None
+    if sport == "NFL" and team:
+        weeks = session.scalars(
+            select(NflGame.week).where(
+                NflGame.season == season,
+                NflGame.season_type == "REG",
+                or_(NflGame.home_team.in_(codes), NflGame.away_team.in_(codes)),
+            )
+        ).all()
+        team_bye = bye_week(weeks)
     return {
         "team": team,
         "team_basis": "last observed team in selected season; not verified current roster",
@@ -116,7 +135,10 @@ def schedule_context(
         "limit": limit,
         "offset": offset,
         "coverage": "recorded_schedule" if games else "unavailable",
-        "bye_status": "unverified; an absent fixture is not proof of a bye",
+        "regular_season_bye": team_bye,
+        "bye_status": "derived from complete last-observed team schedule"
+        if team_bye
+        else "unverified; an absent fixture is not proof of a bye",
         "read_at": datetime.now(UTC),
         "items": [
             {

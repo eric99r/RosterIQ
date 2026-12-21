@@ -74,6 +74,13 @@ def fetch_sources(season: int) -> tuple[bytes, bytes]:
     )
 
 
+def fetch_team_stats(season: int) -> bytes:
+    return download(
+        "https://github.com/nflverse/nflverse-data/releases/download/"
+        f"stats_team/stats_team_week_{season}.csv"
+    )
+
+
 def rows(raw: bytes, required: set[str]) -> list[dict]:
     if len(raw) > MAX_BYTES:
         raise ValueError("Source exceeds download limit")

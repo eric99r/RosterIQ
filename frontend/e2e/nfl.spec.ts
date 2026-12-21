@@ -15,6 +15,7 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
     page.getByRole("button", { name: /Force refresh NFL data/ }),
   ).toBeEnabled();
   if (stats.total > 0) {
+    await expect(page.getByRole("columnheader", { name: /Target Share %/ })).toBeVisible();
     await page
       .getByRole("button", { name: stats.items[0].name, exact: true })
       .click();
@@ -22,6 +23,7 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
     await expect(
       dialog.getByRole("table", { name: /Game logs for/ }),
     ).toBeVisible();
+    await expect(dialog.getByRole("columnheader", { name: "Team TGT", exact: true })).toBeVisible();
     await page.screenshot({
       path: "test-results/nfl-game-logs.png",
       fullPage: true,
