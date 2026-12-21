@@ -29,6 +29,7 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
                 team: null,
                 position: null,
                 last_observed: null,
+                season_stats: { season: 2026, logs: 4, stats: { points: 68 }, averages: { points: 17 }, rates: {} },
                 attributes_basis: "catalog; observation date unknown",
                 sources: [
                   {
@@ -58,7 +59,8 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
     ),
   );
   await screen.findByRole("button", { name: "Example Guard" });
-  await user.selectOptions(screen.getByLabelText("Sport"), "NBA");
+  expect(fetcher.mock.calls[0][0]).toContain("current_only=true");
+  await user.click(screen.getByRole("button", { name: "NBA" }));
   expect(
     screen.queryByRole("option", { name: "QB" }),
   ).not.toBeInTheDocument();
@@ -79,6 +81,7 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
   await user.click(
     await screen.findByRole("button", { name: "Example Guard" }),
   );
+  expect(screen.getByRole("cell", { name: "17" })).toBeInTheDocument();
   expect(screen.getByRole("dialog")).toHaveTextContent(
     "Unresolved source identity",
   );

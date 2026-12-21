@@ -26,6 +26,7 @@ def test_roster_evidence(client):
                 ("Active", False, "KC"),
                 ("Inactive", False, None),
                 ("Inactive", False, None),
+                ("Active", True, "KC"),
             ]
         )
     }
@@ -69,6 +70,10 @@ def test_roster_evidence(client):
     assert get(4)["roster_status"] == "retired"
     assert get(5)["roster_status"] == "free_agent"
     assert client.get("/api/v1/discovery/players?roster_status=retired").json()["total"] == 1
+    current = client.get("/api/v1/discovery/players?roster_status=retired&current_only=true")
+    assert current.json()["total"] == 0
+    current = client.get("/api/v1/discovery/players?sport=NFL&current_only=true").json()
+    assert [row["name"] for row in current["items"]] == ["Player 6"]
     assert client.get("/api/v1/players?roster_status=free_agent").json()["total"] == 1
     with next(client.app.dependency_overrides[get_session]()) as session:
         updated = {key: dict(row) for key, row in payload.items()}
