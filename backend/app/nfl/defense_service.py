@@ -10,15 +10,16 @@ from sqlalchemy import delete, or_, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
-from app.core.game_research import LogFilters, bye_week, matches, nfl_status
+from app.core.game_research import LogFilters, bye_week, fixture_context, matches, nfl_status
 from app.identities.models import AssetType
 from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import create_asset_for_identity, resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
 from app.nfl import defense_provider as provider
-from app.nfl.aggregation import aggregate
+from app.nfl.aggregation import aggregate, historical_splits
 from app.nfl.models import DefenseLog, DefenseUnit, NflGame
 from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.players.models import Sport
@@ -190,11 +191,18 @@ def summaries(
                 "name": unit.name,
                 "asset_id": unit.asset_id,
                 "asset_type": "TEAM_DEFENSE",
-                **aggregate(selected, window, provider.METRICS, {}),
+                **aggregate(selected, window, provider.METRICS, {}, sport="D/ST"),
             }
         )
     field = "averages" if basis == "averages" else "stats"
-    if sort != "name":
+    if sort in KEYS["D/ST"]:
+        known = [row for row in items if row["advanced_metrics"][sort]["value"] is not None]
+        missing = [row for row in items if row["advanced_metrics"][sort]["value"] is None]
+        known.sort(
+            key=lambda row: row["advanced_metrics"][sort]["value"], reverse=direction == "desc"
+        )
+        items = known + missing
+    elif sort != "name":
         known = [row for row in items if row[field][sort] is not None]
         missing = [row for row in items if row[field][sort] is None]
         known.sort(key=lambda row: row[field][sort], reverse=direction == "desc")
@@ -204,6 +212,10 @@ def summaries(
     return {
         "items": items[offset : offset + limit],
         "total": len(items),
+        "season": season,
+        "season_type": kind,
+        "selection": window.describe(),
+        "basis": basis,
         "source_status": status(session, season),
         "unavailable": provider.UNAVAILABLE,
         "denominator": "recorded team games; absent weeks are not zero or DNP",
@@ -229,23 +241,28 @@ def game_logs(session, team, season, kind, window, filters=LogFilters()):
             or_(NflGame.home_team.in_(codes), NflGame.away_team.in_(codes)),
         )
     ).all()
-    upcoming = session.scalars(
+    scheduled = session.scalars(
         select(NflGame)
         .where(
             NflGame.season == season,
             NflGame.season_type == kind,
-            NflGame.gameday >= datetime.now(UTC).date(),
             or_(NflGame.home_team.in_(codes), NflGame.away_team.in_(codes)),
         )
         .order_by(NflGame.gameday, NflGame.game_id)
     ).all()
+    today = datetime.now(UTC).date()
+    upcoming = [game for game in scheduled if game.gameday >= today]
     return {
         "name": unit.name,
         "asset_type": "TEAM_DEFENSE",
         "asset_id": unit.asset_id,
+        "season": season,
+        "season_type": kind,
+        "selection": window.describe(),
         "source_status": status(session, season),
         "unavailable": provider.UNAVAILABLE,
-        "summary": aggregate(selected, window, provider.METRICS, {}),
+        "summary": aggregate(selected, window, provider.METRICS, {}, sport="D/ST"),
+        "splits": historical_splits(selected, sport="D/ST", metrics=provider.METRICS, rates={}),
         "total": len(selected),
         "limit": filters.limit,
         "offset": filters.offset,
@@ -253,6 +270,9 @@ def game_logs(session, team, season, kind, window, filters=LogFilters()):
         "schedule": {
             "regular_season_bye": bye_week(weeks),
             "team": team,
+            "team_basis": "verified team defense franchise",
+            "coverage": "recorded_schedule" if scheduled else "unavailable",
+            "upcoming": fixture_context(scheduled, "NFL", today),
             "total": len(upcoming),
             "items": [
                 {

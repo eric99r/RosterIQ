@@ -9,6 +9,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import LogFilters, matches, nfl_status, schedule_context
 from app.identities.models import ProviderIdentity
@@ -16,7 +17,7 @@ from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
-from app.nfl.aggregation import Window, aggregate
+from app.nfl.aggregation import Window, aggregate, historical_splits
 from app.nfl.models import NflAthlete, NflGame, NflLog, NflTeamOpportunity
 from app.nfl.opportunity import (
     SHARES,
@@ -297,12 +298,11 @@ def summaries(
             }
         )
     items.sort(key=lambda x: (x["name"].casefold(), x["gsis_id"]))
-    if sort in SHARES:
-        known = [item for item in items if item["opportunity_shares"][sort]["value"] is not None]
-        unknown = [item for item in items if item["opportunity_shares"][sort]["value"] is None]
-        known.sort(
-            key=lambda item: item["opportunity_shares"][sort]["value"], reverse=direction == "desc"
-        )
+    if sort in SHARES or sort in KEYS["NFL"]:
+        group = "opportunity_shares" if sort in SHARES else "advanced_metrics"
+        known = [item for item in items if item[group][sort]["value"] is not None]
+        unknown = [item for item in items if item[group][sort]["value"] is None]
+        known.sort(key=lambda item: item[group][sort]["value"], reverse=direction == "desc")
         items = known + unknown
     elif sort != "name":
         field = "averages" if basis == "averages" else "stats"
@@ -312,6 +312,7 @@ def summaries(
         items = known + unknown
     elif direction == "desc":
         items.reverse()
+    source_status = freshness(session, source="nflverse", dataset="weekly_stats", scope=str(season))
     return {
         "items": items[offset : offset + limit],
         "total": len(items),
@@ -322,9 +323,8 @@ def summaries(
         "selection": window.describe(),
         "basis": basis,
         "source": "nflverse",
-        "last_successful_run": freshness(
-            session, source="nflverse", dataset="weekly_stats", scope=str(season)
-        )["last_successful_run"],
+        "last_successful_run": source_status["last_successful_run"],
+        "source_status": source_status,
     }
 
 
@@ -380,6 +380,7 @@ def game_logs(
             **aggregate(records, window),
             "opportunity_shares": opportunity_shares(records, teams),
         },
+        "splits": historical_splits(records, sport="NFL", teams=teams),
         "selection": window.describe(),
         "source": "nflverse",
         "source_status": freshness(

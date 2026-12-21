@@ -5,6 +5,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.orm import Session
 
+from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import Filters
 from app.db import get_session
@@ -77,7 +78,7 @@ def players(
     offset: Annotated[int, Query(ge=0)] = 0,
     basis: Literal["totals", "averages"] = "totals",
 ):
-    if sort not in (*METRICS, *SHARES, "name"):
+    if sort not in (*METRICS, *SHARES, *KEYS["NFL"], "name"):
         raise HTTPException(422, "Unknown sort metric")
     return service.summaries(
         session,

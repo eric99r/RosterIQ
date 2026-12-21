@@ -13,6 +13,20 @@ it("passes historical filters, displays game logs, and retains refresh failure f
     stats: { points: 10 },
     averages: { points: 5 },
     rates: {},
+    advanced_metrics: {
+      effective_fg_pct: {
+        label: "eFG%",
+        unit: "%",
+        value: 60,
+        numerator: 12,
+        denominator: 20,
+        sample_count: 2,
+        expected_count: 2,
+        minimum_count: 1,
+        definition: "Weighted shooting efficiency",
+        reason: null,
+      },
+    },
     period_start: "2026-10-20",
     period_end: "2026-10-22",
     short_sample: true,
@@ -57,6 +71,14 @@ it("passes historical filters, displays game logs, and retains refresh failure f
   const user = userEvent.setup();
   render(<NbaResearch />);
   await screen.findByRole("button", { name: "Sample Guard" });
+  await user.selectOptions(screen.getByLabelText("Statistics"), "advanced");
+  expect(await screen.findByText("60%")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "eFG%" }));
+  await waitFor(() =>
+    expect(
+      fetcher.mock.calls.some(([url]) => url.includes("sort=effective_fg_pct")),
+    ).toBe(true),
+  );
   await user.selectOptions(screen.getByLabelText("Season"), "2023");
   await user.selectOptions(screen.getByLabelText("Window"), "last3");
   await waitFor(() =>

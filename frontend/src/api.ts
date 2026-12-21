@@ -1,4 +1,26 @@
 export type Sport = "NFL" | "NBA";
+export interface AdvancedMetric {
+  label: string;
+  unit: string;
+  definition: string;
+  value: number | null;
+  numerator: number | null;
+  denominator: number | null;
+  sample_count: number;
+  expected_count: number;
+  minimum_count: number;
+  reason: string | null;
+}
+export function advancedValue(metric?: AdvancedMetric) {
+  return metric?.value == null
+    ? "—"
+    : `${metric.value.toLocaleString(undefined, { maximumFractionDigits: 2 })}${metric.unit === "%" ? "%" : ""}`;
+}
+export function advancedEvidence(metric?: AdvancedMetric) {
+  return metric
+    ? `${metric.definition}; ${metric.sample_count}/${metric.expected_count} games; minimum ${metric.minimum_count}; ${metric.reason?.replaceAll("_", " ") ?? "complete"}`
+    : "Unavailable";
+}
 export interface OpportunityShare {
   value: number | null;
   numerator: number | null;
@@ -60,7 +82,11 @@ export function listPlayers(
   signal?: AbortSignal,
   rosterStatus = "",
 ) {
-  const params = new URLSearchParams({ limit: "20", offset: String(offset), fantasy_only: "true" });
+  const params = new URLSearchParams({
+    limit: "20",
+    offset: String(offset),
+    fantasy_only: "true",
+  });
   if (rosterStatus) params.set("roster_status", rosterStatus);
   if (sport) params.set("sport", sport);
   if (q.trim()) params.set("q", q.trim());

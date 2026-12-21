@@ -66,13 +66,18 @@ def team_evidence(team):
 
 def opportunity_shares(records, teams):
     """Ratio of sums over exact selected player-game/team pairs, with no silent partial sums."""
+    return calculate_shares(
+        [(log.stats, team_evidence(teams.get((log.game_id, log.team)))) for log, _ in records]
+    )
+
+
+def calculate_shares(pairs):
     shares = {}
     for metric, field in SHARES.items():
         numerator = denominator = missing_player = missing_team = invalid = zero_team = valid = 0
-        for log, _ in records:
-            team = teams.get((log.game_id, log.team))
-            player_count = log.stats.get(field)
-            team_count = getattr(team, field) if team is not None else None
+        for stats, team in pairs:
+            player_count = stats.get(field)
+            team_count = team.get(field) if team is not None else None
             if player_count is None:
                 missing_player += 1
             if team_count is None:
@@ -86,12 +91,12 @@ def opportunity_shares(records, teams):
             denominator += team_count
             zero_team += team_count == 0
             valid += 1
-        complete = bool(records) and not (missing_player or missing_team or invalid)
+        complete = bool(pairs) and not (missing_player or missing_team or invalid)
         shares[metric] = {
             "value": 100 * numerator / denominator if complete and denominator else None,
             "numerator": numerator if complete else None,
             "denominator": denominator if complete else None,
-            "expected_logs": len(records),
+            "expected_logs": len(pairs),
             "valid_logs": valid,
             "missing_player_logs": missing_player,
             "missing_team_logs": missing_team,

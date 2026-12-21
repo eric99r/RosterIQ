@@ -1,5 +1,12 @@
 import { useEffect, useState } from "react";
-import { getJson, type Sport } from "./api";
+import {
+  advancedEvidence,
+  advancedValue,
+  getJson,
+  type AdvancedMetric,
+  type OpportunityShare,
+  type Sport,
+} from "./api";
 
 type AssetType = "ATHLETE" | "TEAM_DEFENSE";
 interface Candidate {
@@ -13,6 +20,8 @@ interface Summary {
   logs: number;
   stats: Record<string, number | null>;
   averages: Record<string, number | null>;
+  advanced_metrics?: Record<string, AdvancedMetric>;
+  opportunity_shares?: Record<string, OpportunityShare>;
   coverage: Record<string, { observed: number; expected: number }>;
   rates: Record<
     string,
@@ -413,6 +422,20 @@ export default function Comparison() {
 
 function ComparisonTable({ result }: { result: Result }) {
   const rates = Object.keys(result.items[0]?.summary.rates ?? {});
+  const advanced = [
+    ...new Set(
+      result.items.flatMap((item) =>
+        Object.keys(item.summary.advanced_metrics ?? {}),
+      ),
+    ),
+  ];
+  const shares = [
+    ...new Set(
+      result.items.flatMap((item) =>
+        Object.keys(item.summary.opportunity_shares ?? {}),
+      ),
+    ),
+  ];
   return (
     <section className="catalog" aria-label="Historical comparison">
       <div className="catalog-title">
@@ -498,6 +521,58 @@ function ComparisonTable({ result }: { result: Result }) {
                       <br />
                       <small>
                         {number(rate?.numerator)} / {number(rate?.denominator)}
+                      </small>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {advanced.map((key) => (
+              <tr key={key}>
+                <th scope="row">
+                  {result.items.find(
+                    (item) => item.summary.advanced_metrics?.[key],
+                  )?.summary.advanced_metrics?.[key]?.label ?? metricLabel(key)}
+                </th>
+                {result.items.map((row) => {
+                  const metric = row.summary.advanced_metrics?.[key];
+                  return (
+                    <td key={row.selection} title={advancedEvidence(metric)}>
+                      <strong>{advancedValue(metric)}</strong>
+                      <br />
+                      <small>
+                        {metric?.sample_count ?? 0}/
+                        {metric?.expected_count ?? row.summary.logs} games
+                      </small>
+                      <br />
+                      <small>
+                        {number(metric?.numerator)} /{" "}
+                        {number(metric?.denominator)}
+                      </small>
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+            {shares.map((key) => (
+              <tr key={key}>
+                <th scope="row">{metricLabel(key)} %</th>
+                {result.items.map((row) => {
+                  const share = row.summary.opportunity_shares?.[key];
+                  return (
+                    <td key={row.selection}>
+                      <strong>
+                        {share?.value == null ? "—" : `${number(share.value)}%`}
+                      </strong>
+                      <br />
+                      <small>
+                        {share?.valid_logs ?? 0}/
+                        {share?.expected_logs ?? row.summary.logs} paired games
+                      </small>
+                      <br />
+                      <small>
+                        {number(share?.numerator)} /{" "}
+                        {number(share?.denominator)}
                       </small>
                     </td>
                   );

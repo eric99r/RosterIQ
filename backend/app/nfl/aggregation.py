@@ -1,10 +1,14 @@
 """Pure historical-window arithmetic, independent of storage and HTTP."""
 
+from collections import defaultdict
 from dataclasses import dataclass
 from datetime import date
 from math import fsum
 from typing import Literal
 
+from app.core.advanced_metrics import UNAVAILABLE, VERSION, advanced_metrics
+from app.nfl.defense_provider import team_code
+from app.nfl.opportunity import opportunity_shares
 from app.nfl.provider import METRICS
 
 WindowName = Literal["season", "last3", "last5"]
@@ -45,7 +49,7 @@ class Window:
         }
 
 
-def aggregate(records, window: Window, metrics=METRICS, rate_definitions=RATES):
+def aggregate(records, window: Window, metrics=METRICS, rate_definitions=RATES, *, sport="NFL"):
     """Records are already selected; no rounding before sorting or calculating rates."""
     count = len(records)
     totals, averages, coverage = {}, {}, {}
@@ -80,4 +84,41 @@ def aggregate(records, window: Window, metrics=METRICS, rate_definitions=RATES):
         "period_end": max(dates) if dates else None,
         "short_sample": window.requested_logs is not None and count < window.requested_logs,
         "requested_logs": window.requested_logs,
+        "advanced_metrics": advanced_metrics(records, sport),
+        "advanced_rule_version": VERSION,
+        "advanced_unavailable": UNAVAILABLE[sport],
+    }
+
+
+def historical_splits(records, *, sport, metrics=METRICS, rates=RATES, schedules=None, teams=None):
+    """Bucket exactly the selected observations using the verified schedule sides."""
+    venue = {"home": [], "away": [], "unknown": []}
+    opponents = defaultdict(list)
+    for log, game in records:
+        fixture = schedules.get(log.game_id) if schedules is not None else game
+        normalize = team_code if sport != "NBA" else str
+        side = opponent = "unknown"
+        if fixture is not None:
+            home, away = normalize(fixture.home_team), normalize(fixture.away_team)
+            own, opposing = normalize(log.team), normalize(log.opponent)
+            if own != opposing and {own, opposing} == {home, away}:
+                side = "home" if own == home else "away"
+                opponent = opposing
+        venue[side].append((log, game))
+        opponents[opponent].append((log, game))
+
+    def summarize(group):
+        return {
+            **aggregate(group, Window(), metrics, rates, sport=sport),
+            "game_ids": [log.game_id for log, _ in group],
+            **(
+                {"opportunity_shares": opportunity_shares(group, teams)}
+                if teams is not None
+                else {}
+            ),
+        }
+
+    return {
+        "venue": {key: summarize(group) for key, group in venue.items()},
+        "opponent": {key: summarize(group) for key, group in sorted(opponents.items())},
     }

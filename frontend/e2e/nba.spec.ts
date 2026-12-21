@@ -11,7 +11,11 @@ test("NBA research supports imported logs and mobile layout", async ({
   await expect(
     page.getByRole("heading", { name: "Numbers behind the game" }),
   ).toBeVisible();
+  await page.getByLabel("Statistics").selectOption("advanced");
   if (data.total) {
+    await expect(
+      page.getByRole("columnheader", { name: "eFG%" }),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: data.items[0].name, exact: true })
       .click();
@@ -20,6 +24,19 @@ test("NBA research supports imported logs and mobile layout", async ({
         .getByRole("region", { name: "NBA game logs" })
         .getByRole("table", { name: /Game logs for/ }),
     ).toBeVisible();
+    await page
+      .getByText("Advanced metrics & definitions", { exact: true })
+      .click();
+    await expect(
+      page.getByRole("columnheader", { name: "Definition", exact: true }),
+    ).toBeVisible();
+    await page
+      .getByText("Home/away and opponent splits", { exact: true })
+      .click();
+    await expect(
+      page.getByRole("table", { name: "Historical performance splits" }),
+    ).toBeVisible();
+    await expect(page.getByText(/Next 7 days:/)).toBeVisible();
   } else
     await expect(
       page.getByText(/No matching imported NBA games/),

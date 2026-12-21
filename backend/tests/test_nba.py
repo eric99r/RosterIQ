@@ -99,6 +99,9 @@ def test_import_summaries_and_dnp(client, factory, monkeypatch):
     assert row["logs"] == 2
     assert row["averages"]["points"] == 5
     assert row["rates"]["field_goal_pct"]["value"] == 10
+    assert row["advanced_metrics"]["effective_fg_pct"]["value"] == 10
+    assert row["advanced_metrics"]["start_rate"]["value"] == 100
+    assert client.get("/api/v1/nba/players?sort=effective_fg_pct").status_code == 200
     assert row["rates"]["free_throw_pct"]["value"] is None
     logs = client.get("/api/v1/nba/players/001/games").json()
     assert len(logs["items"]) == 3

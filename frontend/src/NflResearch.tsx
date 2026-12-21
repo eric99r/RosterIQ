@@ -1,6 +1,12 @@
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
-import { getJson, type OpportunityShare } from "./api";
+import {
+  advancedEvidence,
+  advancedValue,
+  getJson,
+  type AdvancedMetric,
+  type OpportunityShare,
+} from "./api";
 
 type Stats = Record<string, number | null>;
 interface Aggregation {
@@ -8,6 +14,7 @@ interface Aggregation {
   stats: Stats;
   averages: Stats;
   opportunity_shares?: Record<string, OpportunityShare>;
+  advanced_metrics?: Record<string, AdvancedMetric>;
   coverage: Record<
     string,
     { observed: number; expected: number; missing: number }
@@ -38,7 +45,10 @@ interface Status {
   latest_game_day?: string | null;
   last_successful_run: Run | null;
   latest_run: Run | null;
-  team_opportunity_coverage?: { team_game_logs: number; known_counts: Record<string, number> };
+  team_opportunity_coverage?: {
+    team_game_logs: number;
+    known_counts: Record<string, number>;
+  };
 }
 interface Summary extends Aggregation {
   gsis_id: string;
@@ -79,6 +89,24 @@ const defenseColumns = [
   ["blocked_field_goals", "FG BLK"],
   ["blocked_extra_points", "XP BLK"],
   ["scoreboard_points_against", "Scoreboard PA"],
+] as const;
+const advancedColumns = [
+  ["fantasy_points_ppr", "PPR"],
+  ["target_share", "Target Share %"],
+  ["carry_share", "Carry Share %"],
+  ["pass_attempt_share", "Pass Share %"],
+  ["passing_yards_per_attempt", "Pass Y/A"],
+  ["rushing_yards_per_carry", "Rush Y/C"],
+  ["receiving_yards_per_target", "Rec Y/T"],
+  ["receiving_yards_per_reception", "Rec Y/R"],
+  ["opportunities_per_game", "Opp/G"],
+  ["fantasy_points_ppr_stddev", "PPR SD"],
+] as const;
+const advancedDefenseColumns = [
+  ["sacks", "Sacks"],
+  ["interceptions", "INT"],
+  ["sacks_stddev", "Sacks SD"],
+  ["interceptions_stddev", "INT SD"],
 ] as const;
 const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
@@ -184,7 +212,14 @@ export default function NflResearch() {
   const [position, setPosition] = useState("");
   const defense = position === "D/ST";
   const endpoint = defense ? "/api/v1/nfl/defenses" : "/api/v1/nfl";
-  const visibleColumns = defense ? defenseColumns : columns;
+  const [advanced, setAdvanced] = useState(false);
+  const visibleColumns = defense
+    ? advanced
+      ? advancedDefenseColumns
+      : defenseColumns
+    : advanced
+      ? advancedColumns
+      : columns;
   const [season, setSeason] = useState<number | null>(null);
   const [status, setStatus] = useState<Status | null>(null);
   const [kind, setKind] = useState("REG");
@@ -320,13 +355,28 @@ export default function NflResearch() {
       setNotice(
         `Refresh complete. ${result.game_logs.toLocaleString()} game logs imported.${result.excluded_rows ? ` ${result.excluded_rows} source rows without player IDs were excluded.` : ""}`,
       );
+      setRevision((v) => v + 1);
     } catch (e) {
       setRefreshError(
         e instanceof Error ? e.message : "Refresh failed. Try again.",
       );
+      try {
+        const latest = await getJson<Status>(
+          `${endpoint}/status?season=${season}`,
+        );
+        if (
+          latest.last_successful_run?.ended_at !==
+          status?.last_successful_run?.ended_at
+        ) {
+          setRevision((v) => v + 1);
+        } else {
+          setStatus(latest);
+        }
+      } catch {
+        // Keep the visible snapshot and its last known successful refresh.
+      }
     } finally {
       setBusy(false);
-      setRevision((v) => v + 1);
     }
   };
   const order = (key: string) => {
@@ -518,6 +568,22 @@ export default function NflResearch() {
             </select>
           </label>
           <label>
+            Statistics
+            <select
+              aria-label="Statistics"
+              value={advanced ? "advanced" : "box"}
+              onChange={(e) => {
+                setAdvanced(e.target.value === "advanced");
+                setSort(defense ? "sacks" : "fantasy_points_ppr");
+                setDirection("desc");
+                setOffset(0);
+              }}
+            >
+              <option value="box">Box score</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </label>
+          <label>
             Values
             <select
               value={basis}
@@ -573,8 +639,11 @@ export default function NflResearch() {
         )}
         {!defense && status?.team_opportunity_coverage && (
           <p className="history-explanation">
-            Team opportunities: {status.team_opportunity_coverage.team_game_logs.toLocaleString()} team-game records.
-            Shares divide player totals by matching team totals for the selected games. Missing or inconsistent counts leave the share unavailable.
+            Team opportunities:{" "}
+            {status.team_opportunity_coverage.team_game_logs.toLocaleString()}{" "}
+            team-game records. Shares divide player totals by matching team
+            totals for the selected games. Missing or inconsistent counts leave
+            the share unavailable.
           </p>
         )}
         <p className="history-explanation">
@@ -692,23 +761,27 @@ export default function NflResearch() {
                         <td
                           key={key}
                           title={
-                            p.opportunity_shares?.[key]
-                              ? `${p.opportunity_shares[key].valid_logs}/${p.opportunity_shares[key].expected_logs} valid paired games; ${value(p.opportunity_shares[key].numerator)} / ${value(p.opportunity_shares[key].denominator)}`
-                              : p.coverage?.[key]
-                              ? `${p.coverage[key].observed}/${p.coverage[key].expected} recorded games have this metric`
-                              : "Coverage unavailable"
+                            p.advanced_metrics?.[key]
+                              ? advancedEvidence(p.advanced_metrics[key])
+                              : p.opportunity_shares?.[key]
+                                ? `${p.opportunity_shares[key].valid_logs}/${p.opportunity_shares[key].expected_logs} valid paired games; ${value(p.opportunity_shares[key].numerator)} / ${value(p.opportunity_shares[key].denominator)}`
+                                : p.coverage?.[key]
+                                  ? `${p.coverage[key].observed}/${p.coverage[key].expected} recorded games have this metric`
+                                  : "Coverage unavailable"
                           }
                           className={
                             key === "fantasy_points_ppr" ? "ppr-value" : ""
                           }
                         >
-                          {value(
-                            key.endsWith("_share")
-                              ? p.opportunity_shares?.[key]?.value
-                              : basis === "averages"
-                              ? p.averages?.[key]
-                              : p.stats[key],
-                          )}
+                          {p.advanced_metrics?.[key]
+                            ? advancedValue(p.advanced_metrics[key])
+                            : value(
+                                key.endsWith("_share")
+                                  ? p.opportunity_shares?.[key]?.value
+                                  : basis === "averages"
+                                    ? p.averages?.[key]
+                                    : p.stats[key],
+                              )}
                         </td>
                       ))}
                     </tr>

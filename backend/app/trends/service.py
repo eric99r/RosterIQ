@@ -4,7 +4,8 @@ from sqlalchemy import select
 
 from app.imports.service import freshness
 from app.nba.models import NbaAthlete, NbaLog
-from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
+from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog, NflTeamOpportunity
+from app.nfl.opportunity import join_team_opportunities, team_evidence
 from app.nfl.positions import FANTASY_POSITIONS
 from app.trends.calculation import DEFENSE_RULE_VERSION, RULE_VERSION, Observation, calculate
 
@@ -78,7 +79,8 @@ def list_trends(
         source, dataset, namespace = "sportsdataverse", "nba_player_boxscores", "espn:nba"
     else:
         query = (
-            select(NflLog, NflGame, NflAthlete.name)
+            select(NflLog, NflGame, NflAthlete.name, NflTeamOpportunity)
+            .select_from(NflLog)
             .join(NflGame, NflLog.game_id == NflGame.game_id)
             .join(NflAthlete)
             .where(NflLog.season == season, NflLog.season_type == kind, NflGame.gameday <= as_of)
@@ -89,9 +91,16 @@ def list_trends(
             (
                 log.gsis_id,
                 name,
-                Observation(log.game_id, game.gameday, log.stats, log.position, log.team),
+                Observation(
+                    log.game_id,
+                    game.gameday,
+                    log.stats,
+                    log.position,
+                    log.team,
+                    team_counts=team_evidence(team),
+                ),
             )
-            for log, game, name in session.execute(query)
+            for log, game, name, team in session.execute(join_team_opportunities(query))
         ]
         source, dataset, namespace = "nflverse", "weekly_stats", "nflverse:gsis"
     groups = {}
