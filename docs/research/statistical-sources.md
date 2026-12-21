@@ -74,8 +74,9 @@ athlete/game IDs, ending-year season, date, phase, team/opponent, minutes, core
 counts, shooting makes/attempts and explicit starter/DNP flags. RosterIQ translates
 the season to its starting year. Blank statistics/participation remain unknown;
 anonymous athlete rows are counted and excluded. Do not infer DNP from missing
-rows or use reason text to override participation flags. Future schedules and
-postponed/cancelled status require another dataset. The older BALLDONTLIE JSON
+rows or use reason text to override participation flags. The companion
+SportsDataverse NBA schedule CSV supplies future fixtures and explicit game status
+using the same ESPN game IDs. The older BALLDONTLIE JSON
 fixtures are retained as explicitly synthetic candidate examples, not the selected
 live ingestion contract. See the [verified source notes](../architecture/nba-research.md).
 

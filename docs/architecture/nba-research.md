@@ -47,22 +47,32 @@ rookies with current source records are retained. Players without recorded games
 are not inferred retired; this importer does not delete existing catalog entries.
 
 ESPN IDs stay opaque strings in namespace `espn:nba`. Names never establish
-identity matches. Statistical athletes remain unresolved when there is no existing
-canonical mapping; the research page still exposes their logs. NBA catalog
-crosswalk enrichment remains separate work.
+identity matches. The importer populates the NBA catalog using exact ESPN IDs,
+retaining existing catalog UUIDs and identity mappings on refresh. Team and
+position follow the latest observation across imported seasons.
 
 ## Storage, refresh and arithmetic
 
 Migration 0005 adds NBA athletes and player-game logs keyed by ESPN player/game
-ID. A season refresh validates the full snapshot before atomic replacement. Exact
-repeat imports do not duplicate records; corrections replace old observations.
-Failed or empty downloads retain previous data and record a failed import attempt.
+ID. Migration 0006 adds game schedules from the companion
+[SportsDataverse NBA schedule release](https://github.com/sportsdataverse/sportsdataverse-data/releases/tag/espn_nba_schedules).
+Both files are validated and replaced in one transaction. Exact repeat imports
+do not duplicate records; corrections replace old observations. A new snapshot
+must retain previously final schedule game IDs and previously played game
+coverage, unless a game is explicitly postponed or cancelled. Individual player
+rows can still be corrected or removed. This guards against missing entire games
+but cannot establish completeness within every game or on a first import.
+Failed, empty or regressive downloads retain previous data and record a failed
+import attempt.
 The PostgreSQL advisory lock and process lock prevent overlapping imports; a
-60-second cooldown limits repeated requests. Downloads cap size at 40 MiB and use
+60-second cooldown limits repeated requests. Downloads cap player files at 40 MiB
+and schedule files at 20 MiB and use
 a 30-second socket timeout. There is no background queue or additional service.
 
 `GET /api/v1/nba/status` exposes last successful refresh separately from latest
-attempt, plus latest recorded game date. A successful fetch is not a guarantee
+attempt, plus latest recorded game date. The successful run records a fetch time
+and SHA-256 of both files. The publisher's data as-of time is unavailable from
+the CSV contents. A successful fetch is not a guarantee
 that the upstream publisher incorporated every recent game/correction.
 `POST /api/v1/nba/refresh?season=2026` requires `X-RosterIQ-Refresh: 1`.
 
@@ -81,7 +91,9 @@ so only explicit DNP rows display reasons. No absence implies injury, bye, or DN
 
 NFL uses the same window arithmetic with its recorded-log denominator, since its
 source does not prove appearances. Neither sport applies personal league scoring.
-Future schedules, tracking metrics, projections, and profile imports remain outside
+Schedule status is preserved as supplied, including final, postponed, cancelled,
+scheduled, in-progress and unknown. Logs without matching schedule IDs expose
+unknown status. Tracking metrics, projections and profile imports remain outside
 this change.
 
 ## Local workflow and checks
