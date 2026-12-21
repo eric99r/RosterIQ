@@ -36,7 +36,7 @@ Sources: [Sleeper API](https://docs.sleeper.com/),
 
 Open [NFL research](http://localhost:3000/#nfl), choose **D/ST** in Position, select a
 season and click **Force refresh NFL data**. Select a franchise for weekly logs. In
-Discovery, choose **NFL team D/ST** under Asset type. Migration 0007 adds unit
+Discovery, choose **D/ST** in the NFL Position filter. Migration 0007 adds unit
 and game tables. Each season from 2023 through the configured NFL season has
 its own snapshot and refresh time under `/api/v1/nfl/defenses`. Use GET on
 that path, `/status` or `/{team}/games`, and POST to `/refresh?season=2026`
@@ -106,7 +106,7 @@ season totals and a player to open weekly game logs. Verified catalog profiles a
 show their current-season logs. The interface uses a responsive navy/teal theme.
 
 **Force refresh NFL data** downloads the selected season's latest nflverse weekly
-stats and nfldata schedule. It shows progress, the last successful refresh, source
+player stats, team opportunity counts, and nfldata schedule. It shows progress, the last successful refresh, source
 fetch time, and latest game date in the feed. Failures preserve previous data and
 the last successful timestamp. Overlapping refreshes return 409; repeat attempts
 within one minute return 429. Nothing runs on a timer or in a queue.
@@ -117,13 +117,18 @@ using the same button. Refreshing a season is atomic and handles source correcti
 Anonymous source rows are excluded and counted in import history. Missing stats
 remain missing; absent logs do not prove a bye, DNP, or zero production.
 
+Migration 0009 adds team counts for passing attempts, carries and targets.
+Research exposes sortable shares over the exact matching team games in each selected
+window. Open a player to inspect the team denominators in each log. An older
+import needs a season refresh before shares become available.
+
 New API endpoints: `GET /api/v1/nfl/status`, `GET /api/v1/nfl/players`,
 `GET /api/v1/nfl/players/{gsis_id}/games`, `GET /api/v1/nfl/catalog/{player_id}`,
 and `POST /api/v1/nfl/refresh?season=2026` with header `X-RosterIQ-Refresh: 1`.
 The first three accept `season`; players/games accept `season_type=REG|POST`.
 Player totals support `q`, `position`, `sort`, `direction`, `limit`, and `offset`.
 
-Rebuild both images and run `docker compose up -d` to apply migrations 0003/0004
+Rebuild both images and run `docker compose up -d` to apply pending migrations
 and start the app. The application remains bound to localhost and has no user
 authentication; add authorization before exposing refresh operations publicly.
 On a custom-CA network, mount the CA read-only into the API container and set

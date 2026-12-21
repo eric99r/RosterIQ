@@ -10,6 +10,7 @@ from app.core.game_research import Filters
 from app.db import get_session
 from app.nfl import service
 from app.nfl.aggregation import Window, WindowName
+from app.nfl.opportunity import SHARES
 from app.nfl.provider import METRICS
 
 router = APIRouter(prefix="/nfl", tags=["NFL research"])
@@ -76,7 +77,7 @@ def players(
     offset: Annotated[int, Query(ge=0)] = 0,
     basis: Literal["totals", "averages"] = "totals",
 ):
-    if sort not in (*METRICS, "name"):
+    if sort not in (*METRICS, *SHARES, "name"):
         raise HTTPException(422, "Unknown sort metric")
     return service.summaries(
         session,

@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { getJson, type Sport } from "./api";
+import { getJson, type OpportunityShare, type Sport } from "./api";
 
 interface Summary {
   logs: number;
   stats: Record<string, number | null>;
   averages: Record<string, number | null>;
+  opportunity_shares?: Record<string, OpportunityShare>;
   period_start: string | null;
   period_end: string | null;
   coverage?: Record<string, { missing: number }>;
@@ -61,6 +62,7 @@ interface Result {
     did_not_play?: boolean | null;
     reason?: string | null;
     stats: Record<string, number | null>;
+    team_opportunity?: { attempts: number | null; carries: number | null; targets: number | null } | null;
   }[];
 }
 const nbaColumns = [
@@ -346,6 +348,13 @@ export default function GameLogExplorer({
                     </small>
                   </div>
                 ))}
+                {Object.entries(data.summary.opportunity_shares ?? {}).map(([key, share]) => (
+                  <div key={key}>
+                    <span>{key.replaceAll("_", " ")}</span>
+                    <strong>{value(share.value)}{share.value == null ? "" : "%"}</strong>
+                    <small>{share.complete ? `${value(share.numerator)} / ${value(share.denominator)}` : `${share.valid_logs}/${share.expected_logs} valid paired games`}</small>
+                  </div>
+                ))}
               </div>
               {Object.values(data.summary.coverage ?? {}).some(
                 (c) => c.missing > 0,
@@ -375,6 +384,7 @@ export default function GameLogExplorer({
                     {columns.map(([key, label]) => (
                       <th key={key}>{label}</th>
                     ))}
+                    {sport === "NFL" && !defense && <><th>Team Pass ATT</th><th>Team CAR</th><th>Team TGT</th></>}
                   </tr>
                 </thead>
                 <tbody>
@@ -402,6 +412,7 @@ export default function GameLogExplorer({
                       {columns.map(([key]) => (
                         <td key={key}>{value(log.stats[key])}</td>
                       ))}
+                      {sport === "NFL" && !defense && <><td>{value(log.team_opportunity?.attempts)}</td><td>{value(log.team_opportunity?.carries)}</td><td>{value(log.team_opportunity?.targets)}</td></>}
                     </tr>
                   ))}
                 </tbody>
@@ -475,7 +486,10 @@ export default function GameLogExplorer({
             )}
           </section>
           <p className="coverage-note">
-            {defense ? (data.schedule?.regular_season_bye ? "Regular-season bye: week " + data.schedule.regular_season_bye + " (derived from 17 scheduled games). " : "Regular-season bye unverified. ") : "Missing rows do not prove a zero, DNP or bye. Bye status is unverified. "}
+            {sport === "NFL" && (data.schedule?.regular_season_bye
+              ? `${defense ? "Regular-season" : "Last observed team"} bye: week ${data.schedule.regular_season_bye} (derived from 17 scheduled games). `
+              : "Team bye unverified. ")}
+            {!defense && "Missing player rows do not prove a zero, DNP or bye. "}
             {sport === "NFL"
               ? "NFL scores mean result available; final/live status and participation are not supplied."
               : "NBA game status comes from the separate schedule feed; an unmatched game is unknown. DNPs are explicit source flags."}{" "}

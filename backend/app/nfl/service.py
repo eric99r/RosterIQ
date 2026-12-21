@@ -17,9 +17,16 @@ from app.identities.service import resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
 from app.nfl.aggregation import Window, aggregate
-from app.nfl.models import NflAthlete, NflGame, NflLog
+from app.nfl.models import NflAthlete, NflGame, NflLog, NflTeamOpportunity
+from app.nfl.opportunity import (
+    SHARES,
+    join_team_opportunities,
+    normalize_team_opportunities,
+    opportunity_shares,
+    team_evidence,
+)
 from app.nfl.positions import FANTASY_POSITIONS
-from app.nfl.provider import fetch_sources, load_espn_crosswalk, normalize
+from app.nfl.provider import fetch_sources, fetch_team_stats, load_espn_crosswalk, normalize
 from app.players.models import Player, Sport
 from app.providers.sleeper import load_catalog
 
@@ -77,8 +84,10 @@ def _refresh(factory, season: int):
     )
     try:
         raw, schedule = fetch_sources(season)
+        team_raw = fetch_team_stats(season)
         fetched_at = datetime.now(UTC)
         games, athletes, logs, skipped = normalize(raw, schedule, season)
+        team_logs = normalize_team_opportunities(team_raw, games, season)
         # Cache the identity catalog for 24h. Stats and schedule always bypass caches.
         catalog = load_catalog(Path(get_settings().sleeper_cache))
         crosswalk = load_espn_crosswalk(
@@ -97,13 +106,33 @@ def _refresh(factory, season: int):
             run = session.get(ImportRun, run_id)
             run.fetched_at = fetched_at
             run.snapshot_sha256 = hashlib.sha256(
-                raw + b"\0" + schedule + b"\0" + json.dumps(by_gsis, sort_keys=True).encode()
+                raw
+                + b"\0"
+                + schedule
+                + b"\0"
+                + team_raw
+                + b"\0"
+                + json.dumps(by_gsis, sort_keys=True).encode()
             ).hexdigest()
             run.rows_seen = len(logs) + skipped
             run.rows_skipped = skipped
             session.commit()
         with factory() as session:
             insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+            previous_games = set(
+                session.scalars(select(NflLog.game_id).where(NflLog.season == season).distinct())
+            )
+            previous_teams = set(
+                session.execute(
+                    select(NflTeamOpportunity.team, NflTeamOpportunity.game_id).where(
+                        NflTeamOpportunity.season == season
+                    )
+                )
+            )
+            if previous_games - {log["game_id"] for log in logs} or previous_teams - {
+                (row["team"], row["game_id"]) for row in team_logs
+            }:
+                raise ValueError("Incomplete NFL replacement snapshot")
             established = {
                 identity.provider_player_id: identity
                 for identity in session.scalars(
@@ -154,8 +183,15 @@ def _refresh(factory, season: int):
                 )
             # A complete season snapshot replaces corrections and removed rows atomically.
             session.execute(delete(NflLog).where(NflLog.season == season))
+            session.execute(delete(NflTeamOpportunity).where(NflTeamOpportunity.season == season))
             for start in range(0, len(logs), 200):
                 session.execute(insert(NflLog).values(logs[start : start + 200]))
+            for start in range(0, len(team_logs), 200):
+                session.execute(
+                    insert(NflTeamOpportunity).values(
+                        [{**row, "import_run_id": run_id} for row in team_logs[start : start + 200]]
+                    )
+                )
             run = session.get(ImportRun, run_id)
             run.status = RunStatus.SUCCEEDED
             run.rows_written = len(logs)
@@ -166,6 +202,7 @@ def _refresh(factory, season: int):
             "season": season,
             "players": len(athletes),
             "game_logs": len(logs),
+            "team_game_logs": len(team_logs),
             "games": len(games),
             "excluded_rows": skipped,
         }
@@ -181,6 +218,19 @@ def _refresh(factory, season: int):
 
 
 def status(session, season: int):
+    coverage = session.execute(
+        select(
+            func.count(),
+            func.count(NflTeamOpportunity.attempts),
+            func.count(NflTeamOpportunity.carries),
+            func.count(NflTeamOpportunity.targets),
+            NflTeamOpportunity.import_run_id,
+        )
+        .select_from(NflTeamOpportunity)
+        .where(NflTeamOpportunity.season == season)
+        .group_by(NflTeamOpportunity.import_run_id)
+    ).one_or_none()
+    team_rows, attempts, carries, targets, team_run_id = coverage or (0, 0, 0, 0, None)
     return {
         **freshness(session, source="nflverse", dataset="weekly_stats", scope=str(season)),
         "season": season,
@@ -189,6 +239,11 @@ def status(session, season: int):
         "latest_game_day": session.scalar(
             select(func.max(NflGame.gameday)).join(NflLog).where(NflLog.season == season)
         ),
+        "team_opportunity_coverage": {
+            "team_game_logs": team_rows,
+            "known_counts": {"attempts": attempts, "carries": carries, "targets": targets},
+            "import_run_id": team_run_id,
+        },
     }
 
 
@@ -206,7 +261,8 @@ def summaries(
     basis: str = "totals",
 ):
     query = (
-        select(NflLog, NflGame, NflAthlete.name)
+        select(NflLog, NflGame, NflAthlete.name, NflTeamOpportunity)
+        .select_from(NflLog)
         .join(NflGame, NflLog.game_id == NflGame.game_id)
         .join(NflAthlete)
         .where(NflLog.season == season, NflLog.season_type == kind)
@@ -214,7 +270,9 @@ def summaries(
     if q:
         query = query.where(NflAthlete.name.icontains(q, autoescape=True))
     grouped = {}
-    for log, game, name in session.execute(query):
+    teams = {}
+    for log, game, name, team in session.execute(join_team_opportunities(query)):
+        teams[(log.game_id, log.team)] = team
         grouped.setdefault(log.gsis_id, {"name": name, "records": []})["records"].append(
             (log, game)
         )
@@ -235,10 +293,18 @@ def summaries(
                 "team": latest.team,
                 "position": latest.position,
                 **aggregate(records, window),
+                "opportunity_shares": opportunity_shares(records, teams),
             }
         )
     items.sort(key=lambda x: (x["name"].casefold(), x["gsis_id"]))
-    if sort != "name":
+    if sort in SHARES:
+        known = [item for item in items if item["opportunity_shares"][sort]["value"] is not None]
+        unknown = [item for item in items if item["opportunity_shares"][sort]["value"] is None]
+        known.sort(
+            key=lambda item: item["opportunity_shares"][sort]["value"], reverse=direction == "desc"
+        )
+        items = known + unknown
+    elif sort != "name":
         field = "averages" if basis == "averages" else "stats"
         known = [i for i in items if i[field][sort] is not None]
         unknown = [i for i in items if i[field][sort] is None]
@@ -269,16 +335,21 @@ def game_logs(
     if athlete is None:
         return None
     identity = session.get(ProviderIdentity, athlete.identity_id)
-    records = session.execute(
-        select(NflLog, NflGame)
-        .join(NflGame)
-        .where(
-            NflLog.gsis_id == gsis_id,
-            NflLog.season == season,
-            NflLog.season_type == kind,
+    rows = session.execute(
+        join_team_opportunities(
+            select(NflLog, NflGame, NflTeamOpportunity)
+            .select_from(NflLog)
+            .join(NflGame, NflLog.game_id == NflGame.game_id)
+            .where(
+                NflLog.gsis_id == gsis_id,
+                NflLog.season == season,
+                NflLog.season_type == kind,
+            )
+            .order_by(NflGame.gameday.desc(), NflGame.game_id.desc())
         )
-        .order_by(NflGame.gameday.desc(), NflGame.game_id.desc())
     ).all()
+    teams = {(log.game_id, log.team): team for log, game, team in rows}
+    records = [(log, game) for log, game, team in rows]
     latest_position = (
         records[0][0].position
         if records
@@ -305,7 +376,10 @@ def game_logs(
         "season": season,
         "season_type": kind,
         "identity_status": "linked" if identity.asset_id else "unresolved",
-        "summary": aggregate(records, window),
+        "summary": {
+            **aggregate(records, window),
+            "opportunity_shares": opportunity_shares(records, teams),
+        },
         "selection": window.describe(),
         "source": "nflverse",
         "source_status": freshness(
@@ -334,6 +408,7 @@ def game_logs(
                 "opponent": log.opponent,
                 "home": log.team == game.home_team,
                 "stats": log.stats,
+                "team_opportunity": team_evidence(teams.get((log.game_id, log.team))),
                 "home_score": game.home_score,
                 "away_score": game.away_score,
                 "game_status": nfl_status(game),

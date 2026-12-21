@@ -47,6 +47,20 @@ class NflLog(Base):
     stats: Mapped[dict] = mapped_column(JSON)
 
 
+class NflTeamOpportunity(Base):
+    """Team box-score counts from the same refresh as the player observations."""
+
+    __tablename__ = "nfl_team_opportunities"
+
+    team: Mapped[str] = mapped_column(String(10), primary_key=True)
+    game_id: Mapped[str] = mapped_column(ForeignKey("nfl_games.game_id"), primary_key=True)
+    season: Mapped[int] = mapped_column(index=True)
+    attempts: Mapped[int | None]
+    carries: Mapped[int | None]
+    targets: Mapped[int | None]
+    import_run_id: Mapped[UUID] = mapped_column(ForeignKey("import_runs.id"))
+
+
 class DefenseUnit(Base):
     __tablename__ = "nfl_defenses"
 

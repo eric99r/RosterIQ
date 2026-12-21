@@ -12,6 +12,7 @@ const player = {
   position: "QB",
   logs: 1,
   stats: { passing_yards: 240, fantasy_points_ppr: 20.4 },
+  opportunity_shares: { pass_attempt_share: { value: 50, numerator: 20, denominator: 40, valid_logs: 1, expected_logs: 1, complete: true } },
 };
 
 beforeEach(() => {
@@ -58,6 +59,7 @@ beforeEach(() => {
                 opponent: "BAL",
                 home: false,
                 stats: player.stats,
+                team_opportunity: { attempts: 40, carries: 30, targets: 35 },
               },
             ],
           }),
@@ -83,9 +85,11 @@ it("imports through POST and updates freshness, statistics, and player logs", as
   expect(
     await screen.findByText("Refresh complete. 1 game logs imported."),
   ).toBeVisible();
+  expect(await screen.findByRole("cell", { name: "50" })).toBeVisible();
   await user.click(await screen.findByRole("button", { name: player.name }));
   const dialog = screen.getByRole("dialog", { name: "NFL game logs" });
   expect(await within(dialog).findByText("KC @ BAL")).toBeVisible();
+  expect(within(dialog).getByRole("cell", { name: "40" })).toBeVisible();
   expect(within(dialog).getByText(/awaiting identity review/)).toBeVisible();
   expect(
     screen.queryByText("Last successful refresh: Never"),
