@@ -9,7 +9,7 @@ test("NBA research supports imported logs and mobile layout", async ({
   const data = await response.json();
   await page.goto("/#nba");
   await expect(
-    page.getByRole("heading", { name: "Numbers behind the game" }),
+    page.getByRole("heading", { name: "NBA research" }),
   ).toBeVisible();
   await page.getByLabel("Statistics").selectOption("advanced");
   if (data.total) {

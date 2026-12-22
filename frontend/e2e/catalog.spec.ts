@@ -9,7 +9,7 @@ test("catalog loads live API data and opens player details", async ({
   const catalog = await response.json();
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Know the field." }),
+    page.getByRole("heading", { name: "Player catalog" }),
   ).toBeVisible();
   await expect(page.getByText("Backend connected")).toBeVisible();
   if (catalog.total === 0) {

@@ -11,7 +11,7 @@ test("NFL defense research and discovery", async ({ page, request }) => {
     .getByRole("combobox", { name: "Position", exact: true })
     .selectOption("D/ST");
   await expect(
-    page.getByRole("heading", { name: "Find your next edge." }),
+    page.getByRole("heading", { name: "NFL research" }),
   ).toBeVisible();
   await expect(page.getByRole("combobox", { name: "Values" })).toHaveValue(
     "averages",
@@ -41,6 +41,7 @@ test("NFL defense research and discovery", async ({ page, request }) => {
   await page
     .getByRole("combobox", { name: "Position", exact: true })
     .selectOption("QB");
+  await page.getByRole("button", { name: /More filters/ }).click();
   await expect(page.getByRole("combobox", { name: "Values" })).toHaveValue(
     "averages",
   );

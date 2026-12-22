@@ -9,7 +9,7 @@ test("standalone trends navigation, live evidence and mobile layout", async ({
   const data = await response.json();
   await page.goto("/#trends");
   await expect(
-    page.getByRole("heading", { name: "See what’s changing." }),
+    page.getByRole("heading", { name: "Player trends" }),
   ).toBeVisible();
   await expect(page.getByLabel("Trend data freshness")).toBeVisible();
   if (data.total) {
@@ -90,6 +90,7 @@ test("standalone trends navigation, live evidence and mobile layout", async ({
   await page
     .getByRole("combobox", { name: "Position", exact: true })
     .selectOption("D/ST");
+  await page.getByRole("button", { name: /More filters/ }).click();
   await expect(page.getByLabel("Compare windows")).toHaveValue("3,3");
   await expect(
     page.getByRole("combobox", { name: "Trend dimension" }),

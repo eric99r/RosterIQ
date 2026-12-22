@@ -109,11 +109,11 @@ export default function PlayerDetails({
               <div>
                 <dt>Provider roster evidence</dt>
                 <dd>
-                  {player.provider_status ?? "Unknown"} ? Active{" "}
+                  {player.provider_status ?? "Unknown"} · Active{" "}
                   {player.provider_active == null
                     ? "unknown"
                     : String(player.provider_active)}{" "}
-                  ?{" "}
+                  ·{" "}
                   {player.roster_fetched_at
                     ? new Date(player.roster_fetched_at).toLocaleString()
                     : "Fetch time unknown"}

@@ -106,6 +106,6 @@ export const rosterLabels: Record<string, string> = {
 export function rosterLabel(status?: string, freshness?: string) {
   return (
     (rosterLabels[status || "unknown"] || status) +
-    (freshness === "stale" ? " ? Stale" : "")
+    (freshness === "stale" ? " · Stale" : "")
   );
 }

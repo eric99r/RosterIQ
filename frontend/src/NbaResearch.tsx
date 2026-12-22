@@ -1,3 +1,4 @@
+import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useState } from "react";
 import {
@@ -163,22 +164,27 @@ export default function NbaResearch() {
     <section className="research-page" aria-label="NBA research">
       <div className="page-heading research-heading">
         <div>
-          <p className="eyebrow">NBA RESEARCH</p>
-          <h1>Numbers behind the game</h1>
+          <h1>NBA research</h1>
           <a className="trend-entry" href="#trends-nba">
             Explore rising & falling players ↗
           </a>
-          <p>Box scores, shooting efficiency, and recent performance.</p>
         </div>
         <button
           className="button primary"
           disabled={refreshing}
           onClick={() => void refresh()}
         >
-          {refreshing ? "Refreshing…" : "Force refresh"}
+          {refreshing ? (
+            "Refreshing…"
+          ) : (
+            <>
+              <Icon name="refresh" />
+              Force refresh
+            </>
+          )}
         </button>
       </div>
-      <p role="status">
+      <p className="freshness-bar" role="status">
         Last refreshed:{" "}
         {status?.last_successful_run?.ended_at
           ? new Date(status.last_successful_run.ended_at).toLocaleString()
@@ -194,235 +200,253 @@ export default function NbaResearch() {
           zero.
         </p>
       )}
-      <div className="research-filters">
-        <label>
-          Season
-          <select
-            value={season ?? status?.season ?? ""}
-            disabled={refreshing}
-            onChange={(e) => {
-              setSeason(Number(e.target.value));
-              setOffset(0);
-              setStatus(null);
-            }}
+      <div className="catalog nba-board">
+        <div className="research-filters">
+          <label>
+            Season
+            <select
+              value={season ?? status?.season ?? ""}
+              disabled={refreshing}
+              onChange={(e) => {
+                setSeason(Number(e.target.value));
+                setOffset(0);
+                setStatus(null);
+              }}
+            >
+              {status?.supported_seasons.map((n) => (
+                <option key={n} value={n}>
+                  {seasonLabel(n)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Phase
+            <select
+              value={kind}
+              onChange={(e) => {
+                setKind(e.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="REG">Regular season</option>
+              <option value="POST">Postseason</option>
+            </select>
+          </label>
+          <label>
+            Search players
+            <input
+              value={query}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setOffset(0);
+              }}
+              placeholder="Player name"
+            />
+          </label>
+          <label>
+            Statistics
+            <select
+              aria-label="Statistics"
+              value={advanced ? "advanced" : "box"}
+              onChange={(e) => {
+                setAdvanced(e.target.value === "advanced");
+                setSort("points");
+                setOffset(0);
+              }}
+            >
+              <option value="box">Box score</option>
+              <option value="advanced">Advanced</option>
+            </select>
+          </label>
+          <MobileFilters
+            active={
+              windowName !== "season" ||
+              basis !== "averages" ||
+              Boolean(from || through)
+            }
           >
-            {status?.supported_seasons.map((n) => (
-              <option key={n} value={n}>
-                {seasonLabel(n)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Phase
-          <select
-            value={kind}
-            onChange={(e) => {
-              setKind(e.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="REG">Regular season</option>
-            <option value="POST">Postseason</option>
-          </select>
-        </label>
-        <label>
-          Search players
-          <input
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setOffset(0);
-            }}
-            placeholder="Player name"
-          />
-        </label>
-        <label>
-          Window
-          <select
-            value={windowName}
-            onChange={(e) => {
-              setWindowName(e.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="season">Season</option>
-            <option value="last3">Last 3 played games</option>
-            <option value="last5">Last 5 played games</option>
-          </select>
-        </label>
-        <label>
-          Statistics
-          <select
-            aria-label="Statistics"
-            value={advanced ? "advanced" : "box"}
-            onChange={(e) => {
-              setAdvanced(e.target.value === "advanced");
-              setSort("points");
-              setOffset(0);
-            }}
-          >
-            <option value="box">Box score</option>
-            <option value="advanced">Advanced</option>
-          </select>
-        </label>
-        <label>
-          Values
-          <select
-            value={basis}
-            onChange={(e) => {
-              setBasis(e.target.value);
-              setOffset(0);
-            }}
-          >
-            <option value="averages">Per played game</option>
-            <option value="totals">Totals</option>
-          </select>
-        </label>
-        <label>
-          From date
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </label>
-        <label>
-          Through date
-          <input
-            type="date"
-            value={through}
-            onChange={(e) => {
-              setThrough(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </label>
-      </div>
-      <p className="research-note">
-        Dates are inclusive. Averages use records explicitly marked played; DNP
-        and unknown participation are excluded. Missing values display —.
-        Shooting percentages use total makes / total attempts.
-      </p>
-      {invalid && <p role="alert">Start date must not be after end date.</p>}
-      {error && <p role="alert">{error}</p>}
-      {refreshError && <p role="alert">{refreshError}</p>}
-      {!page && !error && !invalid && (
-        <p role="status">Loading NBA statistics…</p>
-      )}
-      {page && (
-        <>
-          <p>
-            {page.total} players ·{" "}
-            {basis === "averages" ? "Per played game" : "Totals"}
+            {" "}
+            <label>
+              Window
+              <select
+                value={windowName}
+                onChange={(e) => {
+                  setWindowName(e.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="season">Season</option>
+                <option value="last3">Last 3 played games</option>
+                <option value="last5">Last 5 played games</option>
+              </select>
+            </label>
+            <label>
+              Values
+              <select
+                value={basis}
+                onChange={(e) => {
+                  setBasis(e.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="averages">Per played game</option>
+                <option value="totals">Totals</option>
+              </select>
+            </label>
+            <label>
+              From date
+              <input
+                type="date"
+                value={from}
+                onChange={(e) => {
+                  setFrom(e.target.value);
+                  setOffset(0);
+                }}
+              />
+            </label>
+            <label>
+              Through date
+              <input
+                type="date"
+                value={through}
+                onChange={(e) => {
+                  setThrough(e.target.value);
+                  setOffset(0);
+                }}
+              />
+            </label>
+          </MobileFilters>
+        </div>
+        <details className="explanation">
+          <summary>How these stats are calculated</summary>
+          <p className="research-note">
+            Dates are inclusive. Averages use records explicitly marked played;
+            DNP and unknown participation are excluded. Missing values display
+            —. Shooting percentages use total makes / total attempts.
           </p>
-          <div className="table-scroll">
-            <table className="research-table">
-              <thead>
-                <tr>
-                  <th>Player</th>
-                  <th>GP</th>
-                  {visibleColumns.map(([key, label]) => (
-                    <th key={key}>
-                      <button
-                        onClick={() => {
-                          setSort(key);
-                          setOffset(0);
-                        }}
-                      >
-                        {label}
-                        {sort === key ? " ↓" : ""}
-                      </button>
-                    </th>
-                  ))}
-                  <th>FG%</th>
-                  <th>FT%</th>
-                  <th>3P%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {page.items.map((row) => (
-                  <tr key={row.espn_id}>
-                    <td>
-                      <button
-                        className="player-name"
-                        onClick={() => setSelected(row.espn_id)}
-                      >
-                        {row.name}
-                      </button>
-                      <small>
-                        {row.team} · {row.position}
-                      </small>
-                    </td>
-                    <td title={`${row.period_start} to ${row.period_end}`}>
-                      {row.logs}
-                      {row.short_sample && (
-                        <span className="sample-badge">Short sample</span>
-                      )}
-                    </td>
-                    {visibleColumns.map(([key]) => (
-                      <td
-                        key={key}
-                        title={
-                          row.advanced_metrics?.[key]
-                            ? advancedEvidence(row.advanced_metrics[key])
-                            : undefined
-                        }
-                      >
-                        {key in (row.advanced_metrics ?? {})
-                          ? advancedValue(row.advanced_metrics?.[key])
-                          : value(
-                              (basis === "averages" ? row.averages : row.stats)[
-                                key
-                              ],
-                            )}
-                      </td>
-                    ))}
-                    {[
-                      "field_goal_pct",
-                      "free_throw_pct",
-                      "three_point_pct",
-                    ].map((key) => (
-                      <td
-                        key={key}
-                        title={`${row.rates[key]?.numerator ?? "?"} makes / ${row.rates[key]?.denominator ?? "?"} attempts`}
-                      >
-                        {value(row.rates[key]?.value)}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          {page.total === 0 && (
-            <p>
-              No matching imported NBA games. Choose a season and refresh to
-              import it.
+        </details>
+        {invalid && <p role="alert">Start date must not be after end date.</p>}
+        {error && <p role="alert">{error}</p>}
+        {refreshError && <p role="alert">{refreshError}</p>}
+        {!page && !error && !invalid && (
+          <p role="status">Loading NBA statistics…</p>
+        )}
+        {page && (
+          <>
+            <p className="result-meta">
+              {page.total} players ·{" "}
+              {basis === "averages" ? "Per played game" : "Totals"}
             </p>
-          )}
-          <div className="pagination">
-            <button
-              disabled={!offset}
-              onClick={() => setOffset((n) => Math.max(0, n - 20))}
-            >
-              Previous
-            </button>
-            <span>
-              {offset + 1}–{Math.min(offset + 20, page.total)} of {page.total}
-            </span>
-            <button
-              disabled={offset + 20 >= page.total}
-              onClick={() => setOffset((n) => n + 20)}
-            >
-              Next
-            </button>
-          </div>
-        </>
-      )}
+            <div className="table-scroll">
+              <table className="research-table leaders">
+                <thead>
+                  <tr>
+                    <th>Player</th>
+                    <th>GP</th>
+                    {visibleColumns.map(([key, label]) => (
+                      <th
+                        key={key}
+                        aria-sort={sort === key ? "descending" : "none"}
+                      >
+                        <button
+                          onClick={() => {
+                            setSort(key);
+                            setOffset(0);
+                          }}
+                        >
+                          {label}
+                          {sort === key ? " ↓" : ""}
+                        </button>
+                      </th>
+                    ))}
+                    <th>FG%</th>
+                    <th>FT%</th>
+                    <th>3P%</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {page.items.map((row) => (
+                    <tr key={row.espn_id}>
+                      <td>
+                        <PlayerButton
+                          name={row.name}
+                          team={row.team}
+                          position={row.position}
+                          onClick={() => setSelected(row.espn_id)}
+                        />
+                      </td>
+                      <td title={`${row.period_start} to ${row.period_end}`}>
+                        {row.logs}
+                        {row.short_sample && (
+                          <span className="sample-badge">Short sample</span>
+                        )}
+                      </td>
+                      {visibleColumns.map(([key]) => (
+                        <td
+                          key={key}
+                          className={key === sort ? "ppr-value" : ""}
+                          title={
+                            row.advanced_metrics?.[key]
+                              ? advancedEvidence(row.advanced_metrics[key])
+                              : undefined
+                          }
+                        >
+                          {key in (row.advanced_metrics ?? {})
+                            ? advancedValue(row.advanced_metrics?.[key])
+                            : value(
+                                (basis === "averages"
+                                  ? row.averages
+                                  : row.stats)[key],
+                              )}
+                        </td>
+                      ))}
+                      {[
+                        "field_goal_pct",
+                        "free_throw_pct",
+                        "three_point_pct",
+                      ].map((key) => (
+                        <td
+                          key={key}
+                          title={`${row.rates[key]?.numerator ?? "?"} makes / ${row.rates[key]?.denominator ?? "?"} attempts`}
+                        >
+                          {value(row.rates[key]?.value)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {page.total === 0 && (
+              <p>
+                No matching imported NBA games. Choose a season and refresh to
+                import it.
+              </p>
+            )}
+            <div className="pagination">
+              <button
+                className="button"
+                disabled={!offset}
+                onClick={() => setOffset((n) => Math.max(0, n - 20))}
+              >
+                Previous
+              </button>
+              <span>
+                {page.total ? offset + 1 : 0}–
+                {Math.min(offset + 20, page.total)} of {page.total}
+              </span>
+              <button
+                className="button"
+                disabled={offset + 20 >= page.total}
+                onClick={() => setOffset((n) => n + 20)}
+              >
+                Next
+              </button>
+            </div>
+          </>
+        )}
+      </div>
       {selected && (
         <section aria-label="NBA game logs" className="history-explanation">
           <button className="button" onClick={() => setSelected(null)}>
