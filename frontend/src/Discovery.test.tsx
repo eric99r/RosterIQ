@@ -29,7 +29,13 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
                 team: null,
                 position: null,
                 last_observed: null,
-                season_stats: { season: 2026, logs: 4, stats: { points: 68 }, averages: { points: 17 }, rates: {} },
+                season_stats: {
+                  season: 2026,
+                  logs: 4,
+                  stats: { points: 68 },
+                  averages: { points: 17 },
+                  rates: {},
+                },
                 attributes_basis: "catalog; observation date unknown",
                 sources: [
                   {
@@ -60,13 +66,12 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
   );
   await screen.findByRole("button", { name: "Example Guard" });
   expect(fetcher.mock.calls[0][0]).toContain("current_only=true");
+  expect(fetcher.mock.calls[0][0]).toContain("ranked_only=true");
   await user.click(screen.getByRole("button", { name: "NBA" }));
-  expect(
-    screen.queryByRole("option", { name: "QB" }),
-  ).not.toBeInTheDocument();
+  expect(screen.queryByRole("option", { name: "QB" })).not.toBeInTheDocument();
   await user.selectOptions(
     screen.getByRole("combobox", { name: "Position" }),
-    "G",
+    "PG",
   );
   await waitFor(() =>
     expect(
@@ -74,7 +79,7 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
         ([url]) =>
           url.includes("offset=0") &&
           url.includes("sport=NBA") &&
-          url.includes("position=G"),
+          url.includes("position=PG"),
       ),
     ).toBe(true),
   );
@@ -87,7 +92,14 @@ it("filters canonical discovery, resets pages, shows provenance and recovers fro
   );
   expect(screen.getByRole("dialog")).toHaveTextContent("Exact source ID");
   await user.click(screen.getByRole("button", { name: "Close player" }));
-  await user.type(screen.getByLabelText("Team abbreviation"), "NONE");
+  const team = screen.getByRole("combobox", {
+    name: "Team abbreviation",
+  }) as HTMLInputElement;
+  expect(
+    Array.from(team.list!.options).map((option) => option.value),
+  ).toContain("BOS");
+  await user.type(team, "none");
+  expect(team).toHaveValue("NONE");
   expect(
     await screen.findByText("No players match these filters."),
   ).toBeVisible();

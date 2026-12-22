@@ -455,6 +455,7 @@ h2 {
 }
 .position {
   min-width: 38px;
+  white-space: nowrap;
   line-height: 1.4;
 }
 .position[data-position="QB"],
@@ -464,6 +465,8 @@ h2 {
 }
 .position[data-position="RB"],
 .position[data-position="FB"],
+.position[data-position="PG"],
+.position[data-position="SG"],
 .position[data-position="G"] {
   background: #153f43;
   color: #68ebd1;
@@ -574,7 +577,12 @@ tbody tr:focus-within {
 .directory thead tr {
   background: var(--surface);
 }
+.player-rank {
+  color: var(--accent);
+  font-weight: 650;
+}
 .research-table th button {
+  text-align: inherit;
   font: inherit;
 }
 .research-table th button:hover,
@@ -900,4 +908,21 @@ dialog {
   .dialog-content {
     padding: 16px;
   }
+}
+.game-lines .numeric,
+.game-lines :is(th, td):nth-last-child(-n + 3) {
+  text-align: right;
+}
+.history-cards span {
+  text-transform: capitalize;
+}
+.dialog-content .profile-subtitle {
+  margin: 4px 0;
+  color: var(--muted);
+}
+.dialog-content .explanation {
+  padding: 8px 0;
+}
+.game-dialog .log-filters {
+  padding: 12px 0;
 }

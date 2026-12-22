@@ -160,7 +160,7 @@ def advanced_metrics(records, sport):
             "opportunities",
             1,
             "(Carries + targets) / recorded games",
-            applicable=not logs or logs[0].position in ("RB", "WR", "TE"),
+            applicable=not logs or logs[0].position in ("RB", "FB", "WR", "TE"),
         )
     for field, label in CONSISTENCY[sport].items():
         values = [log.stats[field] for log in logs if log.stats.get(field) is not None]

@@ -11,6 +11,31 @@ test("NBA research supports imported logs and mobile layout", async ({
   await expect(
     page.getByRole("heading", { name: "NBA research" }),
   ).toBeVisible();
+  if (data.total) {
+    const board = page.locator("table.leaders");
+    await expect(board.locator("tbody tr").first()).toBeVisible();
+    await expect(
+      board.getByRole("columnheader", { name: "FPTS" }),
+    ).toHaveAttribute("aria-sort", "descending");
+    // Compare each numeric value with its visible heading, including the sort indicator.
+    const offsets = await board.evaluate((table: HTMLTableElement) => {
+      const row = table.tBodies[0].rows[0];
+      const rightEdge = (node: Node) => {
+        const range = document.createRange();
+        range.selectNodeContents(node);
+        return range.getBoundingClientRect().right;
+      };
+      return Array.from(table.tHead!.rows[0].cells)
+        .slice(2)
+        .map((th, i) =>
+          Math.abs(
+            rightEdge(th.querySelector("button") ?? th) -
+              rightEdge(row.cells[i + 2]),
+          ),
+        );
+    });
+    expect(Math.max(...offsets)).toBeLessThan(1);
+  }
   await page.getByLabel("Statistics").selectOption("advanced");
   if (data.total) {
     await expect(
@@ -37,6 +62,8 @@ test("NBA research supports imported logs and mobile layout", async ({
       page.getByRole("table", { name: "Historical performance splits" }),
     ).toBeVisible();
     await expect(page.getByText(/Next 7 days:/)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
   } else
     await expect(
       page.getByText(/No matching imported NBA games/),

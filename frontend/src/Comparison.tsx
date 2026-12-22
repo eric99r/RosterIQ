@@ -1,3 +1,4 @@
+import { DateRange } from "./PlayerFilters";
 import { useEffect, useState } from "react";
 import {
   advancedEvidence,
@@ -188,6 +189,8 @@ export default function Comparison() {
     setSport(value);
     setAssetType("ATHLETE");
     setSeason("");
+    setFrom("");
+    setThrough("");
     setSeasons([]);
     setIds([]);
     setQuery("");
@@ -253,7 +256,11 @@ export default function Comparison() {
             <select
               value={season}
               disabled={!seasons.length}
-              onChange={(e) => setSeason(e.target.value)}
+              onChange={(e) => {
+                setSeason(e.target.value);
+                setFrom("");
+                setThrough("");
+              }}
             >
               {!seasons.length && (
                 <option value={season}>Loading seasons</option>
@@ -272,22 +279,14 @@ export default function Comparison() {
               <option value="POST">Postseason</option>
             </select>
           </label>
-          <label>
-            From date
-            <input
-              type="date"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </label>
-          <label>
-            Through date
-            <input
-              type="date"
-              value={through}
-              onChange={(e) => setThrough(e.target.value)}
-            />
-          </label>
+          <DateRange
+            from={from}
+            through={through}
+            onChange={(a, b) => {
+              setFrom(a);
+              setThrough(b);
+            }}
+          />
         </div>
         {invalid && <p role="alert">Start date must not follow end date.</p>}
         {statusError && (

@@ -1,6 +1,7 @@
 """Canonical discovery over provider identities; names are search terms, never join keys."""
 
 import unicodedata
+from math import fsum
 from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import func, select
@@ -9,13 +10,15 @@ from app.core.config import get_settings
 from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
 from app.imports.models import ImportRun
 from app.imports.service import freshness
-from app.nba.models import NbaAthlete, NbaLog
+from app.nba.models import NbaAthlete, NbaLog, NbaPosition
+from app.nba.positions import matches_position as nba_matches
 from app.nba.provider import METRICS as NBA_METRICS
 from app.nba.provider import RATES as NBA_RATES
+from app.nba.scoring import fantasy_points
 from app.nfl.aggregation import Window, aggregate
 from app.nfl.defense_provider import METRICS as DEFENSE_METRICS
 from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
-from app.nfl.positions import FANTASY_POSITIONS
+from app.nfl.positions import FANTASY_POSITIONS, matches_position
 from app.players.models import Player, Sport
 
 
@@ -26,6 +29,20 @@ def normalized(value):
     )
 
 
+def search_match(entry, query, needle, team):
+    def team_key(value):
+        code = (value or "").upper()
+        return "LAR" if entry["sport"] == Sport.NFL and code == "LA" else code
+
+    if team and team_key(entry["team"]) != team_key(team):
+        return False
+    # Treat punctuation-only search as literal.
+    return not query or any(
+        needle in normalized(name) if needle else query.casefold() in name.casefold()
+        for name in [entry["name"], *entry["aliases"]]
+    )
+
+
 def latest_observations(session, sport):
     log, athlete, key = (
         (NbaLog, NbaAthlete, NbaLog.espn_id)
@@ -33,19 +50,31 @@ def latest_observations(session, sport):
         else (NflLog, NflAthlete, NflLog.gsis_id)
     )
     day = NbaLog.gameday if sport == Sport.NBA else NflGame.gameday
-    query = select(
-        athlete.identity_id.label("identity_id"),
-        key.label("source_id"),
-        log.team,
-        log.position,
-        log.season,
-        day.label("gameday"),
-        func.row_number()
-        .over(partition_by=key, order_by=(day.desc(), log.game_id.desc()))
-        .label("rank"),
-    ).join(athlete)
+    query = (
+        select(
+            athlete.identity_id.label("identity_id"),
+            key.label("source_id"),
+            log.team,
+            (
+                func.coalesce(NbaPosition.positions, log.position)
+                if sport == Sport.NBA
+                else log.position
+            ).label("position"),
+            log.season,
+            day.label("gameday"),
+            func.row_number()
+            .over(partition_by=key, order_by=(day.desc(), log.game_id.desc()))
+            .label("rank"),
+        )
+        .select_from(log)
+        .join(athlete)
+    )
     if sport == Sport.NFL:
         query = query.join(NflGame)
+    else:
+        query = query.outerjoin(
+            NbaPosition, (NbaPosition.espn_id == key) & (NbaPosition.season == log.season)
+        )
     ranked = query.subquery()
     return {
         row.identity_id: dict(row._mapping)
@@ -110,13 +139,15 @@ def discover(
     current_only=False,
     include_stats=False,
     stat_basis="averages",
+    ranked_only=False,
 ):
     filters = [ProviderIdentity.asset_type == AssetType(asset_type)]
     if sport:
         filters.append(ProviderIdentity.sport == sport)
     observations = {}
-    for selected in [sport] if sport else [Sport.NBA, Sport.NFL]:
-        observations.update(latest_observations(session, selected))
+    if asset_type != "TEAM_DEFENSE":
+        for selected in [sport] if sport else [Sport.NBA, Sport.NFL]:
+            observations.update(latest_observations(session, selected))
     groups = {}
     defenses = (
         {str(unit.asset_id): unit for unit in session.scalars(select(DefenseUnit))}
@@ -251,13 +282,7 @@ def discover(
             ):
                 continue
         entry["sources"].sort(key=lambda row: (row["provider"], row["provider_player_id"]))
-        # A punctuation-only query is literal, not an accidental match-all query.
-        if q and not any(
-            (needle in normalized(name) if needle else q.casefold() in name.casefold())
-            for name in [entry["name"], *entry["aliases"]]
-        ):
-            continue
-        if team and (entry["team"] or "").casefold() != team.casefold():
+        if not ranked_only and not search_match(entry, q, needle, team):
             continue
         if (
             entry["sport"] == Sport.NFL
@@ -269,36 +294,28 @@ def discover(
             entry["sport"] != Sport.NFL or entry["asset_type"] != AssetType.ATHLETE
         ):
             continue
+        match_position = nba_matches if entry["sport"] == Sport.NBA else matches_position
         if (
             position
             and position != "FANTASY"
-            and position.upper() != entry["position"]
-            and position.upper()
-            not in (entry["position"] or "").upper().replace("/", "-").split("-")
+            and not match_position(entry["position"], position.upper())
         ):
             continue
         if resolution != "all" and entry["resolution"] != resolution:
             continue
         items.append(entry)
     items.sort(key=lambda row: (normalized(row["name"]), row["id"]))
-    if sort == "performance":
-        attach_season_stats(session, items)
-
-        def performance(row):
-            metric = (
-                "points"
-                if row["sport"] == Sport.NBA
-                else "sacks"
-                if row["asset_type"] == AssetType.TEAM_DEFENSE
-                else "fantasy_points_ppr"
-            )
-            summary = row.get("season_stats")
-            return summary[stat_basis].get(metric) if summary else None
-
-        known = [row for row in items if performance(row) is not None]
-        unknown = [row for row in items if performance(row) is None]
-        known.sort(key=performance, reverse=direction == "desc")
-        items = known + unknown
+    if sort == "performance" or ranked_only:
+        scores = season_scores(session, items, stat_basis)
+        known = [row for row in items if row["id"] in scores]
+        known.sort(key=lambda row: scores[row["id"]], reverse=direction == "desc")
+        for rank, entry in enumerate(known, 1):
+            entry["rank"] = rank
+        if ranked_only:
+            # Preserve the sport/position rank when looking up a team or name.
+            items = [row for row in known if search_match(row, q, needle, team)]
+        else:
+            items = known + [row for row in items if row["id"] not in scores]
     elif sort == "last_observed":
         known = [row for row in items if row["last_observed"] is not None]
         unknown = [row for row in items if row["last_observed"] is None]
@@ -319,7 +336,7 @@ def discover(
         )
     ]
     page = items[offset : offset + limit]
-    if include_stats and sort != "performance":
+    if include_stats or sort == "performance" or ranked_only:
         attach_season_stats(session, page)
     return {
         "items": page,
@@ -334,8 +351,8 @@ def discover(
     }
 
 
-def attach_season_stats(session, entries):
-    """Load current regular-season logs in batches for selected identities."""
+def season_sources(entries):
+    """Group exact source IDs by sport so ranking and display use identical evidence."""
     for sport, model, key, metrics, rates in (
         (Sport.NBA, NbaLog, NbaLog.espn_id, NBA_METRICS, NBA_RATES),
         (Sport.NFL, NflLog, NflLog.gsis_id, None, None),
@@ -348,21 +365,48 @@ def attach_season_stats(session, entries):
                 model is DefenseLog
             ):
                 continue
-            entry["season_stats"] = None
-            research = next(
-                (source["research"] for source in entry["sources"] if source["research"]), None
-            )
-            if research:
-                targets.setdefault(research["player"], []).append(entry)
+            keys = {
+                source["research"]["player"] for source in entry["sources"] if source["research"]
+            }
+            if len(keys) == 1:
+                targets.setdefault(next(iter(keys)), []).append(entry)
         if not targets:
             continue
-        query = select(model, NflGame if sport == Sport.NFL else model).where(
-            key.in_(targets), model.season == season, model.season_type == "REG"
-        )
+        criteria = [key.in_(targets), model.season == season, model.season_type == "REG"]
+        if sport == Sport.NBA:
+            criteria.append(NbaLog.did_not_play.is_(False))
+        yield sport, model, key, metrics, rates, season, targets, criteria
+
+
+def season_scores(session, entries, basis):
+    """Read score inputs only. Compute full stat lines and advanced metrics for one page."""
+    scores = {}
+    for sport, model, key, _, _, _, targets, criteria in season_sources(entries):
+        values = {}
+        for source_id, stats in session.execute(select(key, model.stats).where(*criteria)):
+            if sport == Sport.NBA:
+                value = fantasy_points(stats)
+            else:
+                value = stats.get("sacks" if model is DefenseLog else "fantasy_points_ppr")
+            values.setdefault(source_id, []).append(value)
+        for source_id, points in values.items():
+            if None in points:
+                continue
+            score = fsum(points)
+            if basis == "averages":
+                score /= len(points)
+            for entry in targets[source_id]:
+                scores[entry["id"]] = score
+    return scores
+
+
+def attach_season_stats(session, entries):
+    for entry in entries:
+        entry["season_stats"] = None
+    for sport, model, key, metrics, rates, season, targets, criteria in season_sources(entries):
+        query = select(model, NflGame if sport == Sport.NFL else model).where(*criteria)
         if sport == Sport.NFL:
             query = query.join(NflGame, model.game_id == NflGame.game_id)
-        else:
-            query = query.where(NbaLog.did_not_play.is_(False))
         grouped = {}
         for log, game in session.execute(query):
             grouped.setdefault(getattr(log, key.key), []).append((log, game))

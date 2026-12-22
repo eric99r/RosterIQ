@@ -7,7 +7,7 @@ test("catalog loads live API data and opens player details", async ({
   const response = await request.get("/api/v1/players?limit=1&fantasy_only=true");
   expect(response.ok()).toBeTruthy();
   const catalog = await response.json();
-  await page.goto("/");
+  await page.goto("/#main");
   await expect(
     page.getByRole("heading", { name: "Player catalog" }),
   ).toBeVisible();

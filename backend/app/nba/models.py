@@ -1,7 +1,7 @@
-from datetime import date
+from datetime import date, datetime
 from uuid import UUID
 
-from sqlalchemy import JSON, ForeignKey, Index, String
+from sqlalchemy import JSON, DateTime, ForeignKey, Index, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db import Base
@@ -44,3 +44,12 @@ class NbaGame(Base):
     away_team: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(20))
     source_status: Mapped[str] = mapped_column(String(100))
+
+
+class NbaPosition(Base):
+    __tablename__ = "nba_positions"
+
+    espn_id: Mapped[str] = mapped_column(ForeignKey("nba_athletes.espn_id"), primary_key=True)
+    season: Mapped[int] = mapped_column(primary_key=True)
+    positions: Mapped[str] = mapped_column(String(20))
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))

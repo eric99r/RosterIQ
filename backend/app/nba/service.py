@@ -15,8 +15,10 @@ from app.identities.service import resolve_identity
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
 from app.nba.models import NbaAthlete, NbaGame, NbaLog
+from app.nba.positions import fetch_positions, matches_position, save_positions, season_positions
 from app.nba.provider import METRICS, RATES, fetch, normalize
 from app.nba.schedule import fetch_schedule, normalize_schedule
+from app.nba.scoring import fantasy_points
 from app.nfl.aggregation import aggregate, historical_splits
 from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.players.discovery import populate_nba_catalog
@@ -105,6 +107,7 @@ def _refresh(factory, season):
         games = normalize_schedule(schedule_raw, season)
         fetched_at = datetime.now(UTC)
         athletes, logs, skipped = normalize(raw, season)
+        positions = fetch_positions(season)
         with factory() as session:
             validate_replacement(session, season, games, logs)
             insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
@@ -133,6 +136,7 @@ def _refresh(factory, season):
                 session.execute(insert(NbaGame).values(games[start : start + 100]))
             for start in range(0, len(logs), 100):
                 session.execute(insert(NbaLog).values(logs[start : start + 100]))
+            position_count = save_positions(session, season, athletes, positions)
             populate_nba_catalog(session)
             run = session.get(ImportRun, run_id)
             run.status = RunStatus.SUCCEEDED
@@ -147,6 +151,7 @@ def _refresh(factory, season):
             "run_id": str(run_id),
             "season": season,
             "players": len(athletes),
+            "positions_updated": position_count,
             "game_logs": len(logs),
             "schedule_games": len(games),
         }
@@ -177,9 +182,12 @@ def summaries(session, season, kind, q, position, sort, direction, limit, offset
     for log, name in session.execute(query):
         groups.setdefault(log.espn_id, {"name": name, "logs": []})["logs"].append(log)
     items = []
+    positions = season_positions(session, season)
     for player, group in groups.items():
         records = selected(group["logs"], window)
-        if not records or (position and records[0][0].position != position):
+        if not records or not matches_position(
+            positions.get(player, records[0][0].position), position
+        ):
             continue
         latest = records[0][0]
         items.append(
@@ -187,7 +195,8 @@ def summaries(session, season, kind, q, position, sort, direction, limit, offset
                 "espn_id": player,
                 "name": group["name"],
                 "team": latest.team,
-                "position": latest.position,
+                "position": positions.get(player, latest.position),
+                "box_position": latest.position,
                 **aggregate(records, window, METRICS, RATES, sport="NBA"),
             }
         )
@@ -273,6 +282,12 @@ def game_logs(session, player, season, kind, window, filters=LogFilters()):
         "items": [
             {
                 **{column.name: getattr(log, column.name) for column in NbaLog.__table__.columns},
+                "stats": {
+                    **log.stats,
+                    "fantasy_points": fantasy_points(log.stats)
+                    if log.did_not_play is False
+                    else None,
+                },
                 "game_status": game_status(log),
                 "participation": nba_participation(log),
             }

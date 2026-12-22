@@ -9,12 +9,12 @@ import Discovery from "./Discovery";
 import Comparison from "./Comparison";
 
 const pages = [
-  ["catalog", "Catalog", "Player catalog"],
   ["discover", "Discover", "Player discovery"],
   ["trends", "Trends", "Player trends"],
   ["compare", "Compare", "Compare players"],
   ["nfl", "NFL", "NFL research"],
   ["nba", "NBA", "NBA research"],
+  ["catalog", "Catalog", "Player catalog"],
 ] as const;
 const currentView = () => window.location.hash.slice(1).split("?")[0];
 export default function App() {
@@ -24,6 +24,7 @@ export default function App() {
     pages.find(
       ([id]) =>
         id === view ||
+        (id === "catalog" && view === "main") ||
         (id === "trends" && (view === "trends-nfl" || view === "trends-nba")),
     ) ?? pages[0];
   const [active, , title] = page;

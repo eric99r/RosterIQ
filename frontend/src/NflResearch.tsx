@@ -1,3 +1,4 @@
+import { DateRange, PositionOptions } from "./PlayerFilters";
 import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
@@ -387,6 +388,8 @@ export default function NflResearch() {
   };
   const changeSeason = (value: number) => {
     setSeason(value);
+    setDateFrom("");
+    setDateTo("");
     setOffset(0);
     setSelected(null);
     setNotice("");
@@ -522,9 +525,7 @@ export default function NflResearch() {
               }}
             >
               <option value="">All fantasy positions</option>
-              {["QB", "RB", "WR", "TE", "FB", "K", "D/ST"].map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+              <PositionOptions sport="NFL" />
             </select>
           </label>
           <label className="research-search">
@@ -593,40 +594,16 @@ export default function NflResearch() {
                 <option value="averages">Per recorded game</option>
               </select>
             </label>
-            <label>
-              From date
-              <input
-                type="date"
-                value={dateFrom}
-                onChange={(e) => {
-                  setDateFrom(e.target.value);
-                  setOffset(0);
-                }}
-              />
-            </label>
-            <label>
-              Through date
-              <input
-                type="date"
-                value={dateTo}
-                onChange={(e) => {
-                  setDateTo(e.target.value);
-                  setOffset(0);
-                }}
-              />
-            </label>
-            {(dateFrom || dateTo) && (
-              <button
-                className="button"
-                onClick={() => {
-                  setDateFrom("");
-                  setDateTo("");
-                  setOffset(0);
-                }}
-              >
-                Clear dates
-              </button>
-            )}
+            <DateRange
+              from={dateFrom}
+              through={dateTo}
+              latest={status?.season === season ? status.latest_game_day : null}
+              onChange={(a, b) => {
+                setDateFrom(a);
+                setDateTo(b);
+                setOffset(0);
+              }}
+            />
           </div>
           {defense && (
             <p className="coverage-note">
@@ -719,12 +696,12 @@ export default function NflResearch() {
                         }
                       >
                         <button onClick={() => order(key)}>
-                          {label}{" "}
-                          {sort === key
-                            ? direction === "desc"
-                              ? "↓"
-                              : "↑"
-                            : ""}
+                          {sort === key && (
+                            <span aria-hidden="true">
+                              {direction === "desc" ? "↓ " : "↑ "}
+                            </span>
+                          )}
+                          {label}
                         </button>
                       </th>
                     ))}

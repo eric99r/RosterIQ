@@ -34,7 +34,13 @@ export function Icon({ name }: { name: keyof typeof paths }) {
 
 export function Position({ value }: { value?: string | null }) {
   return (
-    <span className="position" data-position={value}>
+    <span
+      className="position"
+      data-position={value?.split("/")[0]}
+      title={
+        value === "FB" ? "Fullback · included with RB" : (value ?? undefined)
+      }
+    >
       {value || "—"}
     </span>
   );
@@ -42,11 +48,13 @@ export function Position({ value }: { value?: string | null }) {
 
 export function PlayerButton({
   name,
+  rank,
   team,
   position,
   onClick,
 }: {
   name: string;
+  rank?: number;
   team?: string | null;
   position?: string | null;
   onClick: () => void;
@@ -60,7 +68,11 @@ export function PlayerButton({
       <Position value={position} />
       <span>
         {name}
-        <small>{team || "Team unknown"}</small>
+        <small>
+          {rank && <b className="player-rank">#{rank} · </b>}
+          {team || "Team unknown"}
+          {position === "FB" ? " · Fullback" : ""}
+        </small>
       </span>
     </button>
   );

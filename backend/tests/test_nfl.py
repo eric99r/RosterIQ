@@ -446,3 +446,15 @@ def test_refresh_preserves_established_identity_when_crosswalk_expands(client, f
             )
             == before
         )
+
+
+def test_fullback_preserves_role_in_running_back_search(client, factory, providers):
+    raw, schedule = sources()
+    row = next(csv.DictReader(io.StringIO(raw.decode())))
+    providers.return_value = encode([dict(row, position="FB")]), schedule
+    service._refresh(factory, 2026)
+    for url in ("/api/v1/nfl/players", "/api/v1/discovery/players?sport=NFL"):
+        response = client.get(url, params={"position": "RB", "sport": "NFL"}).json()
+        assert [p["position"] for p in response["items"]] == ["FB"]
+        assert not client.get(url, params={"position": "WR"}).json()["items"]
+    assert client.get("/api/v1/nfl/players/00-test/games").json()["position"] == "FB"

@@ -1,3 +1,4 @@
+import { PositionOptions } from "./PlayerFilters";
 import { Icon, MobileFilters } from "./SportsUI";
 import { useEffect, useRef, useState } from "react";
 import { getJson, type OpportunityShare, type Sport } from "./api";
@@ -469,12 +470,7 @@ function SportTrends({ sport }: { sport: Sport }) {
             <option value="">
               {sport === "NFL" ? "All fantasy positions" : "All positions"}
             </option>
-            {(sport === "NBA"
-              ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-              : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]
-            ).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+            <PositionOptions sport={sport} />
           </select>
         </label>
         <label>

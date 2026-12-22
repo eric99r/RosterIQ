@@ -1,6 +1,7 @@
+import { DateRange, PositionOptions } from "./PlayerFilters";
 import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
 import GameLogExplorer from "./GameLogExplorer";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   advancedEvidence,
   advancedValue,
@@ -41,6 +42,7 @@ interface Status {
   latest_run: { effective_status: string } | null;
 }
 const columns = [
+  ["fantasy_points", "FPTS"],
   ["minutes", "MIN"],
   ["points", "PTS"],
   ["rebounds", "REB"],
@@ -51,6 +53,7 @@ const columns = [
   ["three_point_field_goals_made", "3PM"],
 ];
 const advancedColumns = [
+  ["fantasy_points", "FPTS"],
   ["points", "PTS"],
   ["effective_fg_pct", "eFG%"],
   ["true_shooting_pct", "TS%"],
@@ -71,7 +74,9 @@ export default function NbaResearch() {
   const [windowName, setWindowName] = useState("season");
   const [basis, setBasis] = useState("averages");
   const [query, setQuery] = useState("");
-  const [sort, setSort] = useState("points");
+  const [position, setPosition] = useState("");
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [sort, setSort] = useState("fantasy_points");
   const [advanced, setAdvanced] = useState(false);
   const visibleColumns = advanced ? advancedColumns : columns;
   const [from, setFrom] = useState("");
@@ -83,6 +88,9 @@ export default function NbaResearch() {
   );
   const [selected, setSelected] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (selected) dialog.current?.showModal();
+  }, [selected]);
   const [error, setError] = useState("");
   const [refreshError, setRefreshError] = useState("");
 
@@ -92,6 +100,7 @@ export default function NbaResearch() {
     window: windowName,
     basis,
     q: query,
+    position,
     sort,
     offset: String(offset),
     limit: "20",
@@ -211,6 +220,8 @@ export default function NbaResearch() {
                 setSeason(Number(e.target.value));
                 setOffset(0);
                 setStatus(null);
+                setFrom("");
+                setThrough("");
               }}
             >
               {status?.supported_seasons.map((n) => (
@@ -245,13 +256,26 @@ export default function NbaResearch() {
             />
           </label>
           <label>
+            Position
+            <select
+              value={position}
+              onChange={(e) => {
+                setPosition(e.target.value);
+                setOffset(0);
+              }}
+            >
+              <option value="">All positions</option>
+              <PositionOptions sport="NBA" />
+            </select>
+          </label>
+          <label>
             Statistics
             <select
               aria-label="Statistics"
               value={advanced ? "advanced" : "box"}
               onChange={(e) => {
                 setAdvanced(e.target.value === "advanced");
-                setSort("points");
+                setSort("fantasy_points");
                 setOffset(0);
               }}
             >
@@ -294,36 +318,27 @@ export default function NbaResearch() {
                 <option value="totals">Totals</option>
               </select>
             </label>
-            <label>
-              From date
-              <input
-                type="date"
-                value={from}
-                onChange={(e) => {
-                  setFrom(e.target.value);
-                  setOffset(0);
-                }}
-              />
-            </label>
-            <label>
-              Through date
-              <input
-                type="date"
-                value={through}
-                onChange={(e) => {
-                  setThrough(e.target.value);
-                  setOffset(0);
-                }}
-              />
-            </label>
+            <DateRange
+              from={from}
+              through={through}
+              latest={status?.latest_game_day}
+              onChange={(a, b) => {
+                setFrom(a);
+                setThrough(b);
+                setOffset(0);
+              }}
+            />
           </MobileFilters>
         </div>
         <details className="explanation">
           <summary>How these stats are calculated</summary>
           <p className="research-note">
-            Dates are inclusive. Averages use records explicitly marked played;
-            DNP and unknown participation are excluded. Missing values display
-            —. Shooting percentages use total makes / total attempts.
+            FPTS = PTS + 1.2 REB + 1.5 AST + 3 STL + 3 BLK − TO. Position
+            filters include secondary ESPN slots. A broad G or F means only the
+            box-score role is available. Dates are inclusive. Averages use
+            records explicitly marked played; DNP and unknown participation are
+            excluded. Missing values display —. Shooting percentages use total
+            makes / total attempts.
           </p>
         </details>
         {invalid && <p role="alert">Start date must not be after end date.</p>}
@@ -355,8 +370,8 @@ export default function NbaResearch() {
                             setOffset(0);
                           }}
                         >
+                          {sort === key && <span aria-hidden="true">↓ </span>}
                           {label}
-                          {sort === key ? " ↓" : ""}
                         </button>
                       </th>
                     ))}
@@ -448,22 +463,34 @@ export default function NbaResearch() {
         )}
       </div>
       {selected && (
-        <section aria-label="NBA game logs" className="history-explanation">
-          <button className="button" onClick={() => setSelected(null)}>
-            Close game logs
-          </button>
-          <GameLogExplorer
-            key={[selected, season, kind, windowName, from, through].join(":")}
-            sport="NBA"
-            player={selected}
-            season={season}
-            phase={kind}
-            history={windowName}
-            dateFrom={from}
-            dateTo={through}
-            revision={revision}
-          />
-        </section>
+        <dialog
+          ref={dialog}
+          className="game-dialog"
+          aria-label="NBA player details"
+          onCancel={() => setSelected(null)}
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelected(null);
+          }}
+        >
+          <section aria-label="NBA game logs" className="dialog-content">
+            <button className="button" onClick={() => setSelected(null)}>
+              Close game logs
+            </button>
+            <GameLogExplorer
+              key={[selected, season, kind, windowName, from, through].join(
+                ":",
+              )}
+              sport="NBA"
+              player={selected}
+              season={season}
+              phase={kind}
+              history={windowName}
+              dateFrom={from}
+              dateTo={through}
+              revision={revision}
+            />
+          </section>
+        </dialog>
       )}
       <p className="research-note">
         Source:{" "}
