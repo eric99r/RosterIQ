@@ -2,18 +2,28 @@ import { expect, test } from "@playwright/test";
 
 test("discovery filters live identities and fits a mobile viewport", async ({
   page,
-  request,
 }) => {
-  const response = await request.get(
-    "/api/v1/discovery/players?sport=NBA&current_only=true&ranked_only=true&sort=performance&direction=desc&limit=1",
-  );
-  expect(response.ok()).toBeTruthy();
-  const data = await response.json();
-  const nflResponse = await request.get(
-    "/api/v1/discovery/players?sport=NFL&position=FANTASY&current_only=true&ranked_only=true&sort=performance&direction=desc&limit=1",
-  );
-  expect(nflResponse.ok()).toBeTruthy();
-  const nfl = await nflResponse.json();
+  // Assert against the response the page actually rendered, without issuing a second ranking query.
+  const discoveryResponse = (filters: Record<string, string>) =>
+    page
+      .waitForResponse((response) => {
+        const url = new URL(response.url());
+        return (
+          url.pathname === "/api/v1/discovery/players" &&
+          Object.entries(filters).every(
+            ([key, value]) => url.searchParams.get(key) === value,
+          )
+        );
+      })
+      .then(async (response) => {
+        expect(response.ok()).toBeTruthy();
+        return response.json();
+      });
+  const nflLoaded = discoveryResponse({
+    sport: "NFL",
+    ranked_only: "true",
+    stat_basis: "averages",
+  });
   const catalogRequests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname === "/api/v1/players")
@@ -30,6 +40,7 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   await expect(
     page.getByRole("heading", { name: "Player discovery" }),
   ).toBeVisible();
+  const nfl = await nflLoaded;
   if (nfl.total) {
     await expect(
       page.getByRole("columnheader", { name: "PPR", exact: true }),
@@ -43,13 +54,9 @@ test("discovery filters live identities and fits a mobile viewport", async ({
     path: "test-results/discovery-nfl.png",
     fullPage: true,
   });
-  const nbaLoaded = page.waitForResponse(
-    (response) =>
-      response.url().includes("/api/v1/discovery/players?") &&
-      new URL(response.url()).searchParams.get("sport") === "NBA",
-  );
+  const nbaLoaded = discoveryResponse({ sport: "NBA", ranked_only: "true" });
   await page.getByRole("button", { name: "NBA", exact: true }).click();
-  expect((await nbaLoaded).ok()).toBeTruthy();
+  const data = await nbaLoaded;
   if (data.total) {
     await expect(
       page.getByRole("columnheader", { name: "PTS", exact: true }),
@@ -61,7 +68,9 @@ test("discovery filters live identities and fits a mobile viewport", async ({
       path: "test-results/discovery-nba.png",
       fullPage: true,
     });
+    const filtered = discoveryResponse({ sport: "NBA", q: data.items[0].name });
     await page.getByLabel("Search names or aliases").fill(data.items[0].name);
+    expect((await filtered).items[0].rank).toBe(1);
     await page
       .getByRole("button", { name: data.items[0].name, exact: true })
       .first()
@@ -93,14 +102,17 @@ test("discovery filters live identities and fits a mobile viewport", async ({
     .selectOption("FANTASY");
   await page.getByRole("combobox", { name: "Stats" }).selectOption("stats");
   await page.getByRole("button", { name: "More filters" }).click();
-  const retired = await request.get(
-    "/api/v1/discovery/players?sport=NFL&position=FANTASY&roster_status=retired&sort=performance&direction=desc&stat_basis=stats",
-  );
-  expect(retired.ok()).toBeTruthy();
-  const matches = await retired.json();
+  const retired = discoveryResponse({
+    sport: "NFL",
+    roster_status: "retired",
+    stat_basis: "stats",
+    current_only: "false",
+    ranked_only: "false",
+  });
   await page
     .getByRole("combobox", { name: "Roster status" })
     .selectOption("retired");
+  const matches = await retired;
   if (matches.total) {
     await expect(
       page
@@ -121,18 +133,13 @@ test("discovery filters live identities and fits a mobile viewport", async ({
   await page
     .getByRole("combobox", { name: "Player pool" })
     .selectOption("current");
-  const defenseLoaded = page.waitForResponse(
-    (response) =>
-      response.url().includes("/api/v1/discovery/players?") &&
-      new URL(response.url()).searchParams.get("asset_type") === "TEAM_DEFENSE",
-  );
+  const defenseLoaded = discoveryResponse({
+    asset_type: "TEAM_DEFENSE",
+    position: "D/ST",
+    current_only: "true",
+  });
   await page.getByRole("combobox", { name: "Position" }).selectOption("D/ST");
-  expect((await defenseLoaded).ok()).toBeTruthy();
-  const defenseResponse = await request.get(
-    "/api/v1/discovery/players?sport=NFL&asset_type=TEAM_DEFENSE&position=D/ST&current_only=true&limit=1",
-  );
-  expect(defenseResponse.ok()).toBeTruthy();
-  const defenses = await defenseResponse.json();
+  const defenses = await defenseLoaded;
   if (defenses.total) {
     await expect(
       page.getByRole("columnheader", { name: "Sacks", exact: true }),

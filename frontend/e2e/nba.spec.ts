@@ -2,12 +2,14 @@ import { expect, test } from "@playwright/test";
 
 test("NBA research supports imported logs and mobile layout", async ({
   page,
-  request,
 }) => {
-  const response = await request.get("/api/v1/nba/players?limit=1");
+  const loaded = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === "/api/v1/nba/players",
+  );
+  await page.goto("/#nba");
+  const response = await loaded;
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
-  await page.goto("/#nba");
   await expect(
     page.getByRole("heading", { name: "NBA research" }),
   ).toBeVisible();
