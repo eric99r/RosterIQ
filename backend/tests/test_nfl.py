@@ -177,6 +177,17 @@ def test_team_opportunity_replay_correction_and_missing_coverage(client, factory
         assert result["items"][0]["team_opportunity"]["import_run_id"] == second["run_id"]
         ranked = client.get("/api/v1/nfl/players?sort=pass_attempt_share").json()
         assert ranked["items"][0]["opportunity_shares"]["pass_attempt_share"] == share
+        efficiency = client.get("/api/v1/nfl/players?sort=passing_yards_per_attempt").json()
+        assert efficiency["items"][0]["advanced_metrics"]["passing_yards_per_attempt"][
+            "value"
+        ] == pytest.approx(480 / 22)
+        trend = client.get(
+            "/api/v1/trends?sport=NFL&recent_games=1&baseline_games=1&min_recent=1&min_baseline=1"
+        ).json()["items"][0]
+        assert (
+            trend["opportunity_share"]["metrics"]["pass_attempt_share"]["percentage_point_delta"]
+            == -40
+        )
         team_rows[3]["attempts"] = ""
         service._refresh(factory, 2026)
         missing = client.get(url).json()["summary"]["opportunity_shares"]["pass_attempt_share"]

@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import date
 from math import fsum
 
+from app.nfl.opportunity import calculate_shares
+
 RULE_VERSION = "observed-opportunity-v1"
 DEFENSE_RULE_VERSION = "observed-defense-events-v1"
 LABELS = ("rising", "falling", "steady", "insufficient_evidence")
@@ -17,6 +19,7 @@ class Observation:
     position: str
     team: str
     played: bool | None = True
+    team_counts: dict | None = None
 
 
 @dataclass(frozen=True)
@@ -104,6 +107,41 @@ def window_description(records, requested, minimum):
     }
 
 
+def share_changes(recent, baseline, policy):
+    result = {}
+    recent_shares = calculate_shares([(row.stats, row.team_counts) for row in recent])
+    baseline_shares = calculate_shares([(row.stats, row.team_counts) for row in baseline])
+    enough = len(recent) >= policy.min_recent and len(baseline) >= policy.min_baseline
+    same_position = len({row.position for row in recent + baseline}) <= 1
+    for name, current in recent_shares.items():
+        previous = baseline_shares[name]
+        delta = (
+            current["value"] - previous["value"]
+            if enough
+            and same_position
+            and current["value"] is not None
+            and previous["value"] is not None
+            else None
+        )
+        result[name] = {
+            "recent": current,
+            "baseline": previous,
+            "percentage_point_delta": delta,
+            "reason": None
+            if delta is not None
+            else "insufficient_sample"
+            if not enough
+            else "position_changed_between_observations"
+            if not same_position
+            else "missing_or_invalid_inputs",
+            "definition": (
+                "100 × sum(player count) / sum(matching team count); "
+                "recent minus baseline in percentage points"
+            ),
+        }
+    return result
+
+
 def calculate(observations, sport, policy=Policy()):
     ordered = sorted(observations, key=lambda r: (r.gameday, r.game_id), reverse=True)
     eligible = [row for row in ordered if row.played is True]
@@ -179,6 +217,7 @@ def calculate(observations, sport, policy=Policy()):
                 else None,
                 "definition": "100 * sum(makes) / sum(attempts)",
             }
+    shares = share_changes(recent, baseline, policy) if sport == "NFL" and not defense else {}
     return {
         "rule_version": DEFENSE_RULE_VERSION if defense else RULE_VERSION,
         "position": position,
@@ -197,9 +236,8 @@ def calculate(observations, sport, policy=Policy()):
         "shooting_rates": rates,
         "opportunity_share": {
             "percentage_point_delta": None,
-            "reason": "share_trends_not_calculated"
-            if sport == "NFL" and not defense
-            else "not_applicable",
+            "reason": None if shares else "not_applicable",
+            "metrics": shares,
         },
         "context": {"injury": "no_dated_evidence", "routes": "not_available"},
         "denominator": "explicitly played records"

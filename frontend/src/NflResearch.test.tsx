@@ -12,7 +12,30 @@ const player = {
   position: "QB",
   logs: 1,
   stats: { passing_yards: 240, fantasy_points_ppr: 20.4 },
-  opportunity_shares: { pass_attempt_share: { value: 50, numerator: 20, denominator: 40, valid_logs: 1, expected_logs: 1, complete: true } },
+  opportunity_shares: {
+    pass_attempt_share: {
+      value: 50,
+      numerator: 20,
+      denominator: 40,
+      valid_logs: 1,
+      expected_logs: 1,
+      complete: true,
+    },
+  },
+  advanced_metrics: {
+    passing_yards_per_attempt: {
+      label: "Pass Y/A",
+      unit: "yards",
+      value: 12,
+      numerator: 240,
+      denominator: 20,
+      sample_count: 1,
+      expected_count: 1,
+      minimum_count: 1,
+      definition: "Passing yards / pass attempts",
+      reason: null,
+    },
+  },
 };
 
 beforeEach(() => {
@@ -107,6 +130,13 @@ it("keeps last-success timestamp and data after a failed refresh", async () => {
   render(<NflResearch />);
   await screen.findByRole("button", { name: player.name });
   const original = screen.getByText(/Last successful refresh:/).textContent;
+  const playerRequests = () =>
+    vi
+      .mocked(fetch)
+      .mock.calls.filter(([url]) =>
+        String(url).includes("/api/v1/nfl/players?"),
+      ).length;
+  const beforeRefresh = playerRequests();
   await user.click(
     screen.getByRole("button", { name: /Force refresh NFL data/ }),
   );
@@ -117,6 +147,12 @@ it("keeps last-success timestamp and data after a failed refresh", async () => {
   expect(screen.getByText(/Last successful refresh:/).textContent).toBe(
     original,
   );
+  await waitFor(() =>
+    expect(
+      screen.getByRole("button", { name: /Force refresh NFL data/ }),
+    ).toBeEnabled(),
+  );
+  expect(playerRequests()).toBe(beforeRefresh);
 });
 
 it("filters the chosen season, phase and position, and sorts totals", async () => {

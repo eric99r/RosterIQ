@@ -1,6 +1,11 @@
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useState } from "react";
-import { getJson } from "./api";
+import {
+  advancedEvidence,
+  advancedValue,
+  getJson,
+  type AdvancedMetric,
+} from "./api";
 
 type Stats = Record<string, number | null>;
 interface Summary {
@@ -11,6 +16,7 @@ interface Summary {
   logs: number;
   stats: Stats;
   averages: Stats;
+  advanced_metrics?: Record<string, AdvancedMetric>;
   short_sample: boolean;
   period_start: string | null;
   period_end: string | null;
@@ -43,6 +49,16 @@ const columns = [
   ["turnovers", "TO"],
   ["three_point_field_goals_made", "3PM"],
 ];
+const advancedColumns = [
+  ["points", "PTS"],
+  ["effective_fg_pct", "eFG%"],
+  ["true_shooting_pct", "TS%"],
+  ["points_per_36", "PTS/36"],
+  ["assist_turnover_ratio", "AST/TO"],
+  ["start_rate", "Start %"],
+  ["points_stddev", "PTS SD"],
+  ["minutes_stddev", "MIN SD"],
+];
 const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const seasonLabel = (n: number) => `${n}–${String(n + 1).slice(-2)}`;
@@ -55,6 +71,8 @@ export default function NbaResearch() {
   const [basis, setBasis] = useState("averages");
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState("points");
+  const [advanced, setAdvanced] = useState(false);
+  const visibleColumns = advanced ? advancedColumns : columns;
   const [from, setFrom] = useState("");
   const [through, setThrough] = useState("");
   const [offset, setOffset] = useState(0);
@@ -234,6 +252,21 @@ export default function NbaResearch() {
           </select>
         </label>
         <label>
+          Statistics
+          <select
+            aria-label="Statistics"
+            value={advanced ? "advanced" : "box"}
+            onChange={(e) => {
+              setAdvanced(e.target.value === "advanced");
+              setSort("points");
+              setOffset(0);
+            }}
+          >
+            <option value="box">Box score</option>
+            <option value="advanced">Advanced</option>
+          </select>
+        </label>
+        <label>
           Values
           <select
             value={basis}
@@ -292,7 +325,7 @@ export default function NbaResearch() {
                 <tr>
                   <th>Player</th>
                   <th>GP</th>
-                  {columns.map(([key, label]) => (
+                  {visibleColumns.map(([key, label]) => (
                     <th key={key}>
                       <button
                         onClick={() => {
@@ -330,13 +363,22 @@ export default function NbaResearch() {
                         <span className="sample-badge">Short sample</span>
                       )}
                     </td>
-                    {columns.map(([key]) => (
-                      <td key={key}>
-                        {value(
-                          (basis === "averages" ? row.averages : row.stats)[
-                            key
-                          ],
-                        )}
+                    {visibleColumns.map(([key]) => (
+                      <td
+                        key={key}
+                        title={
+                          row.advanced_metrics?.[key]
+                            ? advancedEvidence(row.advanced_metrics[key])
+                            : undefined
+                        }
+                      >
+                        {key in (row.advanced_metrics ?? {})
+                          ? advancedValue(row.advanced_metrics?.[key])
+                          : value(
+                              (basis === "averages" ? row.averages : row.stats)[
+                                key
+                              ],
+                            )}
                       </td>
                     ))}
                     {[

@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 
+from app.core.advanced_metrics import KEYS
 from app.core.game_research import Filters
 from app.nfl import defense_provider
 from app.nfl import defense_service as service
@@ -44,7 +45,7 @@ def units(
     limit: Annotated[int, Query(ge=1, le=100)] = 100,
     offset: Annotated[int, Query(ge=0)] = 0,
 ):
-    if sort not in (*defense_provider.METRICS, "name"):
+    if sort not in (*defense_provider.METRICS, *KEYS["D/ST"], "name"):
         raise HTTPException(422, "Unknown defense metric")
     return service.summaries(
         session, season, season_type, history, q.strip(), sort, direction, basis, limit, offset

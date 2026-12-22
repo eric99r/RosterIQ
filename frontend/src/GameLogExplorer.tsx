@@ -1,11 +1,20 @@
 import { useEffect, useState } from "react";
-import { getJson, type OpportunityShare, type Sport } from "./api";
+import {
+  advancedEvidence,
+  advancedValue,
+  getJson,
+  type AdvancedMetric,
+  type OpportunityShare,
+  type Sport,
+} from "./api";
 
 interface Summary {
   logs: number;
   stats: Record<string, number | null>;
   averages: Record<string, number | null>;
   opportunity_shares?: Record<string, OpportunityShare>;
+  advanced_metrics?: Record<string, AdvancedMetric>;
+  advanced_unavailable?: Record<string, string>;
   period_start: string | null;
   period_end: string | null;
   coverage?: Record<string, { missing: number }>;
@@ -25,6 +34,10 @@ interface Result {
   identity_status?: string;
   total?: number;
   summary?: Summary;
+  splits?: {
+    venue: Record<string, Summary>;
+    opponent: Record<string, Summary>;
+  };
   source_status?: {
     source: string;
     freshness: string;
@@ -42,6 +55,18 @@ interface Result {
     total: number;
     coverage: string;
     bye_status: string;
+    upcoming?: {
+      as_of: string;
+      coverage: string;
+      scheduled_next_7_days?: number | null;
+      scheduled_next_14_days?: number | null;
+      next_recorded_fixture?: {
+        gameday: string;
+        home_team: string;
+        away_team: string;
+        status: string;
+      } | null;
+    };
     items: {
       game_id: string;
       gameday: string;
@@ -62,7 +87,11 @@ interface Result {
     did_not_play?: boolean | null;
     reason?: string | null;
     stats: Record<string, number | null>;
-    team_opportunity?: { attempts: number | null; carries: number | null; targets: number | null } | null;
+    team_opportunity?: {
+      attempts: number | null;
+      carries: number | null;
+      targets: number | null;
+    } | null;
   }[];
 }
 const nbaColumns = [
@@ -98,6 +127,111 @@ const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const statusName = (status?: string) =>
   (status ?? "unknown").replaceAll("_", " ");
+
+function SplitTable({
+  splits,
+  summary,
+  sport,
+  defense,
+}: {
+  splits: NonNullable<Result["splits"]>;
+  summary: Summary;
+  sport: Sport;
+  defense: boolean;
+}) {
+  const [metric, setMetric] = useState(
+    defense ? "sacks" : sport === "NBA" ? "points" : "fantasy_points_ppr",
+  );
+  const choices = [
+    ...Object.keys(summary.stats).map((key) => [key, key.replaceAll("_", " ")]),
+    ...Object.keys(summary.rates ?? {}).map((key) => [
+      key,
+      key.replaceAll("_", " "),
+    ]),
+    ...Object.entries(summary.advanced_metrics ?? {}).map(([key, row]) => [
+      key,
+      row.label,
+    ]),
+    ...Object.keys(summary.opportunity_shares ?? {}).map((key) => [
+      key,
+      key.replaceAll("_", " "),
+    ]),
+  ];
+  return (
+    <details>
+      <summary>Home/away and opponent splits</summary>
+      <label className="field">
+        Split statistic{" "}
+        <select value={metric} onChange={(e) => setMetric(e.target.value)}>
+          {choices.map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="table-scroll">
+        <table className="research-table">
+          <caption className="sr-only">Historical performance splits</caption>
+          <thead>
+            <tr>
+              <th>Split</th>
+              <th>Games</th>
+              <th>Total</th>
+              <th>Per game / rate</th>
+              <th>Coverage</th>
+            </tr>
+          </thead>
+          <tbody>
+            {Object.entries(splits).flatMap(([group, buckets]) =>
+              Object.entries(buckets).map(([label, row]) => {
+                const advanced = row.advanced_metrics?.[metric];
+                const share = row.opportunity_shares?.[metric];
+                const rate = row.rates?.[metric];
+                const observed =
+                  advanced?.sample_count ??
+                  share?.valid_logs ??
+                  (row.coverage?.[metric]
+                    ? row.logs - row.coverage[metric].missing
+                    : rate?.numerator != null && rate.denominator != null
+                      ? row.logs
+                      : undefined);
+                return (
+                  <tr key={`${group}:${label}`}>
+                    <td>
+                      {group === "opponent" ? "vs " : ""}
+                      {label}
+                    </td>
+                    <td>{row.logs}</td>
+                    <td>{value(row.stats[metric])}</td>
+                    <td
+                      title={advanced ? advancedEvidence(advanced) : undefined}
+                    >
+                      {advanced
+                        ? advancedValue(advanced)
+                        : share || rate
+                          ? (share?.value ?? rate?.value) == null
+                            ? "—"
+                            : `${value(share?.value ?? rate?.value)}%`
+                          : value(row.averages[metric])}
+                    </td>
+                    <td>
+                      {observed ?? "—"}/{row.logs}
+                    </td>
+                  </tr>
+                );
+              }),
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p className="fine-print">
+        Splits use the selected historical games. Unmatched schedule evidence is
+        grouped as unknown.
+      </p>
+    </details>
+  );
+}
 
 export default function GameLogExplorer({
   sport,
@@ -348,14 +482,79 @@ export default function GameLogExplorer({
                     </small>
                   </div>
                 ))}
-                {Object.entries(data.summary.opportunity_shares ?? {}).map(([key, share]) => (
-                  <div key={key}>
-                    <span>{key.replaceAll("_", " ")}</span>
-                    <strong>{value(share.value)}{share.value == null ? "" : "%"}</strong>
-                    <small>{share.complete ? `${value(share.numerator)} / ${value(share.denominator)}` : `${share.valid_logs}/${share.expected_logs} valid paired games`}</small>
-                  </div>
-                ))}
+                {Object.entries(data.summary.opportunity_shares ?? {}).map(
+                  ([key, share]) => (
+                    <div key={key}>
+                      <span>{key.replaceAll("_", " ")}</span>
+                      <strong>
+                        {value(share.value)}
+                        {share.value == null ? "" : "%"}
+                      </strong>
+                      <small>
+                        {share.complete
+                          ? `${value(share.numerator)} / ${value(share.denominator)}`
+                          : `${share.valid_logs}/${share.expected_logs} valid paired games`}
+                      </small>
+                    </div>
+                  ),
+                )}
               </div>
+              {Object.keys(data.summary.advanced_metrics ?? {}).length > 0 && (
+                <details>
+                  <summary>Advanced metrics &amp; definitions</summary>
+                  <div className="table-scroll">
+                    <table className="research-table">
+                      <thead>
+                        <tr>
+                          <th>Metric</th>
+                          <th>Value</th>
+                          <th>Numerator / denominator</th>
+                          <th>Sample</th>
+                          <th>Definition</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {Object.entries(
+                          data.summary.advanced_metrics ?? {},
+                        ).map(([key, metric]) => (
+                          <tr key={key}>
+                            <td>{metric.label}</td>
+                            <td>{advancedValue(metric)}</td>
+                            <td>
+                              {value(metric.numerator)} /{" "}
+                              {value(metric.denominator)}
+                            </td>
+                            <td title={advancedEvidence(metric)}>
+                              {metric.sample_count}/{metric.expected_count}
+                            </td>
+                            <td>
+                              {metric.definition}
+                              {metric.reason
+                                ? ` · ${metric.reason.replaceAll("_", " ")}`
+                                : ""}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  {Object.entries(data.summary.advanced_unavailable ?? {}).map(
+                    ([key, reason]) => (
+                      <p className="fine-print" key={key}>
+                        {key.replaceAll("_", " ")}: {reason}.
+                      </p>
+                    ),
+                  )}
+                </details>
+              )}
+              {data.splits && (
+                <SplitTable
+                  splits={data.splits}
+                  summary={data.summary}
+                  sport={sport}
+                  defense={defense}
+                />
+              )}
               {Object.values(data.summary.coverage ?? {}).some(
                 (c) => c.missing > 0,
               ) && (
@@ -384,7 +583,13 @@ export default function GameLogExplorer({
                     {columns.map(([key, label]) => (
                       <th key={key}>{label}</th>
                     ))}
-                    {sport === "NFL" && !defense && <><th>Team Pass ATT</th><th>Team CAR</th><th>Team TGT</th></>}
+                    {sport === "NFL" && !defense && (
+                      <>
+                        <th>Team Pass ATT</th>
+                        <th>Team CAR</th>
+                        <th>Team TGT</th>
+                      </>
+                    )}
                   </tr>
                 </thead>
                 <tbody>
@@ -412,7 +617,13 @@ export default function GameLogExplorer({
                       {columns.map(([key]) => (
                         <td key={key}>{value(log.stats[key])}</td>
                       ))}
-                      {sport === "NFL" && !defense && <><td>{value(log.team_opportunity?.attempts)}</td><td>{value(log.team_opportunity?.carries)}</td><td>{value(log.team_opportunity?.targets)}</td></>}
+                      {sport === "NFL" && !defense && (
+                        <>
+                          <td>{value(log.team_opportunity?.attempts)}</td>
+                          <td>{value(log.team_opportunity?.carries)}</td>
+                          <td>{value(log.team_opportunity?.targets)}</td>
+                        </>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -443,6 +654,24 @@ export default function GameLogExplorer({
           )}
           <section aria-label="Team schedule context">
             <h3>Upcoming team schedule</h3>
+            {data.schedule?.upcoming &&
+              (sport === "NBA" ? (
+                <p>
+                  Next 7 days:{" "}
+                  {value(data.schedule.upcoming.scheduled_next_7_days)}{" "}
+                  scheduled games · Next 14 days:{" "}
+                  {value(data.schedule.upcoming.scheduled_next_14_days)}{" "}
+                  scheduled games · as of {data.schedule.upcoming.as_of}
+                </p>
+              ) : (
+                <p>
+                  Next recorded fixture:{" "}
+                  {data.schedule.upcoming.next_recorded_fixture
+                    ? `${data.schedule.upcoming.next_recorded_fixture.gameday} · ${data.schedule.upcoming.next_recorded_fixture.away_team} @ ${data.schedule.upcoming.next_recorded_fixture.home_team} · ${statusName(data.schedule.upcoming.next_recorded_fixture.status)}`
+                    : "Unavailable"}{" "}
+                  · as of {data.schedule.upcoming.as_of}
+                </p>
+              ))}
             <p>
               {defense
                 ? `${data.schedule?.team ?? player}: whole team defense/special teams unit.`
@@ -486,10 +715,12 @@ export default function GameLogExplorer({
             )}
           </section>
           <p className="coverage-note">
-            {sport === "NFL" && (data.schedule?.regular_season_bye
-              ? `${defense ? "Regular-season" : "Last observed team"} bye: week ${data.schedule.regular_season_bye} (derived from 17 scheduled games). `
-              : "Team bye unverified. ")}
-            {!defense && "Missing player rows do not prove a zero, DNP or bye. "}
+            {sport === "NFL" &&
+              (data.schedule?.regular_season_bye
+                ? `${defense ? "Regular-season" : "Last observed team"} bye: week ${data.schedule.regular_season_bye} (derived from 17 scheduled games). `
+                : "Team bye unverified. ")}
+            {!defense &&
+              "Missing player rows do not prove a zero, DNP or bye. "}
             {sport === "NFL"
               ? "NFL scores mean result available; final/live status and participation are not supplied."
               : "NBA game status comes from the separate schedule feed; an unmatched game is unknown. DNPs are explicit source flags."}{" "}

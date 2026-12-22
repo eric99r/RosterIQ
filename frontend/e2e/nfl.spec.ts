@@ -14,8 +14,14 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
   await expect(
     page.getByRole("button", { name: /Force refresh NFL data/ }),
   ).toBeEnabled();
+  await page.getByLabel("Statistics", { exact: true }).selectOption("advanced");
   if (stats.total > 0) {
-    await expect(page.getByRole("columnheader", { name: /Target Share %/ })).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: /Target Share %/ }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("columnheader", { name: /PPR SD/ }),
+    ).toBeVisible();
     await page
       .getByRole("button", { name: stats.items[0].name, exact: true })
       .click();
@@ -23,7 +29,15 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
     await expect(
       dialog.getByRole("table", { name: /Game logs for/ }),
     ).toBeVisible();
-    await expect(dialog.getByRole("columnheader", { name: "Team TGT", exact: true })).toBeVisible();
+    await expect(
+      dialog.getByRole("columnheader", { name: "Team TGT", exact: true }),
+    ).toBeVisible();
+    await dialog
+      .getByText("Home/away and opponent splits", { exact: true })
+      .click();
+    await expect(
+      dialog.getByRole("table", { name: "Historical performance splits" }),
+    ).toBeVisible();
     await page.screenshot({
       path: "test-results/nfl-game-logs.png",
       fullPage: true,

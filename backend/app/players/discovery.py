@@ -368,7 +368,13 @@ def attach_season_stats(session, entries):
             grouped.setdefault(getattr(log, key.key), []).append((log, game))
         for source_id, records in grouped.items():
             summary = (
-                aggregate(records, Window(), metrics, rates)
+                aggregate(
+                    records,
+                    Window(),
+                    metrics,
+                    rates,
+                    sport="D/ST" if model is DefenseLog else sport,
+                )
                 if metrics
                 else aggregate(records, Window())
             )

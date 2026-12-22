@@ -67,8 +67,10 @@ minutes returns production rising / role steady. Do not infer an injury cause.
 
 NBA shooting rates use summed makes / summed attempts, with changes in percentage
 points. Zero attempts or missing values yield null. NFL team denominators and
-historical shares are available through the NFL research endpoints. Share trend
-changes are deferred to RIQ-23. Routes
+historical shares are available through the NFL research endpoints. RIQ-23 adds
+weighted target, carry and pass-attempt share changes in percentage points over
+the same disjoint windows. Both windows must meet the configured minimum and
+have complete matching team counts; position changes withhold the delta. Routes
 and dated injury explanations are also unavailable; no labels invent that evidence.
 
 ## API and traceability

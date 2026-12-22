@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
+from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import Filters
 from app.nba import service
@@ -58,7 +59,7 @@ def players(
     offset: Annotated[int, Query(ge=0)] = 0,
     basis: Literal["totals", "averages"] = "averages",
 ):
-    if sort not in (*METRICS, "name"):
+    if sort not in (*METRICS, *KEYS["NBA"], "name"):
         raise HTTPException(422, "Unknown sort metric")
     return service.summaries(
         session,

@@ -130,7 +130,9 @@ def compare(
                 else "no imported statistical identity"
                 if not result
                 else None,
-                "summary": result["summary"] if result else aggregate([], window, metrics, rates),
+                "summary": result["summary"]
+                if result
+                else aggregate([], window, metrics, rates, sport="D/ST" if is_defense else sport),
                 "source_status": result["source_status"] if result else None,
             }
         )

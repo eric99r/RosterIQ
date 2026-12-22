@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { getJson, type Sport } from "./api";
+import { getJson, type OpportunityShare, type Sport } from "./api";
 
 type Label = "rising" | "falling" | "steady" | "insufficient_evidence";
 type Dimension = "role" | "production";
@@ -38,6 +38,17 @@ interface Trend {
   baseline_window: Window;
   rule_version: string;
   denominator: string;
+  opportunity_share?: {
+    metrics: Record<
+      string,
+      {
+        recent: OpportunityShare;
+        baseline: OpportunityShare;
+        percentage_point_delta: number | null;
+        reason: string | null;
+      }
+    >;
+  };
 }
 interface Page {
   items: Trend[];
@@ -91,6 +102,19 @@ const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const signed = (n: number | null) =>
   n == null ? "—" : `${n > 0 ? "+" : ""}${value(n)}`;
+function relevantShares(trend: Trend) {
+  const keys =
+    trend.position === "QB"
+      ? ["pass_attempt_share", "carry_share"]
+      : ["RB", "FB"].includes(trend.position)
+        ? ["carry_share", "target_share"]
+        : ["WR", "TE"].includes(trend.position)
+          ? ["target_share"]
+          : [];
+  return Object.entries(trend.opportunity_share?.metrics ?? {}).filter(
+    ([key]) => keys.includes(key),
+  );
+}
 const timestamp = (s: string | null | undefined) =>
   s ? new Date(s).toLocaleString() : "Unknown";
 const reason = (change: Change) =>
@@ -183,6 +207,55 @@ function Evidence({
         <p>
           {trend.team} · {trend.position} · {trend.denominator}
         </p>
+        {relevantShares(trend).length > 0 && (
+          <section aria-label="Opportunity share changes">
+            <h3>Team opportunity shares</h3>
+            <div className="table-scroll">
+              <table className="research-table">
+                <thead>
+                  <tr>
+                    <th>Metric</th>
+                    <th>Baseline</th>
+                    <th>Recent</th>
+                    <th>Change (pp)</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {relevantShares(trend).map(([key, change]) => (
+                    <tr key={key}>
+                      <td>{key.replaceAll("_", " ")}</td>
+                      <td>
+                        {value(change.baseline.value)}
+                        {change.baseline.value == null ? "" : "%"}
+                        <br />
+                        <small>
+                          {value(change.baseline.numerator)} /{" "}
+                          {value(change.baseline.denominator)} ·{" "}
+                          {change.baseline.valid_logs}/
+                          {change.baseline.expected_logs} games
+                        </small>
+                      </td>
+                      <td>
+                        {value(change.recent.value)}
+                        {change.recent.value == null ? "" : "%"}
+                        <br />
+                        <small>
+                          {value(change.recent.numerator)} /{" "}
+                          {value(change.recent.denominator)} ·{" "}
+                          {change.recent.valid_logs}/
+                          {change.recent.expected_logs} games
+                        </small>
+                      </td>
+                      <td title={change.reason?.replaceAll("_", " ")}>
+                        {signed(change.percentage_point_delta)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        )}
         <div className="trend-comparisons">
           {(["role", "production"] as const).map((d) => (
             <section key={d}>
@@ -392,7 +465,9 @@ function SportTrends({ sport }: { sport: Sport }) {
               reset();
             }}
           >
-            <option value="">{sport === "NFL" ? "All fantasy positions" : "All positions"}</option>
+            <option value="">
+              {sport === "NFL" ? "All fantasy positions" : "All positions"}
+            </option>
             {(sport === "NBA"
               ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
               : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]
@@ -615,6 +690,14 @@ function SportTrends({ sport }: { sport: Sport }) {
                   {trend.baseline_window.games}/
                   {trend.baseline_window.requested_games} games
                 </p>
+                {relevantShares(trend).map(([key, change]) => (
+                  <p key={key} className="trend-reason">
+                    {key.replaceAll("_", " ")}:{" "}
+                    {change.percentage_point_delta == null
+                      ? "unavailable"
+                      : `${signed(change.percentage_point_delta)} pp`}
+                  </p>
+                ))}
                 <button
                   className="button"
                   onClick={() => setSelected(trend)}

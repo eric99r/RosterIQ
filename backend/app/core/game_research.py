@@ -1,7 +1,7 @@
 """Shared read filters and explicit schedule/participation semantics."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import Depends, Query
@@ -76,6 +76,36 @@ def matches(log, status, participation, filters):
     )
 
 
+def fixture_context(games, sport, as_of):
+    future = sorted(
+        (game for game in games if game.gameday >= as_of),
+        key=lambda game: (game.gameday, game.game_id),
+    )
+    result = {"as_of": as_of, "coverage": "recorded_schedule" if games else "unavailable"}
+    if sport == "NBA":
+        for days in (7, 14):
+            window = [game for game in future if game.gameday < as_of + timedelta(days=days)]
+            result[f"scheduled_next_{days}_days"] = (
+                sum(game.status == "scheduled" for game in window)
+                if games and not any(game.status == "unknown" for game in window)
+                else None
+            )
+    else:
+        next_game = future[0] if future else None
+        result["next_recorded_fixture"] = (
+            {
+                "game_id": next_game.game_id,
+                "gameday": next_game.gameday,
+                "home_team": next_game.home_team,
+                "away_team": next_game.away_team,
+                "status": nfl_status(next_game),
+            }
+            if next_game
+            else None
+        )
+    return result
+
+
 def schedule_context(
     session, sport, player, season, kind, date_from=None, date_to=None, limit=10, offset=0
 ):
@@ -135,6 +165,7 @@ def schedule_context(
         "limit": limit,
         "offset": offset,
         "coverage": "recorded_schedule" if games else "unavailable",
+        "upcoming": fixture_context(games, sport, date_from or datetime.now(UTC).date()),
         "regular_season_bye": team_bye,
         "bye_status": "derived from complete last-observed team schedule"
         if team_bye

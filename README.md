@@ -122,6 +122,12 @@ Research exposes sortable shares over the exact matching team games in each sele
 window. Open a player to inspect the team denominators in each log. An older
 import needs a season refresh before shares become available.
 
+The NBA and NFL research pages include an **Advanced** Statistics view for
+historical efficiency, workload and consistency. Open game logs for metric
+definitions, coverage, home/away and opponent splits, and upcoming recorded
+fixtures. The [advanced metrics design](docs/architecture/advanced-metrics.md)
+describes the formulas and supported data.
+
 New API endpoints: `GET /api/v1/nfl/status`, `GET /api/v1/nfl/players`,
 `GET /api/v1/nfl/players/{gsis_id}/games`, `GET /api/v1/nfl/catalog/{player_id}`,
 and `POST /api/v1/nfl/refresh?season=2026` with header `X-RosterIQ-Refresh: 1`.

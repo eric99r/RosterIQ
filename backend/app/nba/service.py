@@ -7,6 +7,7 @@ from sqlalchemy import delete, func, select, text
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 
+from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import LogFilters, matches, nba_participation, schedule_context
 from app.identities.schemas import IdentityInput
@@ -16,7 +17,7 @@ from app.imports.service import fail_run, freshness, start_run, utc
 from app.nba.models import NbaAthlete, NbaGame, NbaLog
 from app.nba.provider import METRICS, RATES, fetch, normalize
 from app.nba.schedule import fetch_schedule, normalize_schedule
-from app.nfl.aggregation import aggregate
+from app.nfl.aggregation import aggregate, historical_splits
 from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.players.discovery import populate_nba_catalog
 from app.players.models import Sport
@@ -187,12 +188,19 @@ def summaries(session, season, kind, q, position, sort, direction, limit, offset
                 "name": group["name"],
                 "team": latest.team,
                 "position": latest.position,
-                **aggregate(records, window, METRICS, RATES),
+                **aggregate(records, window, METRICS, RATES, sport="NBA"),
             }
         )
     items.sort(key=lambda item: (item["name"].casefold(), item["espn_id"]))
     field = "averages" if basis == "averages" else "stats"
-    if sort != "name":
+    if sort in KEYS["NBA"]:
+        known = [item for item in items if item["advanced_metrics"][sort]["value"] is not None]
+        missing = [item for item in items if item["advanced_metrics"][sort]["value"] is None]
+        known.sort(
+            key=lambda item: item["advanced_metrics"][sort]["value"], reverse=direction == "desc"
+        )
+        items = known + missing
+    elif sort != "name":
         known = [item for item in items if item[field][sort] is not None]
         missing = [item for item in items if item[field][sort] is None]
         known.sort(key=lambda item: item[field][sort], reverse=direction == "desc")
@@ -205,8 +213,11 @@ def summaries(session, season, kind, q, position, sort, direction, limit, offset
         "limit": limit,
         "offset": offset,
         "selection": window.describe(),
+        "season": season,
+        "season_type": kind,
         "basis": basis,
         "source": SOURCE,
+        "source_status": freshness(session, source=SOURCE, dataset=DATASET, scope=str(season)),
         "denominator": (
             "selected records explicitly marked played; DNP/unknown participation excluded"
         ),
@@ -247,6 +258,7 @@ def game_logs(session, player, season, kind, window, filters=LogFilters()):
         "summary_scope": (
             "all matching selected records before pagination; explicit DNP/unknown excluded"
         ),
+        "selection": window.describe(),
         "schedule": schedule_context(
             session, "NBA", player, season, kind, datetime.now(UTC).date()
         ),
@@ -254,7 +266,10 @@ def game_logs(session, player, season, kind, window, filters=LogFilters()):
             "Current corrected snapshot; last successful run identifies the version. "
             "No per-stat revision history."
         ),
-        "summary": aggregate(records, window, METRICS, RATES),
+        "summary": aggregate(records, window, METRICS, RATES, sport="NBA"),
+        "splits": historical_splits(
+            records, sport="NBA", metrics=METRICS, rates=RATES, schedules=games
+        ),
         "items": [
             {
                 **{column.name: getattr(log, column.name) for column in NbaLog.__table__.columns},
