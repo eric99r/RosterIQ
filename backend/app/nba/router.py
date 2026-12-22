@@ -53,13 +53,13 @@ def players(
     season_type: Literal["REG", "POST"] = "REG",
     q: Annotated[str, Query(max_length=150)] = "",
     position: Annotated[str, Query(max_length=10)] = "",
-    sort: str = "points",
+    sort: str = "fantasy_points",
     direction: Literal["asc", "desc"] = "desc",
     limit: Annotated[int, Query(ge=1, le=100)] = 20,
     offset: Annotated[int, Query(ge=0)] = 0,
     basis: Literal["totals", "averages"] = "averages",
 ):
-    if sort not in (*METRICS, *KEYS["NBA"], "name"):
+    if sort not in (*METRICS, *KEYS["NBA"], "name", "fantasy_points"):
         raise HTTPException(422, "Unknown sort metric")
     return service.summaries(
         session,

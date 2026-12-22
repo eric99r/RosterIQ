@@ -25,8 +25,30 @@ make accents, punctuation and spacing optional. For example `jokic` matches
 `Jokić`, and `n.jokic` matches `N. Jokic` when that name is recorded by a source.
 This is substring search, not fuzzy matching: nicknames and transliterations are
 not invented. Punctuation-only queries use literal matching rather than match-all.
-Team filters are exact, case-insensitive source abbreviations. Position filters
-match source position tokens (e.g. F in G-F), not inferred fantasy eligibility.
+Team filters match case-insensitive source abbreviations. NFL LA and LAR both
+refer to the Rams. Team and opponent fields suggest abbreviations for the
+selected sport. Research date shortcuts use inclusive calendar days through
+the latest imported game for the season, so historical seasons are usable too.
+
+## Position evidence
+
+The NFL RB filter includes fullbacks. A fullback keeps the FB label in
+results and uses the running back opportunity rules in trends.
+
+NBA box scores often give only G or F. The optional
+[ESPN fantasy player list](https://lm-api-reads.fantasy.espn.com/apis/v3/games/fba/seasons/2027/players?view=players_wl)
+provides [roster slots](https://github.com/cwendt94/espn-api/blob/master/espn_api/basketball/constant.py).
+The adapter requests the season ending year, joins the exact ESPN ID and stores
+eligibility by season in `nba_positions`. Slots 0 through 4 give PG, SG, SF,
+PF and C. The first position is the one-based default when it agrees with
+the slots. Secondary slots are searchable too. Flex and bench slots are ignored.
+This is an ESPN season snapshot and may differ from historical or Yahoo eligibility.
+
+If ESPN cannot supply eligibility, the last saved slots remain available.
+Otherwise the UI falls back to the raw box-score role. A broad G matches
+the guard group but cannot establish PG or SG. The same rules apply to
+discovery, research and trends. A season refresh preserves the original game
+position for auditing. The backfill command in the README skips empty seasons.
 
 ## NBA catalog population
 
@@ -56,7 +78,7 @@ research. Current-season observation is a proxy for participation, and NBA roste
 status remains unverified without a current roster feed. Injuries, unsigned players,
 and recent roster moves may require additional evidence.
 
-NFL fantasy searches use QB, RB, FB, WR, TE and K as individual positions.
+NFL fantasy searches offer QB, RB (including FB), WR, TE and K.
 Defense is represented exclusively by team D/ST identities. The same position
 restriction applies to player discovery, comparison search, NFL research,
 trends and catalog listings. The frontend catalog requests `fantasy_only=true`
@@ -67,9 +89,21 @@ available for ingestion and historical identity maintenance.
 source IDs. NBA averages use explicitly played games, NFL averages use recorded
 logs, and D/ST uses verified team-level logs. The UI can switch between totals
 and per-game averages; percentages use weighted makes and attempts. The
-performance sort uses NBA points, NFL PPR points, or D/ST sacks according to the
+performance sort uses NBA fantasy points, NFL PPR points, or D/ST sacks according to the
 chosen `stat_basis=averages|stats`, before pagination. Missing metrics remain null.
-Without performance sorting, aggregation is restricted to the visible page.
+The discovery page requests `current_only=true&ranked_only=true&sort=performance&direction=desc`
+for athletes. Rank is assigned within the selected position and roster pool
+before name and team filters. Ties follow the stable name and identity order.
+Ranking reads the score inputs for the pool, then computes full summaries and
+advanced metrics for the visible page only. The broader pools keep unscored
+entries after scored players.
+
+[NBA fantasy points](https://www.nba.com/news/nba-unveils-new-official-fantasy-scoring)
+use PTS + 1.2 × REB + 1.5 × AST + 3 × STL + 3 × BLK − TO. A missing component
+in a played game makes the combined score unavailable. DNP and unknown
+participation rows are excluded. NFL weekly rows with zero points count in
+the average. Absent weeks provide no evidence of participation. The game-log
+dialog shows position-specific rates and the recorded sample size.
 
 Empty attributes are unknown; they are never filled from a
 different player with a similar name. Last-observed team is not a current roster.

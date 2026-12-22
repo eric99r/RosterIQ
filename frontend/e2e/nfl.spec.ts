@@ -9,7 +9,7 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
   const stats = await response.json();
   await page.goto("/#nfl");
   await expect(
-    page.getByRole("heading", { name: "Find your next edge." }),
+    page.getByRole("heading", { name: "NFL research" }),
   ).toBeVisible();
   await expect(
     page.getByRole("button", { name: /Force refresh NFL data/ }),
@@ -53,6 +53,11 @@ test("NFL research shows API data, game logs, refresh failures, and mobile layou
     fullPage: true,
   });
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel("Statistics", { exact: true })).toBeHidden();
+  await page.getByRole("button", { name: /More filters/ }).click();
+  await expect(page.getByLabel("Statistics", { exact: true })).toHaveValue(
+    "advanced",
+  );
   await expect(
     page.getByRole("textbox", { name: "Search NFL statistics" }),
   ).toBeVisible();

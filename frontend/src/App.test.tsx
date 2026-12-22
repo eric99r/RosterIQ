@@ -11,7 +11,9 @@ const players: Player[] = Array.from({ length: 23 }, (_, index) => ({
       ? "Patrick Mahomes"
       : index === 21
         ? "NBA Example"
-        : index === 22 ? "Individual Defender" : `NFL Player ${index}`,
+        : index === 22
+          ? "Individual Defender"
+          : `NFL Player ${index}`,
   sport: index === 21 ? "NBA" : "NFL",
   provider: index === 21 ? "manual" : "sleeper:nfl",
   provider_player_id: String(index),
@@ -32,7 +34,8 @@ function respond(path: string) {
   const fantasyOnly = url.searchParams.get("fantasy_only") === "true";
   const matches = players.filter(
     (p) =>
-      (!sport || p.sport === sport) && (!q || p.name.toLowerCase().includes(q)) &&
+      (!sport || p.sport === sport) &&
+      (!q || p.name.toLowerCase().includes(q)) &&
       (!fantasyOnly || p.sport !== "NFL" || p.position === "QB"),
   );
   return {
@@ -44,6 +47,7 @@ function respond(path: string) {
 }
 
 beforeEach(() => {
+  window.history.replaceState(null, "", "#main");
   vi.stubGlobal(
     "fetch",
     vi.fn(
@@ -124,6 +128,7 @@ describe("player catalog", () => {
     expect(
       await within(dialog).findByRole("heading", { name: "Patrick Mahomes" }),
     ).toBeVisible();
+    await user.click(within(dialog).getByText("Source and roster evidence"));
     expect(within(dialog).getByText("player-0")).toBeVisible();
     expect(fetch).toHaveBeenCalledWith(
       "/api/v1/players/player-0",

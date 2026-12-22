@@ -26,7 +26,7 @@ from app.nfl.opportunity import (
     opportunity_shares,
     team_evidence,
 )
-from app.nfl.positions import FANTASY_POSITIONS
+from app.nfl.positions import FANTASY_POSITIONS, matches_position
 from app.nfl.provider import fetch_sources, fetch_team_stats, load_espn_crosswalk, normalize
 from app.players.models import Player, Sport
 from app.providers.sleeper import load_catalog
@@ -285,7 +285,9 @@ def summaries(
         latest = records[0][0]
         # Position filtering selects players by their latest selected observation;
         # it does not remove older logs and silently change their denominator.
-        if latest.position not in FANTASY_POSITIONS or (position and latest.position != position):
+        if latest.position not in FANTASY_POSITIONS or not matches_position(
+            latest.position, position
+        ):
             continue
         items.append(
             {
@@ -373,6 +375,7 @@ def game_logs(
     return {
         "gsis_id": gsis_id,
         "name": athlete.name,
+        "position": latest_position,
         "season": season,
         "season_type": kind,
         "identity_status": "linked" if identity.asset_id else "unresolved",
@@ -427,11 +430,13 @@ def catalog_link(session, player_id):
     seed = session.scalar(select(ProviderIdentity).where(ProviderIdentity.player_id == player_id))
     gsis = None
     if seed and seed.asset_id:
-        gsis = session.scalar(
+        matches = session.scalars(
             select(ProviderIdentity.provider_player_id).where(
                 ProviderIdentity.asset_id == seed.asset_id,
                 ProviderIdentity.provider == "nflverse:gsis",
                 ProviderIdentity.sport == Sport.NFL,
             )
-        )
+        ).all()
+        if len(matches) == 1:
+            gsis = matches[0]
     return {"gsis_id": gsis}

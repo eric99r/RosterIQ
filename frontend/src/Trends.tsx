@@ -1,3 +1,5 @@
+import { PositionOptions } from "./PlayerFilters";
+import { Icon, MobileFilters } from "./SportsUI";
 import { useEffect, useRef, useState } from "react";
 import { getJson, type OpportunityShare, type Sport } from "./api";
 
@@ -468,12 +470,7 @@ function SportTrends({ sport }: { sport: Sport }) {
             <option value="">
               {sport === "NFL" ? "All fantasy positions" : "All positions"}
             </option>
-            {(sport === "NBA"
-              ? ["G", "F", "C", "PG", "SG", "SF", "PF"]
-              : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]
-            ).map((p) => (
-              <option key={p}>{p}</option>
-            ))}
+            <PositionOptions sport={sport} />
           </select>
         </label>
         <label>
@@ -503,52 +500,58 @@ function SportTrends({ sport }: { sport: Sport }) {
             }
           />
         </label>
-        <label>
-          Trend dimension
-          <select
-            value={dimension}
-            onChange={(e) => {
-              setDimension(e.target.value as Dimension);
-              reset();
-            }}
-          >
-            <option value="role">{dimensionName("role", defense)}</option>
-            <option value="production">
-              {dimensionName("production", defense)}
-            </option>
-          </select>
-        </label>
-        <label>
-          Sort by
-          <select
-            value={sort}
-            onChange={(e) => {
-              setSort(e.target.value);
-              reset();
-            }}
-          >
-            <option value="name">Player name</option>
-            <option value="role_delta">
-              {dimensionName("role", defense)} change
-            </option>
-            <option value="production_delta">
-              {dimensionName("production", defense)} change
-            </option>
-          </select>
-        </label>
-        <label>
-          Order
-          <select
-            value={direction}
-            onChange={(e) => {
-              setDirection(e.target.value);
-              reset();
-            }}
-          >
-            <option value="asc">Ascending</option>
-            <option value="desc">Descending</option>
-          </select>
-        </label>
+        <MobileFilters
+          active={
+            dimension !== "role" || sort !== "name" || direction !== "asc"
+          }
+        >
+          <label>
+            Trend dimension
+            <select
+              value={dimension}
+              onChange={(e) => {
+                setDimension(e.target.value as Dimension);
+                reset();
+              }}
+            >
+              <option value="role">{dimensionName("role", defense)}</option>
+              <option value="production">
+                {dimensionName("production", defense)}
+              </option>
+            </select>
+          </label>
+          <label>
+            Sort by
+            <select
+              value={sort}
+              onChange={(e) => {
+                setSort(e.target.value);
+                reset();
+              }}
+            >
+              <option value="name">Player name</option>
+              <option value="role_delta">
+                {dimensionName("role", defense)} change
+              </option>
+              <option value="production_delta">
+                {dimensionName("production", defense)} change
+              </option>
+            </select>
+          </label>
+          <label>
+            Order
+            <select
+              value={direction}
+              onChange={(e) => {
+                setDirection(e.target.value);
+                reset();
+              }}
+            >
+              <option value="asc">Ascending</option>
+              <option value="desc">Descending</option>
+            </select>
+          </label>
+        </MobileFilters>
       </div>
       <div className="trend-tabs" aria-label="Trend direction">
         {(
@@ -567,15 +570,18 @@ function SportTrends({ sport }: { sport: Sport }) {
           </button>
         ))}
       </div>
-      <p className="coverage-note">
-        {defense
-          ? "D/ST trends measure sacks and interceptions per recorded team game. Rising means more events per game. Fantasy D/ST scoring is unavailable."
-          : sport === "NBA"
-            ? "Opportunity measures minutes; production measures points. DNP and unknown participation are excluded."
-            : "Opportunity measures pass attempts, carries + targets, or targets by position; production measures source PPR. Select D/ST for team-defense trends. Filter a position to compare like units."}{" "}
-        Full window samples are required. These are observed changes, not
-        predictions or injury explanations.
-      </p>
+      <details className="explanation">
+        <summary>How trends are calculated</summary>
+        <p className="coverage-note">
+          {defense
+            ? "D/ST trends measure sacks and interceptions per recorded team game. Rising means more events per game. Fantasy D/ST scoring is unavailable."
+            : sport === "NBA"
+              ? "Opportunity measures minutes; production measures points. DNP and unknown participation are excluded."
+              : "Opportunity measures pass attempts, carries + targets, or targets by position; production measures source PPR. Select D/ST for team-defense trends. Filter a position to compare like units."}{" "}
+          Full window samples are required. These are observed changes, not
+          predictions or injury explanations.
+        </p>
+      </details>
       {statusError && (
         <p role="alert">
           Season choices are unavailable. Current-season research can still
@@ -779,8 +785,7 @@ export default function Trends({
     <section aria-label="Player trends">
       <div className="page-heading">
         <div>
-          <p className="eyebrow">OPPORTUNITY + PRODUCTION</p>
-          <h1>See what’s changing.</h1>
+          <h1>Player trends</h1>
           <p className="intro">
             Rising or falling, with the games to explain it.
           </p>
@@ -794,6 +799,7 @@ export default function Trends({
             aria-pressed={sport === s}
             onClick={() => setSport(s)}
           >
+            <Icon name={s === "NBA" ? "nba" : "nfl"} />
             {s}
           </button>
         ))}

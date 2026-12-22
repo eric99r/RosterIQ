@@ -5,6 +5,7 @@ from datetime import date
 from math import fsum
 
 from app.nfl.opportunity import calculate_shares
+from app.nfl.positions import position_group
 
 RULE_VERSION = "observed-opportunity-v1"
 DEFENSE_RULE_VERSION = "observed-defense-events-v1"
@@ -112,7 +113,7 @@ def share_changes(recent, baseline, policy):
     recent_shares = calculate_shares([(row.stats, row.team_counts) for row in recent])
     baseline_shares = calculate_shares([(row.stats, row.team_counts) for row in baseline])
     enough = len(recent) >= policy.min_recent and len(baseline) >= policy.min_baseline
-    same_position = len({row.position for row in recent + baseline}) <= 1
+    same_position = len({position_group(row.position) for row in recent + baseline}) <= 1
     for name, current in recent_shares.items():
         previous = baseline_shares[name]
         delta = (
@@ -159,7 +160,7 @@ def calculate(observations, sport, policy=Policy()):
             "WR": ("targets",),
             "TE": ("targets",),
             "D/ST": ("sacks",),
-        }.get(position)
+        }.get(position_group(position))
     )
     role = (
         comparison(recent, baseline, role_fields, 2 if sport == "NBA" else 1, policy)
@@ -180,7 +181,7 @@ def calculate(observations, sport, policy=Policy()):
     )
     production = comparison(recent, baseline, (production_field,), 0.5 if defense else 2, policy)
     # A position change changes the interpretation of NFL opportunity; don't classify it.
-    if sport == "NFL" and len({r.position for r in recent + baseline}) > 1:
+    if sport == "NFL" and len({position_group(r.position) for r in recent + baseline}) > 1:
         role["label"] = "insufficient_evidence"
         role["reasons"].append("position_changed_between_observations")
     rates = {}

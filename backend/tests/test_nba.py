@@ -9,8 +9,10 @@ from app.db import get_session
 from app.imports.models import ImportRun, RunStatus
 from app.nba import service
 from app.nba.models import NbaAthlete, NbaGame, NbaLog
+from app.nba.positions import matches_position, parse_positions
 from app.nba.provider import METRICS, normalize
 from app.nba.schedule import normalize_schedule
+from app.nba.scoring import fantasy_points
 
 
 def snapshot(rows):
@@ -23,6 +25,7 @@ def snapshot(rows):
 
 @pytest.fixture(autouse=True)
 def schedule_source(monkeypatch):
+    monkeypatch.setattr(service, "fetch_positions", lambda season: {})
     monkeypatch.setattr(
         service,
         "fetch_schedule",
@@ -350,3 +353,55 @@ def test_schedule_statuses_and_conflicting_completion():
         normalize_schedule(snapshot([row, row]), 2026)
     with pytest.raises(ValueError):
         normalize_schedule(snapshot([dict(row, season="2026")]), 2026)
+
+
+def test_positions_and_fantasy_ranking(client, factory, monkeypatch):
+    rows = observations()
+    rows.append(
+        dict(
+            rows[0],
+            athlete_id="002",
+            athlete_display_name="Other Player",
+            points="1",
+            assists="4",
+            athlete_position_abbreviation="F",
+        )
+    )
+    monkeypatch.setattr(service, "fetch", lambda season: snapshot(rows))
+    monkeypatch.setattr(service, "fetch_positions", lambda season: {"001": "SG/PG"})
+    service._refresh(factory, 2026)
+    # Optional feed failure must preserve previous eligibility.
+    monkeypatch.setattr(service, "fetch_positions", lambda season: {})
+    service._refresh(factory, 2026)
+    base = "/api/v1/nba/players"
+    first = client.get(base).json()["items"][0]
+    assert first["espn_id"] == "002" and first["averages"]["fantasy_points"] == 7
+    assert client.get(base + "?position=SF").json()["total"] == 0
+    for pos in ["PG", "SG", "G"]:
+        row = client.get(base + "?position=" + pos).json()["items"][0]
+        assert row["position"] == "SG/PG" and row["box_position"] == "PG"
+        assert row["stats"]["fantasy_points"] == 10 and row["averages"]["fantasy_points"] == 5
+    assert client.get(base + "?basis=totals").json()["items"][0]["espn_id"] == "001"
+    url = "/api/v1/discovery/players?sport=NBA&sort=performance&direction=desc&limit=1"
+    assert client.get(url).json()["items"][0]["name"] == "Other Player"
+    assert client.get(url + "&stat_basis=stats").json()["items"][0]["name"] == "Sample Guard"
+    assert client.get(url + "&position=PG").json()["total"] == 1
+    assert client.get(url + "&ranked_only=true&q=sample").json()["items"][0]["rank"] == 2
+    assert client.get(url + "&offset=1").json()["items"][0]["rank"] == 2
+    logs = client.get(base + "/001/games").json()["items"]
+    assert [g["stats"]["fantasy_points"] for g in logs] == [None, 0, 10]
+
+
+def test_fantasy_inputs_and_specific_slots():
+    assert (
+        fantasy_points(dict(points=12, assists=4, rebounds=5, steals=1, blocks=2, turnovers=1))
+        == 32
+    )
+    assert fantasy_points({"points": 12}) is None
+    assert parse_positions(b'[{"id":123,"defaultPositionId":4,"eligibleSlots":[2,3,4,5,6,7]}]') == {
+        "123": "PF/SF/C"
+    }
+    assert matches_position("PF/SF/C", "C")
+    assert not matches_position("G", "PG")
+    with pytest.raises(ValueError):
+        parse_positions(b'[{"id":4},{"id":4}]')

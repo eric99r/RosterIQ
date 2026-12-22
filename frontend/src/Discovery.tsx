@@ -1,3 +1,5 @@
+import { PositionOptions, TeamInput } from "./PlayerFilters";
+import { Icon, PlayerButton } from "./SportsUI";
 import { useEffect, useRef, useState } from "react";
 import { getJson, rosterLabels, rosterLabel, type Sport } from "./api";
 import GameLogExplorer from "./GameLogExplorer";
@@ -16,6 +18,7 @@ interface Source {
 }
 interface Athlete {
   id: string;
+  rank?: number;
   canonical_id: string | null;
   name: string;
   sport: Sport;
@@ -55,35 +58,63 @@ interface Athlete {
 }
 
 const nbaColumns = [
-  ["minutes", "MIN"], ["points", "PTS"], ["rebounds", "REB"],
-  ["assists", "AST"], ["steals", "STL"], ["blocks", "BLK"],
-  ["three_point_field_goals_made", "3PM"], ["field_goal_pct", "FG%"],
-  ["free_throw_pct", "FT%"], ["turnovers", "TO"],
+  ["fantasy_points", "FPTS"],
+  ["minutes", "MIN"],
+  ["points", "PTS"],
+  ["rebounds", "REB"],
+  ["assists", "AST"],
+  ["steals", "STL"],
+  ["blocks", "BLK"],
+  ["three_point_field_goals_made", "3PM"],
+  ["field_goal_pct", "FG%"],
+  ["free_throw_pct", "FT%"],
+  ["turnovers", "TO"],
 ];
 const nflColumns = [
-  ["fantasy_points_ppr", "PPR"], ["passing_yards", "Pass YDS"],
-  ["passing_tds", "Pass TD"], ["carries", "CAR"], ["rushing_yards", "Rush YDS"],
-  ["rushing_tds", "Rush TD"], ["targets", "TAR"], ["receptions", "REC"],
-  ["receiving_yards", "Rec YDS"], ["receiving_tds", "Rec TD"], ["fg_made", "FGM"],
+  ["fantasy_points_ppr", "PPR"],
+  ["passing_yards", "Pass YDS"],
+  ["passing_tds", "Pass TD"],
+  ["carries", "CAR"],
+  ["rushing_yards", "Rush YDS"],
+  ["rushing_tds", "Rush TD"],
+  ["targets", "TAR"],
+  ["receptions", "REC"],
+  ["receiving_yards", "Rec YDS"],
+  ["receiving_tds", "Rec TD"],
+  ["fg_made", "FGM"],
 ];
 const defenseColumns = [
-  ["sacks", "Sacks"], ["interceptions", "INT"], ["defensive_tds", "Def TD"],
-  ["special_teams_tds", "ST TD"], ["safeties", "Safety"],
-  ["blocked_punts", "Punt BLK"], ["blocked_field_goals", "FG BLK"],
+  ["sacks", "Sacks"],
+  ["interceptions", "INT"],
+  ["defensive_tds", "Def TD"],
+  ["special_teams_tds", "ST TD"],
+  ["safeties", "Safety"],
+  ["blocked_punts", "Punt BLK"],
+  ["blocked_field_goals", "FG BLK"],
   ["scoreboard_points_against", "Score PA"],
 ];
 const qbColumns = [
-  ["fantasy_points_ppr", "PPR"], ["completions", "CMP"], ["attempts", "ATT"],
-  ["passing_yards", "Pass YDS"], ["passing_tds", "Pass TD"],
-  ["passing_interceptions", "INT"], ["carries", "CAR"],
-  ["rushing_yards", "Rush YDS"], ["rushing_tds", "Rush TD"],
+  ["fantasy_points_ppr", "PPR"],
+  ["completions", "CMP"],
+  ["attempts", "ATT"],
+  ["passing_yards", "Pass YDS"],
+  ["passing_tds", "Pass TD"],
+  ["passing_interceptions", "INT"],
+  ["carries", "CAR"],
+  ["rushing_yards", "Rush YDS"],
+  ["rushing_tds", "Rush TD"],
 ];
 const kickerColumns = [
-  ["fantasy_points_ppr", "PPR"], ["fg_made", "FGM"], ["fg_att", "FGA"],
-  ["field_goal_pct", "FG%"], ["pat_made", "XPM"],
+  ["fantasy_points_ppr", "PPR"],
+  ["fg_made", "FGM"],
+  ["fg_att", "FGA"],
+  ["field_goal_pct", "FG%"],
+  ["pat_made", "XPM"],
 ];
 const formatStat = (value: number | null | undefined) =>
-  value == null ? "—" : value.toLocaleString(undefined, { maximumFractionDigits: 1 });
+  value == null
+    ? "—"
+    : value.toLocaleString(undefined, { maximumFractionDigits: 2 });
 interface Page {
   items: Athlete[];
   total: number;
@@ -107,7 +138,11 @@ function Details({
   onClose: () => void;
 }) {
   const dialog = useRef<HTMLDialogElement>(null);
-  const research = player.sources.find((source) => source.research)?.research;
+  const links = player.sources.flatMap((source) =>
+    source.research ? [source.research] : [],
+  );
+  const ambiguous = new Set(links.map((link) => link.player)).size > 1;
+  const research = ambiguous ? null : links[0];
   useEffect(() => {
     dialog.current?.showModal();
   }, []);
@@ -119,53 +154,73 @@ function Details({
       onCancel={onClose}
     >
       <div className="dialog-content">
-        <button className="button" onClick={onClose}>
-          Close player
-        </button>
-        <h2>{player.name}</h2>
-        <p>
-          {player.sport} ·{" "}
-          {player.resolution === "resolved"
-            ? player.asset_type === "TEAM_DEFENSE"
-              ? "Team defense / special teams"
-              : "Canonical athlete"
-            : "Unresolved source identity — not merged by name"}
+        <div className="section-heading">
+          <h2>{player.name}</h2>
+          <button className="button" onClick={onClose}>
+            Close player
+          </button>
+        </div>
+        <p className="profile-subtitle">
+          {player.team ?? "Team unknown"} ·{" "}
+          {player.position === "FB" ? "FB · Fullback" : player.position} ·{" "}
+          {rosterLabel(player.roster_status, player.roster_freshness)}
+          {player.roster_freshness === "stale" && " roster snapshot"}
         </p>
-        <p>Searchable names: {player.aliases.join(", ")}</p>
-        <p>
-          {player.attributes_basis}. Last observed:{" "}
-          {player.last_observed ?? "Unknown"}. Last game team:{" "}
-          {player.last_observed_team ?? "Unknown"}.
-        </p>
-        <p>{rosterLabel(player.roster_status, player.roster_freshness)}</p>
-        {player.roster_evidence?.map((e) => (
-          <p key={e.provider}>
-            {e.provider}: {e.team ?? "Team not provided"} ?{" "}
-            {e.raw_status ?? "Status unavailable"} ? Active{" "}
-            {e.active == null ? "unknown" : String(e.active)} ? Fetched{" "}
-            {e.fetched_at ? new Date(e.fetched_at).toLocaleString() : "unknown"}
-            {e.nflverse && (
-              <>
-                <br />
-                nflverse {e.nflverse.season} week {e.nflverse.week}:{" "}
-                {e.nflverse.status} ? Fetched{" "}
-                {new Date(e.nflverse.fetched_at).toLocaleString()}
-              </>
-            )}
+        {research && !player.season_stats && (
+          <p className="coverage-note">
+            No qualifying regular-season stats in the current season. The linked
+            history may include older games or DNPs.
           </p>
-        ))}
-
-        <ul>
-          {player.sources.map((source) => (
-            <li key={source.identity_id}>
-              {source.provider}: {source.provider_player_id} —{" "}
-              {source.provenance}
-              {source.review_reason ? ` (${source.review_reason})` : ""}
-            </li>
+        )}
+        <details className="explanation">
+          <summary>Identity and roster evidence</summary>
+          <p>
+            {player.sport} ·{" "}
+            {player.resolution === "resolved"
+              ? player.asset_type === "TEAM_DEFENSE"
+                ? "Team defense / special teams"
+                : "Canonical athlete"
+              : "Unresolved source identity — not merged by name"}
+          </p>
+          <p>Searchable names: {player.aliases.join(", ")}</p>
+          <p>
+            {player.attributes_basis}. Last observed:{" "}
+            {player.last_observed ?? "Unknown"}. Last game team:{" "}
+            {player.last_observed_team ?? "Unknown"}.
+          </p>
+          <p>{rosterLabel(player.roster_status, player.roster_freshness)}</p>
+          {player.roster_evidence?.map((e) => (
+            <p key={e.provider}>
+              {e.provider}: {e.team ?? "Team not provided"} ·{" "}
+              {e.raw_status ?? "Status unavailable"} · Active{" "}
+              {e.active == null ? "unknown" : String(e.active)} · Fetched{" "}
+              {e.fetched_at
+                ? new Date(e.fetched_at).toLocaleString()
+                : "unknown"}
+              {e.nflverse && (
+                <>
+                  <br />
+                  nflverse {e.nflverse.season} week {e.nflverse.week}:{" "}
+                  {e.nflverse.status} · Fetched{" "}
+                  {new Date(e.nflverse.fetched_at).toLocaleString()}
+                </>
+              )}
+            </p>
           ))}
-        </ul>
+
+          <ul>
+            {player.sources.map((source) => (
+              <li key={source.identity_id}>
+                {source.provider}: {source.provider_player_id} —{" "}
+                {source.provenance}
+                {source.review_reason ? ` (${source.review_reason})` : ""}
+              </li>
+            ))}
+          </ul>
+        </details>
         {research ? (
           <GameLogExplorer
+            embedded
             sport={player.sport}
             player={research.player}
             season={research.season ?? undefined}
@@ -174,7 +229,10 @@ function Details({
           />
         ) : (
           <p className="coverage-note">
-            No verified imported game logs are linked to this athlete.
+            {ambiguous
+              ? "Multiple game-log IDs match this profile. Stats are hidden until the link is verified."
+              : "No verified imported game logs are linked to this athlete."}{" "}
+            This alone does not indicate inactivity or retirement.
           </p>
         )}
       </div>
@@ -188,12 +246,13 @@ export default function Discovery() {
   const [q, setQ] = useState("");
   const [team, setTeam] = useState("");
   const [position, setPosition] = useState("FANTASY");
-  const [currentOnly, setCurrentOnly] = useState(true);
+  const [pool, setPool] = useState("ranked");
   const [basis, setBasis] = useState<"averages" | "stats">("averages");
   const [rosterStatus, setRosterStatus] = useState("");
   const [resolution, setResolution] = useState("all");
-  const [sort, setSort] = useState("performance");
+
   const [offset, setOffset] = useState(0);
+  const [expanded, setExpanded] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState(false);
@@ -205,11 +264,12 @@ export default function Discovery() {
     position,
     resolution,
     roster_status: rosterStatus,
-    sort,
+    sort: "performance",
     limit: "20",
     offset: String(offset),
-    direction: sort === "name" ? "asc" : "desc",
-    current_only: String(currentOnly && !rosterStatus),
+    direction: "desc",
+    current_only: String(pool !== "all" && !rosterStatus),
+    ranked_only: String(pool === "ranked" && assetType !== "TEAM_DEFENSE"),
     include_stats: "true",
     stat_basis: basis,
   });
@@ -243,6 +303,7 @@ export default function Discovery() {
     setPosition(next === "NFL" ? "FANTASY" : "");
     setTeam("");
     setRosterStatus("");
+    setPool("ranked");
     setOffset(0);
     setSelected(null);
   }
@@ -256,40 +317,80 @@ export default function Discovery() {
       ([key]) => !["passing_yards", "passing_tds", "fg_made"].includes(key),
     );
   }
+  const primary =
+    sport === "NBA"
+      ? "fantasy_points"
+      : assetType === "TEAM_DEFENSE"
+        ? "sacks"
+        : "fantasy_points_ppr";
+  const extraCount =
+    Number(Boolean(rosterStatus)) + Number(resolution !== "all");
+  const mobileCount =
+    extraCount + Number(Boolean(team)) + Number(pool !== "ranked");
   return (
     <>
       <section className="page-heading">
         <div>
           <h1>Player discovery</h1>
-          <p>Find players by league, position and current-season performance.</p>
+          <p className="discovery-subtitle">
+            Search players and team defenses by current-season performance.
+          </p>
         </div>
         <button className="button" onClick={() => setAttempt((n) => n + 1)}>
-          Reload discovery
+          <Icon name="refresh" /> Reload discovery
         </button>
       </section>
-      <section className="catalog" aria-label="Player discovery">
+      <section className="catalog discovery" aria-label="Player discovery">
         <div className="discovery-tabs" aria-label="Sport">
           {(["NFL", "NBA"] as const).map((league) => (
-            <button key={league} aria-pressed={sport === league} onClick={() => switchSport(league)}>{league}</button>
+            <button
+              key={league}
+              aria-pressed={sport === league}
+              onClick={() => switchSport(league)}
+            >
+              <Icon name={league === "NBA" ? "nba" : "nfl"} />
+              {league}
+            </button>
           ))}
+          <button
+            className="filter-switch"
+            aria-controls="discovery-filters extra-filters"
+            aria-expanded={expanded}
+            onClick={() => setExpanded(!expanded)}
+          >
+            <Icon name="filters" />
+            {expanded ? "Fewer filters" : "More filters"}
+            {extraCount > 0 && (
+              <span className="wide-count">({extraCount})</span>
+            )}
+            {mobileCount > 0 && (
+              <span className="mobile-count">({mobileCount})</span>
+            )}
+          </button>
         </div>
-        <div className="research-filters discovery-filters">
+        <div
+          id="discovery-filters"
+          className="research-filters discovery-filters"
+          data-expanded={expanded}
+        >
           <label className="research-search">
             Search names or aliases
-            <input
-              value={q}
-              placeholder={`Search ${sport} players`}
-              maxLength={150}
-              onChange={(e) => change(setQ, e.target.value)}
-            />
+            <span className="search-input">
+              <Icon name="search" />
+              <input
+                value={q}
+                placeholder={`Search ${sport} players`}
+                maxLength={150}
+                onChange={(e) => change(setQ, e.target.value)}
+              />
+            </span>
           </label>
-          <label>
+          <label className="secondary-filter">
             Team abbreviation
-            <input
+            <TeamInput
+              sport={sport}
               value={team}
-              maxLength={50}
-              placeholder={sport === "NBA" ? "BOS" : "KC"}
-              onChange={(e) => change(setTeam, e.target.value)}
+              onChange={(v) => change(setTeam, v)}
             />
           </label>
           <label>
@@ -303,75 +404,92 @@ export default function Discovery() {
                 change(setPosition, e.target.value);
               }}
             >
-              {sport === "NFL" ? <option value="FANTASY">All fantasy positions</option> : <option value="">All positions</option>}
-              {(sport === "NBA" ? ["G", "F", "C"] : ["QB", "RB", "WR", "TE", "FB", "K", "D/ST"]).map((value) => (
-                <option key={value} value={value}>
-                  {sport === "NBA" ? ({ G: "Guard", F: "Forward", C: "Center" } as Record<string, string>)[value] : value}
-                </option>
-              ))}
+              {sport === "NFL" ? (
+                <option value="FANTASY">All fantasy positions</option>
+              ) : (
+                <option value="">All positions</option>
+              )}
+              <PositionOptions sport={sport} />
             </select>
           </label>
-          <label>
+          <label className="secondary-filter">
             Player pool
-            <select value={currentOnly ? "current" : "all"} onChange={(e) => {
-              setCurrentOnly(e.target.value === "current");
-              setRosterStatus("");
-              setOffset(0);
-            }}>
+            <select
+              value={pool}
+              onChange={(e) => {
+                setPool(e.target.value);
+                setRosterStatus("");
+                setOffset(0);
+              }}
+            >
+              <option value="ranked">Ranked players</option>
               <option value="current">Current pool</option>
               <option value="all">All historical players</option>
             </select>
           </label>
           <label>
             Stats
-            <select value={basis} onChange={(e) => { setBasis(e.target.value as "averages" | "stats"); setOffset(0); }}>
+            <select
+              value={basis}
+              onChange={(e) => {
+                setBasis(e.target.value as "averages" | "stats");
+                setOffset(0);
+              }}
+            >
               <option value="averages">Per game</option>
               <option value="stats">Season totals</option>
             </select>
           </label>
-          <label>
-            Roster status
-            <select
-              value={rosterStatus}
-              onChange={(e) => { change(setRosterStatus, e.target.value); if (e.target.value) setCurrentOnly(false); }}
-            >
-              <option value="">All statuses</option>
-              {Object.entries(rosterLabels).map(([key, label]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Identity status
-            <select
-              value={resolution}
-              onChange={(e) => change(setResolution, e.target.value)}
-            >
-              <option value="all">All identities</option>
-              <option value="resolved">Canonical athletes</option>
-              <option value="unresolved">Unresolved source identities</option>
-            </select>
-          </label>
-          <label>
-            Sort players
-            <select
-              value={sort}
-              onChange={(e) => change(setSort, e.target.value)}
-            >
-              <option value="performance">{sport === "NBA" ? "Points" : assetType === "TEAM_DEFENSE" ? "Sacks" : "PPR points"}</option>
-              <option value="name">Name A–Z</option>
-              <option value="last_observed">Most recently observed</option>
-            </select>
-          </label>
         </div>
-        <p className="discovery-coverage">
-          Current pool uses current-season records or fresh active roster evidence.
-          Reported retired and free-agent players are excluded.
-          {sport === "NBA" && " NBA roster status is often unverified."}
-          {" Stats cover regular-season "}{sport === "NBA" ? "played games" : "recorded logs"}; — means unavailable.
-        </p>
+        <div id="extra-filters" hidden={!expanded}>
+          <div className="research-filters">
+            <label>
+              Roster status
+              <select
+                value={rosterStatus}
+                onChange={(e) => {
+                  change(setRosterStatus, e.target.value);
+                  if (e.target.value) setPool("all");
+                }}
+              >
+                <option value="">All statuses</option>
+                {Object.entries(rosterLabels).map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Identity status
+              <select
+                value={resolution}
+                onChange={(e) => change(setResolution, e.target.value)}
+              >
+                <option value="all">All identities</option>
+                <option value="resolved">Canonical athletes</option>
+                <option value="unresolved">Unresolved source identities</option>
+              </select>
+            </label>
+          </div>
+        </div>
+        <details className="explanation">
+          <summary>Pool and stat definitions</summary>
+          <p className="discovery-coverage">
+            Ranked players have a current-season score. Search by name or team
+            to see a player's rank within the selected position. Choose Current
+            pool to include unranked players. Current pool uses current-season
+            records or fresh active roster evidence. Reported retired and
+            free-agent players are excluded.
+            {sport === "NBA" &&
+              " NBA fantasy points = PTS + 1.2 REB + 1.5 AST + 3 STL + 3 BLK − TO. Positions use ESPN eligibility where available. Yahoo settings may differ."}
+            {assetType === "TEAM_DEFENSE" &&
+              " Ranked by sacks because league D/ST scoring is unavailable."}
+            {" Stats cover regular-season "}
+            {sport === "NBA" ? "played games" : "recorded logs"}; — means
+            unavailable.
+          </p>
+        </details>
         {error ? (
           <div role="alert">
             Could not load player discovery.{" "}
@@ -383,7 +501,25 @@ export default function Discovery() {
           <p role="status">Loading player discovery…</p>
         ) : (
           <>
-            <div className="discovery-result-bar" aria-live="polite">{data.total.toLocaleString()} {sport} {assetType === "TEAM_DEFENSE" ? "defenses" : "players"} <span>{basis === "averages" ? "Per game" : "Season totals"} · Regular season</span></div>
+            <div className="discovery-result-bar" aria-live="polite">
+              <strong>
+                {data.total.toLocaleString()} {sport}{" "}
+                {assetType === "TEAM_DEFENSE" ? "defenses" : "players"}
+              </strong>
+              <span>
+                {basis === "averages" ? "Per game" : "Season totals"} ·{" "}
+                {
+                  data.items.find((item) => item.season_stats)?.season_stats
+                    ?.season
+                }{" "}
+                regular season ·{" "}
+                {sport === "NBA"
+                  ? "NBA fantasy points"
+                  : assetType === "TEAM_DEFENSE"
+                    ? "Sacks"
+                    : "PPR points"}
+              </span>
+            </div>
             {!data.items.length ? (
               <p className="table-state">No players match these filters.</p>
             ) : (
@@ -395,7 +531,18 @@ export default function Discovery() {
                       <th>Player</th>
                       {assetType !== "TEAM_DEFENSE" && <th>Roster</th>}
                       <th>{sport === "NBA" ? "GP" : "Logs"}</th>
-                      {columns.map(([key, label]) => <th key={key}>{label}</th>)}
+                      {columns.map(([key, label]) => (
+                        <th
+                          key={key}
+                          className={key === primary ? "ppr-value" : ""}
+                          aria-sort={key === primary ? "descending" : undefined}
+                        >
+                          {key === primary && (
+                            <span aria-hidden="true">↓ </span>
+                          )}
+                          {label}
+                        </th>
+                      ))}
                       <th>Last seen</th>
                     </tr>
                   </thead>
@@ -403,28 +550,56 @@ export default function Discovery() {
                     {data.items.map((player) => (
                       <tr key={player.id}>
                         <td>
-                          <button
-                            className="player-name"
+                          <PlayerButton
+                            name={player.name}
+                            rank={player.rank}
+                            position={player.position}
+                            team={player.team}
                             onClick={() => setSelected(player)}
-                          >
-                            {player.name}
-                          </button>
-                          <small className="discovery-player-meta">{player.team ?? "—"} · {player.position ?? "—"}</small>
+                          />
                         </td>
                         {assetType !== "TEAM_DEFENSE" && (
                           <td>
-                            <small className="muted" title={rosterLabel(player.roster_status, player.roster_freshness)}>
-                              {player.roster_status === "unknown" || !player.roster_status
+                            <small
+                              className="muted"
+                              title={rosterLabel(
+                                player.roster_status,
+                                player.roster_freshness,
+                              )}
+                            >
+                              {player.roster_status === "unknown" ||
+                              !player.roster_status
                                 ? "Unverified"
-                                : player.roster_status === "team_reported" && player.roster_freshness === "stale"
+                                : player.roster_status === "team_reported" &&
+                                    player.roster_freshness === "stale"
                                   ? "Stale team"
-                                  : rosterLabel(player.roster_status, player.roster_freshness)}
+                                  : rosterLabel(
+                                      player.roster_status,
+                                      player.roster_freshness,
+                                    )}
                             </small>
                           </td>
                         )}
                         <td>{formatStat(player.season_stats?.logs)}</td>
-                        {columns.map(([key]) => <td key={key} className={key === "fantasy_points_ppr" || key === "points" ? "ppr-value" : undefined}>{formatStat(key.endsWith("_pct") ? player.season_stats?.rates[key]?.value : player.season_stats?.[basis][key])}</td>)}
-                        <td>{player.last_observed ?? player.season_stats?.period_end ?? "—"}</td>
+                        {columns.map(([key]) => (
+                          <td
+                            key={key}
+                            className={
+                              key === primary ? "ppr-value" : undefined
+                            }
+                          >
+                            {formatStat(
+                              key.endsWith("_pct")
+                                ? player.season_stats?.rates[key]?.value
+                                : player.season_stats?.[basis][key],
+                            )}
+                          </td>
+                        ))}
+                        <td>
+                          {player.last_observed ??
+                            player.season_stats?.period_end ??
+                            "—"}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

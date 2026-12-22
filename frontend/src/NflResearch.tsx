@@ -1,3 +1,5 @@
+import { DateRange, PositionOptions } from "./PlayerFilters";
+import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
 import GameLogExplorer from "./GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -386,6 +388,8 @@ export default function NflResearch() {
   };
   const changeSeason = (value: number) => {
     setSeason(value);
+    setDateFrom("");
+    setDateTo("");
     setOffset(0);
     setSelected(null);
     setNotice("");
@@ -396,17 +400,14 @@ export default function NflResearch() {
     <>
       <section className="page-heading research-heading">
         <div>
-          <p className="eyebrow">NFL · PLAYER INTELLIGENCE</p>
-          <h1>Find your next edge.</h1>
+          <h1>NFL research</h1>
           <a className="trend-entry" href="#trends-nfl">
             Explore rising & falling players ↗
           </a>
-          <p className="intro">
-            Season production. Weekly opportunity. Every game in context.
-          </p>
         </div>
         <button
           className="button primary"
+          aria-label={busy ? "Refreshing NFL data" : "Force refresh NFL data"}
           disabled={busy || season === null}
           onClick={() => void refresh()}
         >
@@ -415,7 +416,10 @@ export default function NflResearch() {
               <span className="spinner" /> Refreshing…
             </>
           ) : (
-            "↻ Force refresh NFL data"
+            <>
+              <Icon name="refresh" />
+              Force refresh<span className="refresh-sport"> NFL data</span>
+            </>
           )}
         </button>
       </section>
@@ -469,18 +473,6 @@ export default function NflResearch() {
         className="catalog research-catalog"
         aria-label="NFL season statistics"
       >
-        <div className="catalog-title">
-          <div>
-            <h2>
-              Season leaders{" "}
-              <span className="small-badge">{season || "NFL"}</span>
-            </h2>
-            <p>
-              Select {defense ? "a team defense" : "a player"} to explore weekly
-              game logs.
-            </p>
-          </div>
-        </div>
         <div className="research-filters">
           <label>
             Season
@@ -533,13 +525,11 @@ export default function NflResearch() {
               }}
             >
               <option value="">All fantasy positions</option>
-              {["QB", "RB", "WR", "TE", "FB", "K", "D/ST"].map((p) => (
-                <option key={p}>{p}</option>
-              ))}
+              <PositionOptions sport="NFL" />
             </select>
           </label>
           <label className="research-search">
-            Find a player
+            {defense ? "Find a defense" : "Find a player"}
             <input
               aria-label="Search NFL statistics"
               placeholder="Search by name…"
@@ -549,108 +539,97 @@ export default function NflResearch() {
             />
           </label>
         </div>
-        <div
-          className="research-filters"
-          aria-label="Historical window controls"
+        <MobileFilters
+          active={
+            advanced ||
+            history !== "season" ||
+            basis !== "totals" ||
+            Boolean(dateFrom || dateTo)
+          }
         >
-          <label>
-            Window
-            <select
-              value={history}
-              onChange={(e) => {
-                setHistory(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="season">All recorded games</option>
-              <option value="last3">Last 3 recorded games</option>
-              <option value="last5">Last 5 recorded games</option>
-            </select>
-          </label>
-          <label>
-            Statistics
-            <select
-              aria-label="Statistics"
-              value={advanced ? "advanced" : "box"}
-              onChange={(e) => {
-                setAdvanced(e.target.value === "advanced");
-                setSort(defense ? "sacks" : "fantasy_points_ppr");
-                setDirection("desc");
-                setOffset(0);
-              }}
-            >
-              <option value="box">Box score</option>
-              <option value="advanced">Advanced</option>
-            </select>
-          </label>
-          <label>
-            Values
-            <select
-              value={basis}
-              onChange={(e) => {
-                setBasis(e.target.value);
-                setOffset(0);
-              }}
-            >
-              <option value="totals">Totals</option>
-              <option value="averages">Per recorded game</option>
-            </select>
-          </label>
-          <label>
-            From date
-            <input
-              type="date"
-              value={dateFrom}
-              onChange={(e) => {
-                setDateFrom(e.target.value);
-                setOffset(0);
-              }}
-            />
-          </label>
-          <label>
-            Through date
-            <input
-              type="date"
-              value={dateTo}
-              onChange={(e) => {
-                setDateTo(e.target.value);
+          <div
+            className="research-filters"
+            aria-label="Historical window controls"
+          >
+            <label>
+              Window
+              <select
+                value={history}
+                onChange={(e) => {
+                  setHistory(e.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="season">All recorded games</option>
+                <option value="last3">Last 3 recorded games</option>
+                <option value="last5">Last 5 recorded games</option>
+              </select>
+            </label>
+            <label>
+              Statistics
+              <select
+                aria-label="Statistics"
+                value={advanced ? "advanced" : "box"}
+                onChange={(e) => {
+                  setAdvanced(e.target.value === "advanced");
+                  setSort(defense ? "sacks" : "fantasy_points_ppr");
+                  setDirection("desc");
+                  setOffset(0);
+                }}
+              >
+                <option value="box">Box score</option>
+                <option value="advanced">Advanced</option>
+              </select>
+            </label>
+            <label>
+              Values
+              <select
+                value={basis}
+                onChange={(e) => {
+                  setBasis(e.target.value);
+                  setOffset(0);
+                }}
+              >
+                <option value="totals">Totals</option>
+                <option value="averages">Per recorded game</option>
+              </select>
+            </label>
+            <DateRange
+              from={dateFrom}
+              through={dateTo}
+              latest={status?.season === season ? status.latest_game_day : null}
+              onChange={(a, b) => {
+                setDateFrom(a);
+                setDateTo(b);
                 setOffset(0);
               }}
             />
-          </label>
-          {(dateFrom || dateTo) && (
-            <button
-              className="button"
-              onClick={() => {
-                setDateFrom("");
-                setDateTo("");
-                setOffset(0);
-              }}
-            >
-              Clear dates
-            </button>
+          </div>
+          {defense && (
+            <p className="coverage-note">
+              Scoreboard PA includes all opposing points. Fantasy D/ST scoring
+              is unavailable.
+            </p>
           )}
-        </div>
-        {defense && (
-          <p className="coverage-note">
-            Scoreboard PA includes all opposing points. Fantasy D/ST scoring is
-            unavailable.
-          </p>
-        )}
-        {!defense && status?.team_opportunity_coverage && (
+        </MobileFilters>
+        <details className="explanation">
+          <summary>How these stats are calculated</summary>
+          {!defense && status?.team_opportunity_coverage && (
+            <p className="history-explanation">
+              Team opportunities:{" "}
+              {status.team_opportunity_coverage.team_game_logs.toLocaleString()}{" "}
+              team-game records. Shares divide player totals by matching team
+              totals for the selected games. Missing or inconsistent counts
+              leave the share unavailable.
+            </p>
+          )}
           <p className="history-explanation">
-            Team opportunities:{" "}
-            {status.team_opportunity_coverage.team_game_logs.toLocaleString()}{" "}
-            team-game records. Shares divide player totals by matching team
-            totals for the selected games. Missing or inconsistent counts leave
-            the share unavailable.
+            Dates are inclusive. Recent windows use each player’s latest
+            recorded games inside the date range, not calendar weeks. Missing
+            games are not counted as zero. Open a player for exact dates and
+            percentages.
           </p>
-        )}
-        <p className="history-explanation">
-          Dates are inclusive. Recent windows use each player’s latest recorded
-          games inside the date range, not calendar weeks. Missing games are not
-          counted as zero. Open a player for exact dates and percentages.
-        </p>
+        </details>
         {error || statusError ? (
           <div className="table-state" role="alert">
             <p>{error || "Couldn’t load refresh status."}</p>
@@ -684,7 +663,7 @@ export default function NflResearch() {
                 : "Totals across recorded logs"}
             </div>
             <div className="table-scroll">
-              <table className="research-table">
+              <table className="research-table leaders">
                 <caption className="sr-only">
                   {defense
                     ? "NFL season defense statistics"
@@ -703,7 +682,7 @@ export default function NflResearch() {
                     >
                       <button onClick={() => order("name")}>PLAYER</button>
                     </th>
-                    <th>TEAM / POS</th>
+
                     <th>LOGS</th>
                     {visibleColumns.map(([key, label]) => (
                       <th
@@ -717,12 +696,12 @@ export default function NflResearch() {
                         }
                       >
                         <button onClick={() => order(key)}>
-                          {label}{" "}
-                          {sort === key
-                            ? direction === "desc"
-                              ? "↓"
-                              : "↑"
-                            : ""}
+                          {sort === key && (
+                            <span aria-hidden="true">
+                              {direction === "desc" ? "↓ " : "↑ "}
+                            </span>
+                          )}
+                          {label}
                         </button>
                       </th>
                     ))}
@@ -732,22 +711,12 @@ export default function NflResearch() {
                   {page.items.map((p) => (
                     <tr key={p.gsis_id}>
                       <td>
-                        <button
-                          className="player-name"
+                        <PlayerButton
+                          name={p.name}
+                          team={p.team}
+                          position={p.position}
                           onClick={() => setSelected(p.gsis_id)}
-                        >
-                          <span className="avatar nfl" aria-hidden="true">
-                            {p.name
-                              .split(" ")
-                              .map((n) => n[0])
-                              .slice(0, 2)
-                              .join("")}
-                          </span>
-                          {p.name}
-                        </button>
-                      </td>
-                      <td>
-                        {p.team} <span className="position">{p.position}</span>
+                        />
                       </td>
                       <td
                         title={`${p.period_start || ""} to ${p.period_end || ""}`}
@@ -769,9 +738,7 @@ export default function NflResearch() {
                                   ? `${p.coverage[key].observed}/${p.coverage[key].expected} recorded games have this metric`
                                   : "Coverage unavailable"
                           }
-                          className={
-                            key === "fantasy_points_ppr" ? "ppr-value" : ""
-                          }
+                          className={key === sort ? "ppr-value" : ""}
                         >
                           {p.advanced_metrics?.[key]
                             ? advancedValue(p.advanced_metrics[key])

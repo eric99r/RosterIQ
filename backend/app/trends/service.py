@@ -4,9 +4,11 @@ from sqlalchemy import select
 
 from app.imports.service import freshness
 from app.nba.models import NbaAthlete, NbaLog
+from app.nba.positions import matches_position as nba_matches
+from app.nba.positions import season_positions
 from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog, NflTeamOpportunity
 from app.nfl.opportunity import join_team_opportunities, team_evidence
-from app.nfl.positions import FANTASY_POSITIONS
+from app.nfl.positions import FANTASY_POSITIONS, matches_position
 from app.trends.calculation import DEFENSE_RULE_VERSION, RULE_VERSION, Observation, calculate
 
 
@@ -54,6 +56,7 @@ def list_trends(
         ]
         source, dataset, namespace = "nflverse", "team_defense_stats", "sleeper:nfl"
     elif sport == "NBA":
+        positions = season_positions(session, season)
         query = (
             select(NbaLog, NbaAthlete.name)
             .join(NbaAthlete)
@@ -69,7 +72,7 @@ def list_trends(
                     log.game_id,
                     log.gameday,
                     log.stats,
-                    log.position,
+                    positions.get(log.espn_id, log.position),
                     log.team,
                     None if log.did_not_play is None else not log.did_not_play,
                 ),
@@ -113,7 +116,7 @@ def list_trends(
         result = calculate(group["observations"], sport, policy)
         if sport == "NFL" and not defense and result["position"] not in FANTASY_POSITIONS:
             continue
-        if position and result["position"] != position:
+        if not (nba_matches if sport == "NBA" else matches_position)(result["position"], position):
             continue
         if role_label and result["role"]["label"] != role_label:
             continue

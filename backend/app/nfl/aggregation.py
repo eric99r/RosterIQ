@@ -7,6 +7,7 @@ from math import fsum
 from typing import Literal
 
 from app.core.advanced_metrics import UNAVAILABLE, VERSION, advanced_metrics
+from app.nba.scoring import fantasy_points
 from app.nfl.defense_provider import team_code
 from app.nfl.opportunity import opportunity_shares
 from app.nfl.provider import METRICS
@@ -53,8 +54,16 @@ def aggregate(records, window: Window, metrics=METRICS, rate_definitions=RATES, 
     """Records are already selected; no rounding before sorting or calculating rates."""
     count = len(records)
     totals, averages, coverage = {}, {}, {}
+    if sport == "NBA":
+        metrics = (*metrics, "fantasy_points")
     for metric in metrics:
-        known = [log.stats[metric] for log, _ in records if log.stats.get(metric) is not None]
+        values = (
+            fantasy_points(log.stats)
+            if sport == "NBA" and metric == "fantasy_points"
+            else log.stats.get(metric)
+            for log, _ in records
+        )
+        known = [value for value in values if value is not None]
         complete = count > 0 and len(known) == count
         totals[metric] = fsum(known) if complete else None
         averages[metric] = totals[metric] / count if complete else None

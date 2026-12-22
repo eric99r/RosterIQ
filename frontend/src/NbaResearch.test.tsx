@@ -41,6 +41,7 @@ it("passes historical filters, displays game logs, and retains refresh failure f
       return new Response(
         JSON.stringify({
           season: 2026,
+          latest_game_day: "2026-11-03",
           supported_seasons: [2026, 2025, 2024, 2023],
           last_successful_run: null,
           latest_run: null,
@@ -71,12 +72,24 @@ it("passes historical filters, displays game logs, and retains refresh failure f
   const user = userEvent.setup();
   render(<NbaResearch />);
   await screen.findByRole("button", { name: "Sample Guard" });
+  expect(
+    fetcher.mock.calls.some(([path]) => path.includes("sort=fantasy_points")),
+  ).toBe(true);
+  await user.selectOptions(screen.getByLabelText("Quick dates"), "7");
+  expect(screen.getByLabelText("From date")).toHaveValue("2026-10-28");
+  expect(screen.getByLabelText("Through date")).toHaveValue("2026-11-03");
+  await user.click(screen.getByRole("button", { name: "Clear dates" }));
+  expect(screen.getByLabelText("From date")).toHaveValue("");
+  await user.selectOptions(screen.getByLabelText("Position"), "PF");
   await user.selectOptions(screen.getByLabelText("Statistics"), "advanced");
   expect(await screen.findByText("60%")).toBeVisible();
   await user.click(screen.getByRole("button", { name: "eFG%" }));
   await waitFor(() =>
     expect(
-      fetcher.mock.calls.some(([url]) => url.includes("sort=effective_fg_pct")),
+      fetcher.mock.calls.some(
+        ([url]) =>
+          url.includes("sort=effective_fg_pct") && url.includes("position=PF"),
+      ),
     ).toBe(true),
   );
   await user.selectOptions(screen.getByLabelText("Season"), "2023");
@@ -90,6 +103,7 @@ it("passes historical filters, displays game logs, and retains refresh failure f
   );
   await user.click(await screen.findByRole("button", { name: "Sample Guard" }));
   await screen.findByText("DNP: Rest");
+  await user.click(screen.getByRole("button", { name: "Close game logs" }));
   await user.click(screen.getByRole("button", { name: "Force refresh" }));
   await screen.findByText("Refresh failed. Previous data is retained.");
   await screen.findByRole("button", { name: "Sample Guard" });

@@ -1,3 +1,4 @@
+import { DateRange, TeamInput } from "./PlayerFilters";
 import { useEffect, useState } from "react";
 import {
   advancedEvidence,
@@ -28,6 +29,7 @@ interface Summary {
   >;
 }
 interface Result {
+  position?: string;
   unavailable?: Record<string, string>;
   name: string;
   season?: number;
@@ -95,6 +97,7 @@ interface Result {
   }[];
 }
 const nbaColumns = [
+  ["fantasy_points", "FPTS"],
   ["minutes", "MIN"],
   ["points", "PTS"],
   ["rebounds", "REB"],
@@ -123,6 +126,52 @@ const nflColumns = [
   ["receiving_tds", "Rec TD"],
   ["fg_made", "FGM"],
 ];
+function roleMetrics(position?: string) {
+  const receiving = [
+    ["targets", "Targets"],
+    ["receptions", "Receptions"],
+    ["receiving_yards", "Rec yards"],
+    ["receiving_tds", "Rec TDs"],
+  ];
+  switch (position) {
+    case "WR":
+    case "TE":
+      return { stats: receiving, rate: "catch_pct", shares: ["target_share"] };
+    case "RB":
+    case "FB":
+      return {
+        stats: [
+          ["carries", "Carries"],
+          ["rushing_yards", "Rush yards"],
+          ["rushing_tds", "Rush TDs"],
+          ...receiving.slice(0, 2),
+        ],
+        rate: "catch_pct",
+        shares: ["carry_share", "target_share"],
+      };
+    case "QB":
+      return {
+        stats: [
+          ["passing_yards", "Pass yards"],
+          ["passing_tds", "Pass TDs"],
+          ["passing_interceptions", "INT"],
+          ["rushing_yards", "Rush yards"],
+        ],
+        rate: "completion_pct",
+        shares: ["pass_attempt_share"],
+      };
+    case "K":
+      return {
+        stats: [
+          ["fg_made", "FG made"],
+          ["fg_att", "FG attempts"],
+          ["pat_made", "PAT made"],
+        ],
+        rate: "field_goal_pct",
+        shares: [],
+      };
+  }
+}
 const value = (n: number | null | undefined) =>
   n == null ? "—" : n.toLocaleString(undefined, { maximumFractionDigits: 2 });
 const statusName = (status?: string) =>
@@ -243,6 +292,7 @@ export default function GameLogExplorer({
   dateTo = "",
   revision = 0,
   defense = false,
+  embedded = false,
 }: {
   sport: Sport;
   player: string;
@@ -253,6 +303,7 @@ export default function GameLogExplorer({
   dateTo?: string;
   revision?: number;
   defense?: boolean;
+  embedded?: boolean;
 }) {
   const [from, setFrom] = useState(dateFrom);
   const [through, setThrough] = useState(dateTo);
@@ -299,6 +350,8 @@ export default function GameLogExplorer({
       controller.abort();
     };
   }, [sport, player, search, revision, attempt, invalid, defense]);
+  const role =
+    sport === "NFL" && !defense ? roleMetrics(data?.position) : undefined;
   const columns = defense
     ? [
         ["sacks", "Sacks"],
@@ -314,43 +367,40 @@ export default function GameLogExplorer({
       ]
     : sport === "NBA"
       ? nbaColumns
-      : nflColumns;
+      : [...nflColumns].sort(
+          ([a], [b]) =>
+            Number(
+              role?.stats.some(([key]) => key === b) ||
+                b === "fantasy_points_ppr",
+            ) -
+            Number(
+              role?.stats.some(([key]) => key === a) ||
+                a === "fantasy_points_ppr",
+            ),
+        );
   const total = data?.total ?? data?.items.length ?? 0;
   const run = data?.source_status?.last_successful_run;
   return (
     <section aria-label={`${sport} player game history`}>
-      <h2>{data?.name ?? "Player game history"}</h2>
+      {!embedded && <h2>{data?.name ?? "Player game history"}</h2>}
       <div className="research-filters log-filters">
-        <label>
-          Game date from
-          <input
-            type="date"
-            value={from}
-            onChange={(e) => {
-              setFrom(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </label>
-        <label>
-          Game date through
-          <input
-            type="date"
-            value={through}
-            onChange={(e) => {
-              setThrough(e.target.value);
-              setOffset(0);
-            }}
-          />
-        </label>
+        <DateRange
+          game
+          from={from}
+          through={through}
+          onChange={(a, b) => {
+            setFrom(a);
+            setThrough(b);
+            setOffset(0);
+          }}
+        />
         <label>
           Opponent abbreviation
-          <input
+          <TeamInput
             value={opponent}
-            maxLength={10}
-            placeholder={sport === "NBA" ? "BOS" : "KC"}
-            onChange={(e) => {
-              setOpponent(e.target.value);
+            sport={sport}
+            onChange={(value) => {
+              setOpponent(value);
               setOffset(0);
             }}
           />
@@ -442,8 +492,10 @@ export default function GameLogExplorer({
                   {sport === "NBA" ? "played records" : "recorded games"}
                 </strong>{" "}
                 · {data.summary.period_start ?? "No observations"} through{" "}
-                {data.summary.period_end ?? "—"}. Summary covers all matching
-                games before pagination.
+                {data.summary.period_end ?? "—"}.{" "}
+                {sport === "NFL" && !defense
+                  ? "Averages use recorded games only. Missing weeks have no player stat line and are excluded."
+                  : "Summary covers all matching games before pagination."}
               </p>
               <div className="history-cards">
                 {(defense
@@ -455,11 +507,12 @@ export default function GameLogExplorer({
                     ]
                   : sport === "NBA"
                     ? [
+                        ["fantasy_points", "Fantasy points"],
                         ["points", "Points"],
                         ["rebounds", "Rebounds"],
                         ["assists", "Assists"],
                       ]
-                    : [["fantasy_points_ppr", "PPR"]]
+                    : [["fantasy_points_ppr", "PPR"], ...(role?.stats ?? [])]
                 ).map(([key, label]) => (
                   <div key={key}>
                     <span>{label} total</span>
@@ -470,20 +523,23 @@ export default function GameLogExplorer({
                     </small>
                   </div>
                 ))}
-                {Object.entries(data.summary.rates ?? {}).map(([key, rate]) => (
-                  <div key={key}>
-                    <span>{key.replaceAll("_", " ")}</span>
-                    <strong>
-                      {value(rate.value)}
-                      {rate.value == null ? "" : "%"}
-                    </strong>
-                    <small>
-                      {value(rate.numerator)} / {value(rate.denominator)}
-                    </small>
-                  </div>
-                ))}
-                {Object.entries(data.summary.opportunity_shares ?? {}).map(
-                  ([key, share]) => (
+                {Object.entries(data.summary.rates ?? {})
+                  .filter(([key]) => !role || role.rate === key)
+                  .map(([key, rate]) => (
+                    <div key={key}>
+                      <span>{key.replaceAll("_", " ")}</span>
+                      <strong>
+                        {value(rate.value)}
+                        {rate.value == null ? "" : "%"}
+                      </strong>
+                      <small>
+                        {value(rate.numerator)} / {value(rate.denominator)}
+                      </small>
+                    </div>
+                  ))}
+                {Object.entries(data.summary.opportunity_shares ?? {})
+                  .filter(([key]) => !role || role.shares.includes(key))
+                  .map(([key, share]) => (
                     <div key={key}>
                       <span>{key.replaceAll("_", " ")}</span>
                       <strong>
@@ -496,8 +552,7 @@ export default function GameLogExplorer({
                           : `${share.valid_logs}/${share.expected_logs} valid paired games`}
                       </small>
                     </div>
-                  ),
-                )}
+                  ))}
               </div>
               {Object.keys(data.summary.advanced_metrics ?? {}).length > 0 && (
                 <details>
@@ -571,7 +626,7 @@ export default function GameLogExplorer({
             </p>
           ) : (
             <div className="table-scroll">
-              <table className="research-table">
+              <table className="research-table game-lines">
                 <caption className="sr-only">Game logs for {data.name}</caption>
                 <thead>
                   <tr>
@@ -581,7 +636,9 @@ export default function GameLogExplorer({
                     <th>Game status</th>
                     <th>Participation</th>
                     {columns.map(([key, label]) => (
-                      <th key={key}>{label}</th>
+                      <th className="numeric" key={key}>
+                        {label}
+                      </th>
                     ))}
                     {sport === "NFL" && !defense && (
                       <>
@@ -615,7 +672,9 @@ export default function GameLogExplorer({
                                 : "unknown"))}
                       </td>
                       {columns.map(([key]) => (
-                        <td key={key}>{value(log.stats[key])}</td>
+                        <td className="numeric" key={key}>
+                          {value(log.stats[key])}
+                        </td>
                       ))}
                       {sport === "NFL" && !defense && (
                         <>

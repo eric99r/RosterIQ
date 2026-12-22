@@ -119,6 +119,7 @@ def test_nba_catalog_replay_latest_evidence_and_missing_attributes(client):
     assert summary["logs"] == 1
     assert summary["averages"]["points"] == 20
     assert summary["averages"]["rebounds"] is None
+    assert client.get("/api/v1/discovery/players?sport=NBA&ranked_only=true").json()["total"] == 0
     with next(client.app.dependency_overrides[get_session]()) as session:
         latest = session.get(NbaLog, ("001", "2026"))
         latest.team = ""

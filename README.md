@@ -1,5 +1,25 @@
 # RosterIQ
 
+Open [Player discovery](http://localhost:3000/) for the configured current
+regular season. Choose NFL or NBA, then **Per game** or **Season totals**.
+Search by name or type a team abbreviation to narrow the rankings. Change
+**Player pool** to **Current pool** to include players without a complete
+score. [Catalog](http://localhost:3000/#main) keeps individual source records
+available for checking imports.
+
+NFL uses source PPR per recorded game. Team D/ST ranks by sacks until league
+scoring is available. NBA uses [NBA fantasy scoring](https://www.nba.com/news/nba-unveils-new-official-fantasy-scoring)
+per played game. These baselines may differ from your league settings.
+Open a player for game history and the evidence behind the numbers.
+
+Migration `0010` adds season-specific NBA positions. New NBA refreshes request
+eligibility automatically. After upgrading an existing database, populate
+positions for already imported seasons without replacing the game logs.
+
+```sh
+docker compose exec api python -m app.nba.position_import
+```
+
 Catalog and Player Discovery include roster-status filters and provider evidence.
 Refresh the existing NFL catalog's roster metadata using the current season:
 
@@ -100,7 +120,7 @@ participation rules, validation evidence and limitations.
 
 ## NFL research and game logs
 
-Open **NFL research** in the sidebar (or `http://localhost:3000/#nfl`). Select a
+Open **NFL research** in the navigation bar (or `http://localhost:3000/#nfl`). Select a
 season, regular season/postseason, position, or player name. Click a column to sort
 season totals and a player to open weekly game logs. Verified catalog profiles also
 show their current-season logs. The interface uses a responsive navy/teal theme.

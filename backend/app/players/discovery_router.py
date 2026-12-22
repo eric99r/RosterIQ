@@ -25,6 +25,7 @@ def players(
     asset_type: Literal["ATHLETE", "TEAM_DEFENSE"] = "ATHLETE",
     current_only: bool = False,
     include_stats: bool = False,
+    ranked_only: bool = False,
     stat_basis: Literal["averages", "stats"] = "averages",
 ):
     return discover(
@@ -43,4 +44,5 @@ def players(
         current_only,
         include_stats,
         stat_basis,
+        ranked_only=ranked_only,
     )
