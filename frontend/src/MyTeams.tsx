@@ -17,6 +17,11 @@ interface Settings {
   settings: {
     league_size: number | null;
     scoring_format: string | null;
+    scoring_weights?: Record<string, number | null> | null;
+    waivers?: {
+      mode: string | null;
+      details: Record<string, unknown> | null;
+    } | null;
     roster_slots:
       | {
           slot: string;
@@ -59,6 +64,7 @@ interface Preview {
   }[];
 }
 interface Snapshot {
+  source?: "manual" | "sleeper";
   id: string;
   scope: "team" | "league";
   source_as_of: string;
@@ -68,6 +74,11 @@ interface Snapshot {
   unresolved_at_import: number;
 }
 interface Roster {
+  waiver_state?: {
+    waiver_position: number | null;
+    waiver_budget_used: number | null;
+    total_moves: number | null;
+  } | null;
   managed_team_id: string;
   snapshot: Snapshot | null;
   settings_version: Settings | null;
@@ -344,6 +355,267 @@ function ImportPanel({
   );
 }
 
+interface SleeperLeague {
+  league_id: string;
+  name: string;
+  size: number;
+  status: string | null;
+}
+interface SleeperTeam {
+  roster_id: string;
+  user_id: string;
+  name: string;
+  display_name: string | null;
+  relation: string;
+}
+
+function SleeperPanel({
+  onApplied,
+  onClose,
+}: {
+  onApplied: (id: string) => void;
+  onClose: () => void;
+}) {
+  const [user, setUser] = useState("");
+  const [leagueId, setLeagueId] = useState("");
+  const [season, setSeason] = useState(new Date().getFullYear());
+  const [account, setAccount] = useState<string | null>(null);
+  const [leagues, setLeagues] = useState<SleeperLeague[] | null>(null);
+  const [league, setLeague] = useState("");
+  const [teams, setTeams] = useState<SleeperTeam[] | null>(null);
+  const [team, setTeam] = useState("");
+  const [preview, setPreview] = useState<Preview | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const selected = teams?.find(
+    (item) => team === item.roster_id + ":" + item.user_id,
+  );
+  function reset() {
+    setLeagues(null);
+    setLeague("");
+    setTeams(null);
+    setTeam("");
+    setPreview(null);
+    setError("");
+  }
+  async function run(action: () => Promise<void>) {
+    setBusy(true);
+    setError("");
+    try {
+      await action();
+    } catch (error) {
+      setError(
+        error instanceof Error ? error.message : "Sleeper request failed.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function discover() {
+    reset();
+    const result = await postJson<{
+      account: { user_id: string } | null;
+      leagues: SleeperLeague[];
+    }>("/sleeper/leagues", {
+      user: user.trim() || null,
+      league_id: leagueId.trim() || null,
+      season,
+    });
+    setAccount(result.account?.user_id ?? null);
+    setLeagues(result.leagues);
+    setLeague(result.leagues[0]?.league_id ?? "");
+  }
+  async function loadTeams() {
+    setTeams(null);
+    setPreview(null);
+    const result = await postJson<SleeperTeam[]>("/sleeper/teams", {
+      league_id: league,
+      season,
+      user_id: account,
+    });
+    setTeams(result);
+    setTeam(result[0] ? result[0].roster_id + ":" + result[0].user_id : "");
+  }
+  async function sync(apply: boolean) {
+    if (!selected) return;
+    const data = {
+      league_id: league,
+      season,
+      roster_id: selected.roster_id,
+      user_id: selected.user_id,
+    };
+    if (apply) {
+      const result = await postJson<{ managed_team_id: string }>(
+        "/sleeper/sync",
+        data,
+      );
+      onApplied(result.managed_team_id);
+    } else {
+      setPreview(null);
+      setPreview(await postJson<Preview>("/sleeper/preview", data));
+    }
+  }
+  return (
+    <section className="catalog team-import" aria-label="Connect Sleeper">
+      <div className="section-heading">
+        <h2>Connect Sleeper NFL</h2>
+        <button className="button" disabled={busy} onClick={onClose}>
+          Close connection
+        </button>
+      </div>
+      <p className="fine-print">
+        Discover your league using Sleeper's public, read-only API. No password
+        or API key is needed.
+      </p>
+      <div className="research-filters">
+        <label>
+          Sleeper username or user ID
+          <input
+            value={user}
+            disabled={busy}
+            onChange={(e) => {
+              setUser(e.target.value);
+              reset();
+            }}
+          />
+        </label>
+        <label>
+          League ID (optional)
+          <input
+            value={leagueId}
+            disabled={busy}
+            onChange={(e) => {
+              setLeagueId(e.target.value);
+              reset();
+            }}
+          />
+        </label>
+        <label>
+          Season
+          <input
+            type="number"
+            min={1900}
+            max={2100}
+            value={season}
+            disabled={busy}
+            onChange={(e) => {
+              setSeason(Number(e.target.value));
+              reset();
+            }}
+          />
+        </label>
+        <button
+          className="button primary"
+          disabled={busy || (!user.trim() && !leagueId.trim())}
+          onClick={() => void run(discover)}
+        >
+          Discover leagues
+        </button>
+      </div>
+      {leagues?.length === 0 && <p>No NFL leagues found for this season.</p>}
+      {!!leagues?.length && (
+        <div className="research-filters">
+          <label>
+            League
+            <select
+              value={league}
+              disabled={busy}
+              onChange={(e) => {
+                setLeague(e.target.value);
+                setTeams(null);
+                setPreview(null);
+              }}
+            >
+              {leagues.map((item) => (
+                <option key={item.league_id} value={item.league_id}>
+                  {item.name} · {item.size} teams
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="button"
+            disabled={busy}
+            onClick={() => void run(loadTeams)}
+          >
+            Find managed teams
+          </button>
+        </div>
+      )}
+      {teams?.length === 0 && (
+        <p>No matching managed teams found in this league.</p>
+      )}
+      {!!teams?.length && (
+        <div className="research-filters">
+          <label>
+            Managed team
+            <select
+              value={team}
+              disabled={busy}
+              onChange={(e) => {
+                setTeam(e.target.value);
+                setPreview(null);
+              }}
+            >
+              {teams.map((item) => (
+                <option
+                  key={item.roster_id + ":" + item.user_id}
+                  value={item.roster_id + ":" + item.user_id}
+                >
+                  {item.name} · {item.display_name ?? item.user_id} (
+                  {item.relation})
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            className="button"
+            disabled={busy || !selected}
+            onClick={() => void run(() => sync(false))}
+          >
+            Preview sync
+          </button>
+        </div>
+      )}
+      {busy && <p role="status">Reading Sleeper league…</p>}
+      {error && (
+        <p role="alert" className="import-error">
+          {error}
+        </p>
+      )}
+      {preview && (
+        <>
+          <div className="history-cards">
+            <div>
+              <span>League rosters</span>
+              <strong>{preview.teams}</strong>
+            </div>
+            <div>
+              <span>Roster entries</span>
+              <strong>{preview.entries}</strong>
+            </div>
+            <div>
+              <span>Unresolved</span>
+              <strong>{preview.unresolved}</strong>
+            </div>
+            <div>
+              <span>Settings gaps</span>
+              <strong>{preview.missing_settings.length}</strong>
+            </div>
+          </div>
+          <button
+            className="button primary"
+            disabled={busy}
+            onClick={() => void run(() => sync(true))}
+          >
+            Connect &amp; sync
+          </button>
+        </>
+      )}
+    </section>
+  );
+}
+
 function SettingsPanel({ settings }: { settings: Settings }) {
   return (
     <details className="explanation team-settings">
@@ -367,6 +639,12 @@ function SettingsPanel({ settings }: { settings: Settings }) {
         {settings.settings.league_size ?? "Unknown"} teams ·{" "}
         {settings.settings.scoring_format ?? "Scoring format unknown"}
       </p>
+      {settings.settings.waivers?.mode && (
+        <p>Waiver mode {settings.settings.waivers.mode.toUpperCase()}</p>
+      )}
+      {settings.settings.scoring_weights?.rec != null && (
+        <p>Reception scoring {settings.settings.scoring_weights.rec} points</p>
+      )}
       <h3>Roster slots</h3>
       {settings.settings.roster_slots?.length ? (
         <ul>
@@ -427,7 +705,11 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
               <strong>{formatTime(roster.snapshot.applied_at)}</strong>
             </div>
             <div>
-              <span>Source as of</span>
+              <span>
+                {roster.snapshot.source === "sleeper"
+                  ? "Sleeper fetched at"
+                  : "Source as of"}
+              </span>
               <strong>{formatTime(roster.snapshot.source_as_of)}</strong>
             </div>
             <div>
@@ -459,9 +741,31 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
               </p>
             )}
           <p className="fine-print">
-            Imported roster · settings version{" "}
-            {roster.settings_version?.version ?? "unknown"}
+            {roster.snapshot.source === "sleeper"
+              ? "Sleeper sync"
+              : "Imported roster"}{" "}
+            · settings version {roster.settings_version?.version ?? "unknown"}
           </p>
+          {roster.waiver_state && (
+            <div className="roster-summary">
+              <div>
+                <span>Waiver position</span>
+                <strong>
+                  {roster.waiver_state.waiver_position ?? "Unknown"}
+                </strong>
+              </div>
+              <div>
+                <span>Waiver budget used</span>
+                <strong>
+                  {roster.waiver_state.waiver_budget_used ?? "Unknown"}
+                </strong>
+              </div>
+              <div>
+                <span>Total moves</span>
+                <strong>{roster.waiver_state.total_moves ?? "Unknown"}</strong>
+              </div>
+            </div>
+          )}
           {roster.entries.length === 0 ? (
             <p className="table-state">
               The imported snapshot contains an empty roster.
@@ -525,6 +829,12 @@ export default function MyTeams() {
   const [active, setActive] = useState(savedTeam);
   const [revision, setRevision] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
+  const [sleeperOpen, setSleeperOpen] = useState(false);
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncError, setSyncError] = useState<{
+    teamId: string;
+    message: string;
+  } | null>(null);
   const [listError, setListError] = useState(false);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
@@ -568,8 +878,26 @@ export default function MyTeams() {
   }, [activeId, revision]);
   function applied(id: string) {
     setImportOpen(false);
+    setSleeperOpen(false);
     setActive(id);
     setRevision((value) => value + 1);
+  }
+  async function refreshSleeper() {
+    if (!current) return;
+    setSyncBusy(true);
+    setSyncError(null);
+    try {
+      await postJson("/sleeper/managed-teams/" + current.id + "/sync", {});
+    } catch (error) {
+      setSyncError({
+        teamId: current.id,
+        message:
+          error instanceof Error ? error.message : "Sleeper sync failed.",
+      });
+    } finally {
+      setSyncBusy(false);
+      setRevision((value) => value + 1);
+    }
   }
   return (
     <section className="my-teams" aria-label="My Teams">
@@ -588,14 +916,48 @@ export default function MyTeams() {
             <Icon name="refresh" /> Reload
           </button>
           <button
+            className="button"
+            aria-expanded={sleeperOpen}
+            onClick={() => {
+              setSleeperOpen((value) => !value);
+              setImportOpen(false);
+            }}
+          >
+            Connect Sleeper
+          </button>
+          {roster?.managed_team_id === activeId &&
+            roster?.snapshot?.source === "sleeper" && (
+              <button
+                className="button primary"
+                disabled={syncBusy}
+                onClick={() => void refreshSleeper()}
+              >
+                {syncBusy ? "Syncing…" : "Sync Sleeper"}
+              </button>
+            )}
+          <button
             className="button primary"
             aria-expanded={importOpen}
-            onClick={() => setImportOpen((value) => !value)}
+            onClick={() => {
+              setImportOpen((value) => !value);
+              setSleeperOpen(false);
+            }}
           >
             Import roster
           </button>
         </div>
       </div>
+      {syncError && syncError.teamId === activeId && (
+        <p role="alert" className="import-error">
+          {syncError.message}
+        </p>
+      )}
+      {sleeperOpen && (
+        <SleeperPanel
+          onApplied={applied}
+          onClose={() => setSleeperOpen(false)}
+        />
+      )}
       {importOpen && (
         <ImportPanel onApplied={applied} onClose={() => setImportOpen(false)} />
       )}

@@ -1,0 +1,115 @@
+{
+  "user/example": {
+    "user_id": "100",
+    "display_name": "Example manager"
+  },
+  "user/100/leagues/nfl/2026": [
+    {
+      "league_id": "900",
+      "sport": "nfl",
+      "season": "2026",
+      "total_rosters": 2,
+      "name": "Example league",
+      "status": "in_season"
+    }
+  ],
+  "league/900": {
+    "league_id": "900",
+    "sport": "nfl",
+    "season": "2026",
+    "total_rosters": 2,
+    "name": "Example league",
+    "status": "in_season",
+    "roster_positions": [
+      "RB",
+      "RB",
+      "DEF",
+      "BN"
+    ],
+    "settings": {
+      "reserve_slots": 1,
+      "taxi_slots": 1,
+      "waiver_type": 2,
+      "waiver_budget": 100,
+      "waiver_bid_min": 1,
+      "bench_lock": 0
+    },
+    "scoring_settings": {
+      "rec": 0.5,
+      "rush_yd": 0.1,
+      "pass_td": 4
+    }
+  },
+  "league/900/rosters": [
+    {
+      "league_id": "900",
+      "roster_id": 1,
+      "owner_id": "101",
+      "co_owners": [
+        "100"
+      ],
+      "players": [
+        "123",
+        "KC",
+        "124",
+        "125",
+        "126",
+        "127"
+      ],
+      "starters": [
+        "0",
+        "123",
+        "KC"
+      ],
+      "reserve": [
+        "124"
+      ],
+      "taxi": [
+        "125"
+      ],
+      "settings": {
+        "waiver_position": 3,
+        "waiver_budget_used": 12,
+        "total_moves": 4
+      }
+    },
+    {
+      "league_id": "900",
+      "roster_id": 2,
+      "owner_id": "102",
+      "co_owners": null,
+      "players": [
+        "128"
+      ],
+      "starters": [
+        "128",
+        "0",
+        "0"
+      ],
+      "reserve": [],
+      "taxi": [],
+      "settings": {
+        "waiver_position": 1
+      }
+    }
+  ],
+  "league/900/users": [
+    {
+      "user_id": "100",
+      "display_name": "Example manager",
+      "is_owner": false
+    },
+    {
+      "user_id": "101",
+      "display_name": "Primary manager",
+      "metadata": {
+        "team_name": "Test team"
+      }
+    },
+    {
+      "user_id": "102",
+      "display_name": "Other manager",
+      "is_owner": true
+    }
+  ]
+}

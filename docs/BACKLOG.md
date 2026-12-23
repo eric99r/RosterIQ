@@ -147,6 +147,16 @@ Acceptance:
 - Use recorded fixtures in tests; perform live read-only verification once a real
   league is selected. Do not make provider calls from ordinary CI tests.
 
+Implementation evidence (2026-12-23):
+- Added discovery, preview and on-demand refresh through the private snapshot
+  service. See [Sleeper synchronization](architecture/sleeper-sync.md).
+- Live read-only discovery, complete roster import and repeat refresh succeeded
+  with a selected NFL league. All observed roster entries resolved to existing
+  canonical identities, and the refreshed snapshot kept the same managed team.
+- Scoring modifiers, lineup-lock mode and add limits remain explicitly unknown.
+  Anonymized response fixtures cover co-ownership, roster slots, waiver state,
+  incomplete responses and rate-limited refreshes.
+
 ### RIQ-08 — Yahoo NBA connection and synchronization
 
 Outcome: authorized Yahoo data powers the NBA team profile.

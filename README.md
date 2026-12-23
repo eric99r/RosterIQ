@@ -447,8 +447,18 @@ profiles; previewing is read-only.
 The roster importer validates the file, retains historical roster snapshots
 and reports unresolved player IDs, source freshness and settings gaps.
 See [manual roster imports](docs/architecture/roster-import.md) for the
-file format, CLI commands and API. Live platform synchronization follows in
-the platform-specific MVP 3 issues.
+file format, CLI commands and API.
+
+### Connect Sleeper NFL
+
+In **My Teams**, choose **Connect Sleeper**, enter your username, user ID or
+league ID and the NFL season, and discover leagues. Select the league and
+managed roster, preview coverage and choose **Connect & sync**. **Sync Sleeper**
+fetches the latest snapshot on demand. The integration uses Sleeper's read-only
+public API and requires no credentials. [Sleeper API](https://docs.sleeper.com/)
+
+See [Sleeper synchronization](docs/architecture/sleeper-sync.md) for the API,
+source evidence, failure handling and implementation details.
 
 ## Fantasy league profiles (MVP 3)
 
