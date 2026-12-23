@@ -5,6 +5,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app.imports.models import ImportRun, RunStatus
+from app.imports.public import public_history
 
 STALE_AFTER_SECONDS = 86400
 INTERRUPTED_AFTER_SECONDS = 3600
@@ -66,6 +67,7 @@ def list_runs(session: Session, *, source=None, dataset=None, scope=None, limit=
         )
         if value is not None
     ]
+    filters.append(public_history())
     rows = session.scalars(
         select(ImportRun)
         .where(*filters)
@@ -93,6 +95,10 @@ def freshness(session: Session, *, source: str, dataset: str, scope: str) -> dic
         .order_by(ImportRun.ended_at.desc(), ImportRun.id.desc())
         .limit(1)
     )
+    return describe_freshness(source, dataset, scope, latest, success)
+
+
+def describe_freshness(source, dataset, scope, latest, success):
     now = datetime.now(UTC)
     # A fresh import of an old file does not imply fresh provider data. Local-file mtimes
     # are diagnostic only; they are not evidence of when the source was fetched.
@@ -111,3 +117,34 @@ def freshness(session: Session, *, source: str, dataset: str, scope: str) -> dic
         "age_seconds": age,
         "stale_after_seconds": STALE_AFTER_SECONDS,
     }
+
+
+def public_freshness(session, sport=None):
+    """Two window queries select the latest and latest successful public run per scope."""
+
+    def newest(successful):
+        order = ImportRun.ended_at if successful else ImportRun.started_at
+        partition = (ImportRun.source, ImportRun.dataset, ImportRun.scope)
+        query = select(
+            ImportRun.id,
+            func.row_number()
+            .over(partition_by=partition, order_by=(order.desc(), ImportRun.id.desc()))
+            .label("rank"),
+        ).where(public_history())
+        if successful:
+            query = query.where(ImportRun.status == RunStatus.SUCCEEDED)
+        if sport:
+            sources = ("sportsdataverse",) if sport == "NBA" else ("sleeper", "nflverse")
+            query = query.where(ImportRun.source.in_(sources))
+        ranked = query.subquery()
+        return {
+            (run.source, run.dataset, run.scope): run
+            for run in session.scalars(
+                select(ImportRun)
+                .join(ranked, ImportRun.id == ranked.c.id)
+                .where(ranked.c.rank == 1)
+            )
+        }
+
+    latest, successes = newest(False), newest(True)
+    return [describe_freshness(*key, latest[key], successes.get(key)) for key in sorted(latest)]

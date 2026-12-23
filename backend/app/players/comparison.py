@@ -7,22 +7,22 @@ from uuid import UUID
 from fastapi import APIRouter, HTTPException, Query
 from sqlalchemy import select
 
+from app.core.aggregation import Window, aggregate
 from app.core.config import get_settings
+from app.core.dependencies import Database
 from app.core.game_research import LogFilters
+from app.core.research_schemas import ComparisonPage
 from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
+from app.identities.statistics import statistical_ids, unique_statistical_id
 from app.nba import service as nba
-from app.nba.models import NbaAthlete
 from app.nba.provider import METRICS as NBA_METRICS
 from app.nba.provider import RATES as NBA_RATES
 from app.nfl import defense_service as defense
 from app.nfl import service as nfl
 from app.nfl.aggregation import RATES as NFL_RATES
-from app.nfl.aggregation import Window, aggregate
 from app.nfl.defense_provider import METRICS as DEFENSE_METRICS
-from app.nfl.models import DefenseUnit, NflAthlete
 from app.nfl.provider import METRICS as NFL_METRICS
 from app.players.models import Sport
-from app.players.router import Database
 
 router = APIRouter(prefix="/comparison", tags=["Player comparison"])
 
@@ -51,7 +51,7 @@ def resolve_selection(session, selection):
     return asset, identities, f"athlete:{asset.id}", asset.name
 
 
-@router.get("")
+@router.get("", response_model=ComparisonPage, response_model_exclude_unset=True)
 def compare(
     session: Database,
     sport: Sport,
@@ -90,27 +90,18 @@ def compare(
         if canonical_key in seen:
             raise HTTPException(422, "Duplicate comparison athlete")
         seen.add(canonical_key)
-        if is_defense:
-            keys = (
-                session.scalars(
-                    select(DefenseUnit.team).where(DefenseUnit.asset_id == asset.id)
-                ).all()
-                if isinstance(asset, FantasyAsset)
-                else []
-            )
-            read = defense.game_logs
-        elif sport == Sport.NBA:
-            keys = session.scalars(
-                select(NbaAthlete.espn_id).where(NbaAthlete.identity_id.in_(identities))
-            ).all()
-            read = nba.game_logs
-        else:
-            keys = session.scalars(
-                select(NflAthlete.gsis_id).where(NflAthlete.identity_id.in_(identities))
-            ).all()
-            read = nfl.game_logs
+        asset_id = asset.id if isinstance(asset, FantasyAsset) else asset.asset_id
+        keys = statistical_ids(session, sport, asset_type, asset_id, identities)
+        key = unique_statistical_id(keys)
+        read = (
+            defense.game_logs
+            if is_defense
+            else nba.game_logs
+            if sport == Sport.NBA
+            else nfl.game_logs
+        )
         result = (
-            read(session, keys[0], season, season_type, window, LogFilters(limit=1))
+            read(session, key, season, season_type, window, LogFilters(limit=1))
             if len(keys) == 1
             else None
         )
@@ -124,7 +115,7 @@ def compare(
                 "identity_status": "resolved"
                 if canonical_key.startswith("athlete:")
                 else "unresolved",
-                "source_player_id": keys[0] if len(keys) == 1 else None,
+                "source_player_id": key if len(keys) == 1 else None,
                 "reason": "ambiguous statistical identities"
                 if len(keys) > 1
                 else "no imported statistical identity"

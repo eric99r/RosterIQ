@@ -13,6 +13,7 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import LogFilters, bye_week, fixture_context, matches, nfl_status
+from app.core.refresh import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.identities.models import AssetType
 from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import create_asset_for_identity, resolve_identity
@@ -21,7 +22,6 @@ from app.imports.service import fail_run, freshness, start_run, utc
 from app.nfl import defense_provider as provider
 from app.nfl.aggregation import aggregate, historical_splits
 from app.nfl.models import DefenseLog, DefenseUnit, NflGame
-from app.nfl.service import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.players.models import Sport
 from app.providers.sleeper import load_catalog
 

@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, StringConstraints
@@ -46,3 +46,9 @@ class PlayerPage(BaseModel):
     total: int
     limit: int
     offset: int
+
+
+class StatisticalLink(BaseModel):
+    sport: Sport
+    player: str | None
+    status: Literal["available", "ambiguous", "missing"]

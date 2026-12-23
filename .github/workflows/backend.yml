@@ -29,6 +29,10 @@ jobs:
       - uses: actions/checkout@v4
       - name: Check full stack in Chromium
         run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --build --rm browser
+      - name: Seed deterministic research fixtures
+        run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm seed-browser
+      - name: Check populated research in Chromium
+        run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm -e REQUIRE_POPULATED=1 browser
       - name: Clean up
         if: always()
         run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml down --volumes

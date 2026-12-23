@@ -13,18 +13,18 @@ export default function PlayerDetails({
   const [player, setPlayer] = useState<Player | null>(null);
   const [error, setError] = useState(false);
   const [attempt, setAttempt] = useState(0);
-  const [gsis, setGsis] = useState<string | null>();
+  const [link, setLink] = useState<{ player: string | null; status: string }>();
   const [linkError, setLinkError] = useState(false);
   useEffect(() => {
     const controller = new AbortController();
-    setGsis(undefined);
+    setLink(undefined);
     setLinkError(false);
-    if (player?.sport !== "NFL" || player.id !== id) return;
-    getJson<{ gsis_id: string | null }>(
-      `/api/v1/nfl/catalog/${encodeURIComponent(id)}`,
+    if (player?.id !== id) return;
+    getJson<{ player: string | null; status: string }>(
+      `/api/v1/players/${encodeURIComponent(id)}/research`,
       controller.signal,
     )
-      .then((data) => setGsis(data.gsis_id || null))
+      .then(setLink)
       .catch(() => {
         if (!controller.signal.aborted) setLinkError(true);
       });
@@ -93,22 +93,9 @@ export default function PlayerDetails({
                 : player.position || "Position unavailable"}{" "}
               · {rosterLabel(player.roster_status, player.roster_freshness)}
             </p>
-            {player.sport === "NBA" ? (
-              player.provider === "espn:nba" ? (
-                <GameLogExplorer
-                  embedded
-                  sport="NBA"
-                  player={player.provider_player_id}
-                  phase="REG"
-                />
-              ) : (
-                <p className="coverage-note">
-                  No verified ESPN game-log ID is linked to this catalog entry.
-                </p>
-              )
-            ) : linkError ? (
+            {linkError ? (
               <p role="alert">
-                Could not check the NFL stats link.{" "}
+                Could not check the player stats link.{" "}
                 <button
                   className="button"
                   onClick={() => setAttempt((v) => v + 1)}
@@ -116,16 +103,25 @@ export default function PlayerDetails({
                   Retry details
                 </button>
               </p>
-            ) : gsis === undefined ? (
-              <p role="status">Checking NFL stats link…</p>
-            ) : gsis ? (
-              <GameLogExplorer embedded player={gsis} sport="NFL" phase="REG" />
+            ) : link === undefined ? (
+              <p role="status">Checking player stats link…</p>
+            ) : link.player ? (
+              <GameLogExplorer
+                embedded
+                player={link.player}
+                sport={player.sport}
+                phase="REG"
+              />
             ) : (
               <p className="coverage-note">
-                No unique NFL game-log ID is linked. The player may have stats
-                under another provider.{" "}
-                <a href="#nfl" onClick={onClose}>
-                  Search NFL research
+                {link.status === "ambiguous"
+                  ? "Multiple statistical IDs require identity review."
+                  : "No verified game-log ID is linked. The player may have stats under another provider."}{" "}
+                <a
+                  href={player.sport === "NBA" ? "#nba" : "#nfl"}
+                  onClick={onClose}
+                >
+                  Search {player.sport} research
                 </a>
               </p>
             )}

@@ -3,10 +3,12 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 
 from app.core.advanced_metrics import KEYS
+from app.core.dependencies import Database, HistoryWindow
+from app.core.dependencies import NflSeason as Season
 from app.core.game_research import Filters
+from app.core.research_schemas import GameHistory, LeaderPage
 from app.nfl import defense_provider
 from app.nfl import defense_service as service
-from app.nfl.router import Database, HistoryWindow, Season
 
 router = APIRouter(prefix="/nfl/defenses", tags=["NFL team defenses"])
 
@@ -32,7 +34,7 @@ def refresh(
         raise HTTPException(503, "Refresh failed. Previous data is retained.") from None
 
 
-@router.get("")
+@router.get("", response_model=LeaderPage, response_model_exclude_unset=True)
 def units(
     session: Database,
     season: Season,
@@ -52,7 +54,7 @@ def units(
     )
 
 
-@router.get("/{team}/games")
+@router.get("/{team}/games", response_model=GameHistory, response_model_exclude_unset=True)
 def games(
     team: str,
     session: Database,

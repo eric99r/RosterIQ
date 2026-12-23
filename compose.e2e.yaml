@@ -17,3 +17,13 @@ services:
       frontend:
         condition: service_healthy
     ipc: host
+  seed-browser:
+    image: rosteriq-api
+    environment:
+      DATABASE_URL: postgresql+psycopg://rosteriq:rosteriq@db:5432/rosteriq
+    volumes:
+      - ./backend/scripts/seed_browser.py:/app/seed_browser.py:ro
+    command: ["python", "/app/seed_browser.py"]
+    depends_on:
+      api:
+        condition: service_healthy

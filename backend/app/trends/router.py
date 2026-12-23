@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
+from app.core.research_schemas import TrendPage
 from app.db import get_session
 from app.trends.calculation import Policy
 from app.trends.service import list_trends
@@ -13,7 +14,7 @@ router = APIRouter(prefix="/trends", tags=["Player trends"])
 Label = Literal["rising", "falling", "steady", "insufficient_evidence"]
 
 
-@router.get("")
+@router.get("", response_model=TrendPage, response_model_exclude_unset=True)
 def trends(
     session: Annotated[Session, Depends(get_session)],
     sport: Literal["NBA", "NFL"],

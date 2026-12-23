@@ -1,44 +1,18 @@
-from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
-from sqlalchemy.orm import Session
+from fastapi import APIRouter, Header, HTTPException, Query, Request
 
 from app.core.advanced_metrics import KEYS
-from app.core.config import get_settings
+from app.core.dependencies import Database, HistoryWindow
+from app.core.dependencies import NflSeason as Season
 from app.core.game_research import Filters
-from app.db import get_session
+from app.core.research_schemas import GameHistory, LeaderPage
 from app.nfl import service
-from app.nfl.aggregation import Window, WindowName
 from app.nfl.opportunity import SHARES
 from app.nfl.provider import METRICS
 
 router = APIRouter(prefix="/nfl", tags=["NFL research"])
-Database = Annotated[Session, Depends(get_session)]
-
-
-def selected_season(season: Annotated[int | None, Query(ge=2023, le=2100)] = None):
-    value = season if season is not None else get_settings().nfl_season
-    if value > get_settings().nfl_season:
-        raise HTTPException(422, "Season is not yet supported")
-    return value
-
-
-Season = Annotated[int, Depends(selected_season)]
-
-
-def selected_window(
-    window: WindowName = "season",
-    date_from: date | None = None,
-    date_to: date | None = None,
-):
-    if date_from and date_to and date_from > date_to:
-        raise HTTPException(422, "Start date must not be after end date")
-    return Window(window, date_from, date_to)
-
-
-HistoryWindow = Annotated[Window, Depends(selected_window)]
 
 
 @router.get("/status")
@@ -64,7 +38,7 @@ def refresh(
         raise HTTPException(503, "Refresh failed. Previous data is retained.") from None
 
 
-@router.get("/players")
+@router.get("/players", response_model=LeaderPage, response_model_exclude_unset=True)
 def players(
     session: Database,
     season: Season,
@@ -95,7 +69,9 @@ def players(
     )
 
 
-@router.get("/players/{gsis_id}/games")
+@router.get(
+    "/players/{gsis_id}/games", response_model=GameHistory, response_model_exclude_unset=True
+)
 def games(
     gsis_id: str,
     session: Database,
