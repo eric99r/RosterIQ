@@ -1,0 +1,79 @@
+import { expect, test } from "@playwright/test";
+
+test("My Teams handles existing or empty managed teams", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/api/v1/profiles/managed-teams");
+  expect(response.ok()).toBeTruthy();
+  const data = await response.json();
+  await page.goto("/#teams");
+  await expect(page.getByRole("heading", { name: "My Teams" })).toBeVisible();
+  if (!data.total)
+    await expect(page.getByText("No managed teams yet")).toBeVisible();
+  else
+    await expect(
+      page.getByRole("combobox", { name: "Active fantasy team" }),
+    ).toBeVisible();
+});
+
+test("imports three example rosters and restores the selected team", async ({
+  page,
+}) => {
+  test.skip(
+    process.env.PROFILE_FIXTURES !== "1",
+    "Writes sample profiles only in the isolated browser database",
+  );
+  await page.goto("/#teams");
+  await expect(page.getByText("No managed teams yet")).toBeVisible();
+  for (const [example, name] of [
+    ["yahoo", "Demo Hoops"],
+    ["espn", "Demo Gridiron"],
+    ["sleeper", "Demo Waiver Watch"],
+  ]) {
+    await page
+      .getByRole("button", { name: "Import roster", exact: true })
+      .click();
+    await page.getByLabel("Demo roster").selectOption(example);
+    await page.getByRole("button", { name: "Preview demo" }).click();
+    await expect(
+      page.getByRole("table", { name: "Roster import preview" }),
+    ).toBeVisible();
+    await page
+      .getByRole("button", { name: "Apply roster", exact: true })
+      .click();
+    await expect(
+      page.getByRole("table", { name: `Roster for ${name}` }),
+    ).toBeVisible();
+    await expect(
+      page.getByText("Stale snapshot", { exact: true }),
+    ).toBeVisible();
+  }
+  await expect(page.getByRole("button", { name: /Demo Hoops/ })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Demo Gridiron/ }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: /Demo Waiver Watch/ }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: /Demo Hoops/ }).click();
+  await expect(
+    page.getByRole("table", { name: "Roster for Demo Hoops" }),
+  ).toBeVisible();
+  const selected = await page
+    .getByRole("combobox", { name: "Active fantasy team" })
+    .inputValue();
+  await page.reload();
+  await expect(
+    page.getByRole("combobox", { name: "Active fantasy team" }),
+  ).toHaveValue(selected);
+  await expect(
+    page.getByRole("table", { name: "Roster for Demo Hoops" }),
+  ).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBeTruthy();
+});

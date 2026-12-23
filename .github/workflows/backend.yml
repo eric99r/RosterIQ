@@ -32,7 +32,7 @@ jobs:
       - name: Seed deterministic research fixtures
         run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm seed-browser
       - name: Check populated research in Chromium
-        run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm -e REQUIRE_POPULATED=1 browser
+        run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm -e REQUIRE_POPULATED=1 -e PROFILE_FIXTURES=1 browser
       - name: Clean up
         if: always()
         run: docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml down --volumes

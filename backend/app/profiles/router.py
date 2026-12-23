@@ -5,8 +5,15 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.core.dependencies import Database
 from app.players.models import Sport
-from app.profiles import service
+from app.profiles import roster_service, service
 from app.profiles.models import Platform, PlatformAccount
+from app.profiles.roster_schemas import (
+    ImportPreview,
+    ImportResult,
+    RosterImport,
+    RosterRead,
+    SnapshotRead,
+)
 from app.profiles.schemas import (
     AccountCreate,
     AccountRead,
@@ -130,3 +137,36 @@ def managed_teams(
 @router.get("/managed-teams/{managed_id}", response_model=ManagedTeamRead)
 def managed_team(managed_id: UUID, session: Database):
     return invoke(service.get_managed_team, session, managed_id)
+
+
+@router.post("/roster-imports/preview", response_model=ImportPreview)
+def preview_roster(data: RosterImport, session: Database):
+    return invoke(roster_service.preview, session, data)
+
+
+@router.post(
+    "/roster-imports/apply",
+    response_model=ImportResult,
+    status_code=201,
+    responses={200: {"model": ImportResult}},
+)
+def apply_roster(data: RosterImport, response: Response, session: Database):
+    result = invoke(roster_service.apply_snapshot, session, data)
+    response.status_code = 200 if result.replayed else 201
+    response.headers["Location"] = f"/api/v1/profiles/managed-teams/{result.managed_team_id}/roster"
+    return result
+
+
+@router.get("/managed-teams/{managed_id}/roster", response_model=RosterRead)
+def roster(managed_id: UUID, session: Database):
+    return invoke(roster_service.read_roster, session, managed_id)
+
+
+@router.get("/managed-teams/{managed_id}/roster/snapshots", response_model=Page[SnapshotRead])
+def roster_history(managed_id: UUID, session: Database, limit: Limit = 20, offset: Offset = 0):
+    return invoke(roster_service.history, session, managed_id, limit, offset)
+
+
+@router.get("/managed-teams/{managed_id}/roster/snapshots/{snapshot_id}", response_model=RosterRead)
+def roster_snapshot(managed_id: UUID, snapshot_id: UUID, session: Database):
+    return invoke(roster_service.read_roster, session, managed_id, snapshot_id)

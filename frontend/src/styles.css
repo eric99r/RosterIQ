@@ -766,7 +766,7 @@ dialog {
     position: fixed;
     inset: auto 0 0;
     display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     background: #101d32;
     z-index: 10;
     border-top: 1px solid #304767;
@@ -925,4 +925,162 @@ dialog {
 }
 .game-dialog .log-filters {
   padding: 12px 0;
+}
+
+.team-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.team-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.team-card {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  text-align: left;
+  padding: 16px;
+  border: 1px solid #34465e;
+  border-radius: 12px;
+  background: #142136;
+  color: inherit;
+  min-width: 0;
+}
+.team-card[aria-pressed="true"] {
+  border-color: var(--accent);
+  background: #16313a;
+}
+.team-card strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.team-card span,
+.team-card small {
+  font-size: 12px;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+.team-platform {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.team-selector {
+  max-width: 460px;
+  margin: 14px 0;
+}
+.team-selector select {
+  width: 100%;
+}
+.team-import,
+.team-roster,
+.team-empty {
+  padding: 20px;
+  margin: 16px 0;
+}
+.team-import .research-filters {
+  padding: 12px 0;
+}
+.team-import .section-heading {
+  gap: 12px;
+}
+.team-import input[type="file"] {
+  max-width: 100%;
+  height: auto;
+}
+.team-settings {
+  margin: 12px 0;
+  padding: 12px;
+  border: 1px solid #34465e;
+  border-radius: 8px;
+}
+.team-settings ul {
+  margin-bottom: 8px;
+}
+.roster-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(145px, 1fr));
+  gap: 12px;
+  margin: 14px 0;
+}
+.roster-summary > div {
+  padding: 12px;
+  border: 1px solid #34465e;
+  border-radius: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.roster-summary span {
+  font-size: 11px;
+  color: var(--muted);
+}
+.roster-summary strong {
+  font-size: 13px;
+}
+.roster-freshness {
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: #253449;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.roster-freshness.fresh {
+  color: #6ef5d9;
+  background: #163c3f;
+}
+.roster-freshness.stale {
+  color: #ffcf86;
+  background: #503d20;
+}
+.import-error {
+  white-space: pre-wrap;
+  color: #ffb1b1;
+  padding: 12px;
+  overflow-wrap: anywhere;
+}
+.team-roster-table .player-line {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+@media (max-width: 680px) {
+  .team-cards {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(205px, 76%);
+    grid-template-columns: none;
+    overflow-x: auto;
+    scroll-snap-type: x proximity;
+    padding-bottom: 4px;
+  }
+  .team-card {
+    padding: 12px;
+    gap: 5px;
+    scroll-snap-align: start;
+  }
+  .team-card strong {
+    font-size: 16px;
+  }
+  .team-import,
+  .team-roster,
+  .team-empty {
+    padding: 12px;
+  }
+  .team-import .section-heading,
+  .team-roster .section-heading {
+    align-items: flex-start;
+    flex-wrap: wrap;
+  }
+  .team-import .research-filters {
+    grid-template-columns: 1fr;
+  }
+  .team-actions .button {
+    font-size: 12px;
+  }
 }
