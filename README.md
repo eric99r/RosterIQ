@@ -436,6 +436,18 @@ all batches; database failures roll back. Players missing from a newer snapshot 
 retained. `processed` counts inserted plus updated records; defenses are counted
 separately. Reimporting does not duplicate identities. There is no public import endpoint.
 
+## Fantasy league profiles (MVP 3)
+
+The `/api/v1/profiles` endpoints create accounts, league seasons and managed
+fantasy teams. The league holds immutable settings versions and reports
+missing configuration fields. Accounts can share a fantasy team across the
+same league season. Browse the fantasy profiles tag in the [local API docs](http://localhost:8000/docs).
+
+See [league profiles](docs/architecture/league-profiles.md) for API examples,
+identity constraints, settings versioning and the next roster import steps.
+Migration 0011 is additive. Synthetic profile tests cover Yahoo NBA, ESPN NFL,
+Sleeper NFL and multiple accounts.
+
 ## MVP 2.5 readiness
 
 Public research import history is restricted to the registered public datasets.
@@ -485,6 +497,7 @@ backend/
     nfl/                 weekly stats, schedules, team D/ST and identity enrichment
     nba/                 game logs, schedules and position eligibility
     trends/              explainable trend calculations
+    profiles/            platform accounts, league seasons, teams and settings versions
   migrations/            Alembic schema versions
   tests/                 HTTP and provider tests
   scripts/check.py       portable check runner
