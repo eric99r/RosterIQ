@@ -2,14 +2,15 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Query
 
+from app.core.dependencies import Database
+from app.core.research_schemas import DiscoveryPage
 from app.players.discovery import discover
 from app.players.models import Sport
-from app.players.router import Database
 
 router = APIRouter(prefix="/discovery", tags=["player discovery"])
 
 
-@router.get("/players")
+@router.get("/players", response_model=DiscoveryPage, response_model_exclude_unset=True)
 def players(
     session: Database,
     sport: Sport | None = None,

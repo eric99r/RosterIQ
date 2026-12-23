@@ -4,10 +4,11 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 
 from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
+from app.core.dependencies import Database, HistoryWindow
 from app.core.game_research import Filters
+from app.core.research_schemas import GameHistory, LeaderPage
 from app.nba import service
 from app.nba.provider import METRICS
-from app.nfl.router import Database, HistoryWindow
 
 router = APIRouter(prefix="/nba", tags=["NBA research"])
 
@@ -45,7 +46,7 @@ def refresh(
         raise HTTPException(503, "Refresh failed. Previous data is retained.") from None
 
 
-@router.get("/players")
+@router.get("/players", response_model=LeaderPage, response_model_exclude_unset=True)
 def players(
     session: Database,
     season: Season,
@@ -76,7 +77,9 @@ def players(
     )
 
 
-@router.get("/players/{espn_id}/games")
+@router.get(
+    "/players/{espn_id}/games", response_model=GameHistory, response_model_exclude_unset=True
+)
 def games(
     espn_id: str,
     session: Database,

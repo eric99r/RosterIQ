@@ -59,6 +59,8 @@ test("NBA comparison shares season and dates between player selections", async (
   );
   expect(response.ok()).toBeTruthy();
   const data = await response.json();
+  if (process.env.REQUIRE_POPULATED === "1")
+    expect(data.total).toBeGreaterThanOrEqual(2);
   test.skip(data.total < 2, "Requires imported NBA selections");
   const params = new URLSearchParams({
     sport: "NBA",

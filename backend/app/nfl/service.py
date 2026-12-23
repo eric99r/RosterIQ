@@ -12,9 +12,11 @@ from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from app.core.advanced_metrics import KEYS
 from app.core.config import get_settings
 from app.core.game_research import LogFilters, matches, nfl_status, schedule_context
+from app.core.refresh import RefreshBusy, RefreshCooldown, RefreshFailed
 from app.identities.models import ProviderIdentity
 from app.identities.schemas import IdentityInput, SourceIdentity
 from app.identities.service import resolve_identity
+from app.identities.statistics import catalog_statistical_id
 from app.imports.models import ImportRun, RunStatus
 from app.imports.service import fail_run, freshness, start_run, utc
 from app.nfl.aggregation import Window, aggregate, historical_splits
@@ -33,18 +35,6 @@ from app.providers.sleeper import load_catalog
 
 _refresh_lock = Lock()
 COOLDOWN_SECONDS = 60
-
-
-class RefreshBusy(Exception):
-    pass
-
-
-class RefreshCooldown(Exception):
-    pass
-
-
-class RefreshFailed(Exception):
-    pass
 
 
 def refresh(factory, season: int):
@@ -427,16 +417,7 @@ def catalog_link(session, player_id):
     player = session.get(Player, player_id)
     if player is None or (player.sport == Sport.NFL and player.position not in FANTASY_POSITIONS):
         return None
+    if player.sport != Sport.NFL:
+        return {"gsis_id": None}
     seed = session.scalar(select(ProviderIdentity).where(ProviderIdentity.player_id == player_id))
-    gsis = None
-    if seed and seed.asset_id:
-        matches = session.scalars(
-            select(ProviderIdentity.provider_player_id).where(
-                ProviderIdentity.asset_id == seed.asset_id,
-                ProviderIdentity.provider == "nflverse:gsis",
-                ProviderIdentity.sport == Sport.NFL,
-            )
-        ).all()
-        if len(matches) == 1:
-            gsis = matches[0]
-    return {"gsis_id": gsis}
+    return {"gsis_id": catalog_statistical_id(session, seed) if seed else None}

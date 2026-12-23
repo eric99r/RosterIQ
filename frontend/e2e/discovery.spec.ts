@@ -158,3 +158,23 @@ test("discovery filters live identities and fits a mobile viewport", async ({
     page.getByRole("heading", { name: "Player catalog" }),
   ).toBeVisible();
 });
+
+test("preserves public discovery filters when navigating between screens", async ({
+  page,
+}) => {
+  await page.goto("/#discover");
+  await page.getByRole("button", { name: "NBA", exact: true }).click();
+  await page.getByRole("combobox", { name: "Position" }).selectOption("PG");
+  await page.getByLabel("Search names or aliases").fill("Sample");
+  await page.getByRole("link", { name: "NBA research" }).click();
+  await page.getByRole("link", { name: "Player discovery" }).click();
+  await expect(
+    page.getByRole("button", { name: "NBA", exact: true }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("combobox", { name: "Position" })).toHaveValue(
+    "PG",
+  );
+  await expect(page.getByLabel("Search names or aliases")).toHaveValue(
+    "Sample",
+  );
+});

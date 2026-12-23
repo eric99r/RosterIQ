@@ -240,23 +240,81 @@ function Details({
   );
 }
 
-export default function Discovery() {
-  const [sport, setSport] = useState<Sport>("NFL");
-  const [assetType, setAssetType] = useState("ATHLETE");
-  const [q, setQ] = useState("");
-  const [team, setTeam] = useState("");
-  const [position, setPosition] = useState("FANTASY");
-  const [pool, setPool] = useState("ranked");
-  const [basis, setBasis] = useState<"averages" | "stats">("averages");
-  const [rosterStatus, setRosterStatus] = useState("");
-  const [resolution, setResolution] = useState("all");
+export interface DiscoveryFilters {
+  sport: Sport;
+  assetType: string;
+  q: string;
+  team: string;
+  position: string;
+  pool: string;
+  basis: "averages" | "stats";
+  rosterStatus: string;
+  resolution: string;
+  offset: number;
+  expanded: boolean;
+}
 
-  const [offset, setOffset] = useState(0);
-  const [expanded, setExpanded] = useState(false);
+export default function Discovery({
+  initialFilters,
+  onFilters,
+}: {
+  initialFilters?: DiscoveryFilters;
+  onFilters?: (filters: DiscoveryFilters) => void;
+} = {}) {
+  const [sport, setSport] = useState<Sport>(initialFilters?.sport ?? "NFL");
+  const [assetType, setAssetType] = useState(
+    initialFilters?.assetType ?? "ATHLETE",
+  );
+  const [q, setQ] = useState(initialFilters?.q ?? "");
+  const [team, setTeam] = useState(initialFilters?.team ?? "");
+  const [position, setPosition] = useState(
+    initialFilters?.position ?? "FANTASY",
+  );
+  const [pool, setPool] = useState(initialFilters?.pool ?? "ranked");
+  const [basis, setBasis] = useState<"averages" | "stats">(
+    initialFilters?.basis ?? "averages",
+  );
+  const [rosterStatus, setRosterStatus] = useState(
+    initialFilters?.rosterStatus ?? "",
+  );
+  const [resolution, setResolution] = useState(
+    initialFilters?.resolution ?? "all",
+  );
+
+  const [offset, setOffset] = useState(initialFilters?.offset ?? 0);
+  const [expanded, setExpanded] = useState(initialFilters?.expanded ?? false);
   const [attempt, setAttempt] = useState(0);
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<Athlete | null>(null);
+  useEffect(() => {
+    onFilters?.({
+      sport,
+      assetType,
+      q,
+      team,
+      position,
+      pool,
+      basis,
+      rosterStatus,
+      resolution,
+      offset,
+      expanded,
+    });
+  }, [
+    onFilters,
+    sport,
+    assetType,
+    q,
+    team,
+    position,
+    pool,
+    basis,
+    rosterStatus,
+    resolution,
+    offset,
+    expanded,
+  ]);
   const params = new URLSearchParams({
     asset_type: assetType,
     q,

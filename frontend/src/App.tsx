@@ -5,7 +5,7 @@ import { Icon } from "./SportsUI";
 import NflResearch from "./NflResearch";
 import NbaResearch from "./NbaResearch";
 import Trends from "./Trends";
-import Discovery from "./Discovery";
+import Discovery, { type DiscoveryFilters } from "./Discovery";
 import Comparison from "./Comparison";
 
 const pages = [
@@ -20,6 +20,7 @@ const currentView = () => window.location.hash.slice(1).split("?")[0];
 export default function App() {
   const [view, setView] = useState(currentView);
   const [refresh, setRefresh] = useState(0);
+  const [discoveryFilters, setDiscoveryFilters] = useState<DiscoveryFilters>();
   const page =
     pages.find(
       ([id]) =>
@@ -116,7 +117,12 @@ export default function App() {
         {active === "catalog" && (
           <Catalog onReload={() => setRefresh((v) => v + 1)} />
         )}
-        {active === "discover" && <Discovery />}
+        {active === "discover" && (
+          <Discovery
+            initialFilters={discoveryFilters}
+            onFilters={setDiscoveryFilters}
+          />
+        )}
         {active === "compare" && <Comparison />}
         {active === "trends" && (
           <Trends

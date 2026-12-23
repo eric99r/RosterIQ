@@ -6,19 +6,21 @@ from uuid import NAMESPACE_URL, uuid5
 
 from sqlalchemy import func, select
 
+from app.core.aggregation import Window, aggregate
 from app.core.config import get_settings
 from app.identities.models import AssetType, FantasyAsset, ProviderIdentity
-from app.imports.models import ImportRun
-from app.imports.service import freshness
+from app.identities.statistics import unique_statistical_id
+from app.imports.service import public_freshness
 from app.nba.models import NbaAthlete, NbaLog, NbaPosition
 from app.nba.positions import matches_position as nba_matches
 from app.nba.provider import METRICS as NBA_METRICS
 from app.nba.provider import RATES as NBA_RATES
 from app.nba.scoring import fantasy_points
-from app.nfl.aggregation import Window, aggregate
+from app.nfl.aggregation import RATES as NFL_RATES
 from app.nfl.defense_provider import METRICS as DEFENSE_METRICS
 from app.nfl.models import DefenseLog, DefenseUnit, NflAthlete, NflGame, NflLog
 from app.nfl.positions import FANTASY_POSITIONS, matches_position
+from app.nfl.provider import METRICS as NFL_METRICS
 from app.players.models import Player, Sport
 
 
@@ -323,18 +325,7 @@ def discover(
         items = known + unknown
     elif direction == "desc":
         items.reverse()
-    runs = session.execute(
-        select(ImportRun.source, ImportRun.dataset, ImportRun.scope).distinct()
-    ).all()
-    source_status = [
-        freshness(session, source=source, dataset=dataset, scope=scope)
-        for source, dataset, scope in sorted(runs)
-        if (
-            not sport
-            or (sport == Sport.NBA and source == "sportsdataverse")
-            or (sport == Sport.NFL and source in ("sleeper", "nflverse"))
-        )
-    ]
+    source_status = public_freshness(session, sport)
     page = items[offset : offset + limit]
     if include_stats or sort == "performance" or ranked_only:
         attach_season_stats(session, page)
@@ -355,7 +346,7 @@ def season_sources(entries):
     """Group exact source IDs by sport so ranking and display use identical evidence."""
     for sport, model, key, metrics, rates in (
         (Sport.NBA, NbaLog, NbaLog.espn_id, NBA_METRICS, NBA_RATES),
-        (Sport.NFL, NflLog, NflLog.gsis_id, None, None),
+        (Sport.NFL, NflLog, NflLog.gsis_id, NFL_METRICS, NFL_RATES),
         (Sport.NFL, DefenseLog, DefenseLog.team, DEFENSE_METRICS, {}),
     ):
         season = get_settings().nba_season if sport == Sport.NBA else get_settings().nfl_season
@@ -368,8 +359,9 @@ def season_sources(entries):
             keys = {
                 source["research"]["player"] for source in entry["sources"] if source["research"]
             }
-            if len(keys) == 1:
-                targets.setdefault(next(iter(keys)), []).append(entry)
+            key_value = unique_statistical_id(keys)
+            if key_value is not None:
+                targets.setdefault(key_value, []).append(entry)
         if not targets:
             continue
         criteria = [key.in_(targets), model.season == season, model.season_type == "REG"]
@@ -411,16 +403,8 @@ def attach_season_stats(session, entries):
         for log, game in session.execute(query):
             grouped.setdefault(getattr(log, key.key), []).append((log, game))
         for source_id, records in grouped.items():
-            summary = (
-                aggregate(
-                    records,
-                    Window(),
-                    metrics,
-                    rates,
-                    sport="D/ST" if model is DefenseLog else sport,
-                )
-                if metrics
-                else aggregate(records, Window())
+            summary = aggregate(
+                records, Window(), metrics, rates, sport="D/ST" if model is DefenseLog else sport
             )
             for entry in targets[source_id]:
                 entry["season_stats"] = {"season": season, **summary}

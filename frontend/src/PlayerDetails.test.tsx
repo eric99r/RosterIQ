@@ -4,7 +4,7 @@ import PlayerDetails from "./PlayerDetails";
 
 afterEach(() => vi.unstubAllGlobals());
 
-it("opens ESPN game history from the NBA catalog without requesting an NFL identity", async () => {
+it("opens ESPN game history through the shared statistical identity lookup", async () => {
   const fetcher = vi.fn(async (url: string) =>
     Response.json(
       url === "/api/v1/players/a"
@@ -15,22 +15,28 @@ it("opens ESPN game history from the NBA catalog without requesting an NFL ident
             provider: "espn:nba",
             provider_player_id: "003",
           }
-        : {
-            name: "Sample Forward",
-            items: [],
-            summary: {
-              logs: 1,
-              stats: { fantasy_points: 24.2 },
-              averages: { fantasy_points: 24.2 },
+        : url === "/api/v1/players/a/research"
+          ? { player: "003", status: "available" }
+          : {
+              name: "Sample Forward",
+              items: [],
+              summary: {
+                logs: 1,
+                stats: { fantasy_points: 24.2 },
+                averages: { fantasy_points: 24.2 },
+              },
             },
-          },
     ),
   );
   vi.stubGlobal("fetch", fetcher);
   render(<PlayerDetails id="a" onClose={() => {}} />);
   expect(await screen.findByText("Fantasy points total")).toBeVisible();
   const paths = fetcher.mock.calls.map(([url]) => url.split("?")[0]);
-  expect(paths).toEqual(["/api/v1/players/a", "/api/v1/nba/players/003/games"]);
+  expect(paths).toEqual([
+    "/api/v1/players/a",
+    "/api/v1/players/a/research",
+    "/api/v1/nba/players/003/games",
+  ]);
 });
 
 it("puts receiving evidence ahead of unrelated rates for a linked tight end", async () => {
@@ -42,8 +48,8 @@ it("puts receiving evidence ahead of unrelated rates for a linked tight end", as
         sport: "NFL",
         position: "TE",
       });
-    if (url === "/api/v1/nfl/catalog/a")
-      return Response.json({ gsis_id: "00-test" });
+    if (url === "/api/v1/players/a/research")
+      return Response.json({ player: "00-test", status: "available" });
     return Response.json({
       name: "Example TE",
       position: "TE",
@@ -74,7 +80,7 @@ it("distinguishes an NFL identity request failure from an unlinked player", asyn
   );
   render(<PlayerDetails id="a" onClose={() => {}} />);
   expect(await screen.findByRole("alert")).toHaveTextContent(
-    "Could not check the NFL stats link",
+    "Could not check the player stats link",
   );
-  expect(screen.queryByText(/No unique NFL/)).toBeNull();
+  expect(screen.queryByText(/No verified game-log/)).toBeNull();
 });

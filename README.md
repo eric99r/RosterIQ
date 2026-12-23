@@ -436,18 +436,55 @@ all batches; database failures roll back. Players missing from a newer snapshot 
 retained. `processed` counts inserted plus updated records; defenses are counted
 separately. Reimporting does not duplicate identities. There is no public import endpoint.
 
+## MVP 2.5 readiness
+
+Public research import history is restricted to the registered public datasets.
+Discovery batches source freshness lookups. Catalog game history uses
+`GET /api/v1/players/{player_id}/research` for either sport, with explicit
+available, missing and ambiguous link states. Public research filters persist
+when navigating away and returning within the app.
+
+To improve existing NFL identity coverage, preview the exact-ID
+[DynastyProcess crosswalk](https://nflreadr.nflverse.com/reference/load_ff_playerids.html):
+
+```sh
+docker compose exec api python -m app.nfl.identity_import
+docker compose exec api python -m app.nfl.identity_import --apply
+```
+
+The importer retains established canonical links and skips ambiguous or conflicting
+source evidence. It records the crosswalk snapshot hash on verified links.
+The official Sleeper and nflverse adapters continue to work independently.
+
+CI exercises both an empty database and deterministic synthetic data. The
+seed service belongs to the disposable browser Compose project.
+
+```sh
+docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --build --rm browser
+docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm seed-browser
+docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml run --rm -e REQUIRE_POPULATED=1 browser
+docker compose -p rosteriq-e2e -f compose.yaml -f compose.e2e.yaml down --volumes
+```
+
+See [architecture readiness](docs/architecture/mvp-3-readiness.md) for the
+profile integration prerequisites and implementation notes.
+
 ## Structure and design
 
 ```text
 backend/
   app/
-    core/config.py       environment settings
+    core/                shared settings, research calculations, DTOs and dependencies
     db.py                ORM base, engine, request-scoped sessions
     main.py              application factory and lifecycle
     health.py            operational probes
     players/             models, DTOs, HTTP routes, use cases
     identities/          canonical assets, provider mappings, resolution and review CLI
     providers/           Sleeper adapter and explicit import CLI
+    imports/             public import history and freshness
+    nfl/                 weekly stats, schedules, team D/ST and identity enrichment
+    nba/                 game logs, schedules and position eligibility
+    trends/              explainable trend calculations
   migrations/            Alembic schema versions
   tests/                 HTTP and provider tests
   scripts/check.py       portable check runner
@@ -455,8 +492,8 @@ backend/
   Dockerfile
 frontend/
   src/
-    App.tsx              catalog, filters, status, and page state
-    PlayerDetails.tsx    accessible native dialog and get-player request
+    App.tsx              navigation, backend status and discovery filter state
+    PlayerDetails.tsx    accessible dialog and shared statistical identity lookup
     api.ts               typed API contracts and request helpers
     styles.css           responsive layout and visual styles
   e2e/                   Chromium smoke test
