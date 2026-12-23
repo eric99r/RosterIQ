@@ -33,6 +33,7 @@ class RosterSnapshot(Base):
     settings_version_id: Mapped[uuid.UUID] = mapped_column(
         ForeignKey("league_settings_versions.id")
     )
+    source: Mapped[str] = mapped_column(String(20), server_default="manual")
     scope: Mapped[str] = mapped_column(String(10))
     source_as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     fingerprint: Mapped[str] = mapped_column(String(64))
@@ -46,6 +47,7 @@ class SnapshotTeam(Base):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     snapshot_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("roster_snapshots.id"))
     team_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("fantasy_teams.id"))
+    waiver_state: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     imported_name: Mapped[str | None] = mapped_column(String(150))
 
 
@@ -85,6 +87,7 @@ class RosterImportAttempt(Base):
     snapshot_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("roster_snapshots.id"))
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     ended_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(String(20), server_default="manual")
     status: Mapped[str] = mapped_column(String(12))
     replayed: Mapped[bool] = mapped_column(Boolean, default=False)
     error_summary: Mapped[str | None] = mapped_column(String(150))

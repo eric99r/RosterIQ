@@ -129,3 +129,62 @@ it("ignores an earlier team's late response and persists the selected internal I
   );
   expect(localStorage.getItem("rosteriq.activeManagedTeam")).toBe("b");
 });
+
+it("discovers a Sleeper roster, previews coverage and saves the selection", async () => {
+  let connected = false;
+  const fetchMock = vi.fn(async (path: string, options?: RequestInit) => {
+    if (path.includes("managed-teams?"))
+      return Response.json({
+        items: connected ? [teams[0]] : [],
+        total: connected ? 1 : 0,
+      });
+    if (path.endsWith("/sleeper/leagues"))
+      return Response.json({
+        account: { user_id: "100" },
+        leagues: [{ league_id: "900", name: "Example league", size: 12 }],
+      });
+    if (path.endsWith("/sleeper/teams"))
+      return Response.json([
+        {
+          roster_id: "1",
+          user_id: "100",
+          name: "Example roster",
+          display_name: "Example manager",
+          relation: "owner",
+        },
+      ]);
+    if (path.endsWith("/sleeper/preview"))
+      return Response.json({
+        teams: 12,
+        entries: 192,
+        unresolved: 2,
+        missing_settings: ["lineup_locks.mode"],
+      });
+    if (path.endsWith("/sleeper/sync")) {
+      expect(JSON.parse(String(options?.body))).toMatchObject({
+        league_id: "900",
+        roster_id: "1",
+        user_id: "100",
+      });
+      connected = true;
+      return Response.json({ managed_team_id: "a" });
+    }
+    return Response.json(empty("a"));
+  });
+  vi.stubGlobal("fetch", fetchMock);
+  const user = userEvent.setup();
+  render(<MyTeams />);
+  await user.click(screen.getByRole("button", { name: "Connect Sleeper" }));
+  await user.type(
+    screen.getByLabelText("Sleeper username or user ID"),
+    "example",
+  );
+  await user.click(screen.getByRole("button", { name: "Discover leagues" }));
+  await user.click(
+    await screen.findByRole("button", { name: "Find managed teams" }),
+  );
+  await user.click(await screen.findByRole("button", { name: "Preview sync" }));
+  expect(await screen.findByText("192")).toBeVisible();
+  await user.click(screen.getByRole("button", { name: "Connect & sync" }));
+  expect(await screen.findByRole("heading", { name: "Team a" })).toBeVisible();
+});

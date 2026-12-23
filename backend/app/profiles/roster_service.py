@@ -40,10 +40,14 @@ def namespace(data: RosterImport):
     return f"{data.league.platform.value}:{data.league.sport.value.lower()}"
 
 
-def fingerprint(data: RosterImport):
+def fingerprint(data: RosterImport, source="manual"):
     document = data.model_dump(mode="json")
+    if source != "manual":
+        document["source"] = source
     document["teams"].sort(key=lambda team: team["external_team_id"])
     for team in document["teams"]:
+        if team["waiver_state"] is None:
+            del team["waiver_state"]
         team["entries"].sort(key=lambda entry: entry["provider_player_id"])
     canonical = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -155,8 +159,8 @@ def replay_rows(session, data, snapshot):
     return rows
 
 
-def preview(session, data):
-    hash_value = fingerprint(data)
+def preview(session, data, source="manual"):
+    hash_value = fingerprint(data, source)
     managed = managed_lookup(session, data)
     replay = find_replay(session, managed, hash_value)
     if replay:
@@ -230,16 +234,21 @@ def current_snapshot(session, managed_id):
     )
 
 
-def attempt(session, managed_id, started, snapshot=None, replayed=False):
+def attempt(
+    session, managed_id, started, snapshot=None, replayed=False, source="manual", error_summary=None
+):
     session.add(
         RosterImportAttempt(
             managed_team_id=managed_id,
             snapshot_id=snapshot.id if snapshot else None,
+            source=snapshot.source if snapshot else source,
             started_at=started,
             ended_at=datetime.now(UTC),
             status="succeeded" if snapshot else "failed",
             replayed=replayed,
-            error_summary=None if snapshot else "Roster import failed; previous snapshot retained",
+            error_summary=None
+            if snapshot
+            else (error_summary or "Roster import failed; previous snapshot retained"),
         )
     )
 
@@ -307,8 +316,8 @@ def remember_replay(session, managed, snapshot, started):
     )
 
 
-def stage_import(session, data, started):
-    hash_value = fingerprint(data)
+def stage_import(session, data, started, source="manual"):
+    hash_value = fingerprint(data, source)
     existing = managed_lookup(session, data)
     replay = find_replay(session, existing, hash_value)
     if replay:
@@ -368,6 +377,7 @@ def stage_import(session, data, started):
         managed_team_id=managed.id,
         settings_version_id=version.id,
         scope=data.scope,
+        source=source,
         source_as_of=data.source_as_of,
         fingerprint=hash_value,
     )
@@ -378,6 +388,9 @@ def stage_import(session, data, started):
             snapshot_id=snapshot.id,
             team_id=teams[imported.external_team_id].id,
             imported_name=imported.name,
+            waiver_state=imported.waiver_state.model_dump(mode="json")
+            if imported.waiver_state
+            else None,
         )
         session.add(roster)
         session.flush()
@@ -409,10 +422,10 @@ def stage_import(session, data, started):
     )
 
 
-def apply_snapshot(session, data):
+def apply_snapshot(session, data, source="manual"):
     started = datetime.now(UTC)
     try:
-        result = stage_import(session, data, started)
+        result = stage_import(session, data, started, source)
         session.commit()
         return result
     except Exception as error:
@@ -423,12 +436,12 @@ def apply_snapshot(session, data):
             if managed is not None:
                 # A competing transaction may have committed this exact file.
                 if isinstance(error, (IntegrityError, ProfileConflict)):
-                    replay = find_replay(session, managed, fingerprint(data))
+                    replay = find_replay(session, managed, fingerprint(data, source))
                     if replay:
                         result = remember_replay(session, managed, replay, started)
                         session.commit()
                         return result
-                attempt(session, managed.id, started)
+                attempt(session, managed.id, started, source=source)
                 session.commit()
         except SQLAlchemyError:
             session.rollback()
@@ -448,6 +461,7 @@ def snapshot_read(session, snapshot):
     total, unresolved = snapshot_counts(session, snapshot.id)
     return SnapshotRead(
         id=snapshot.id,
+        source=snapshot.source,
         scope=snapshot.scope,
         source_as_of=utc(snapshot.source_as_of),
         applied_at=utc(snapshot.applied_at),
@@ -481,6 +495,7 @@ def read_roster(session, managed_id: UUID, snapshot_id: UUID | None = None):
     latest_attempt = (
         AttemptRead(
             status=latest.status,
+            source=latest.source,
             ended_at=utc(latest.ended_at),
             error_summary=latest.error_summary,
             replayed=latest.replayed,
@@ -546,10 +561,16 @@ def read_roster(session, managed_id: UUID, snapshot_id: UUID | None = None):
         )
         for entry, identity in session.execute(query)
     ]
+    snapshot_team = session.scalar(
+        select(SnapshotTeam).where(
+            SnapshotTeam.snapshot_id == snapshot.id, SnapshotTeam.team_id == managed.team_id
+        )
+    )
     age = datetime.now(UTC) - utc(snapshot.source_as_of)
     return RosterRead(
         managed_team_id=managed_id,
         snapshot=snapshot_read(session, snapshot),
+        waiver_state=snapshot_team.waiver_state,
         settings_version=settings_view(
             session.get(LeagueSettingsVersion, snapshot.settings_version_id)
         ),

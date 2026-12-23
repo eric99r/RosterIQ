@@ -4,7 +4,14 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, model_validator
+from pydantic import (
+    AwareDatetime,
+    BaseModel,
+    Field,
+    StringConstraints,
+    ValidationInfo,
+    model_validator,
+)
 
 from app.identities.models import AssetType
 from app.players.models import Sport
@@ -20,6 +27,7 @@ from app.profiles.schemas import (
 
 SlotKind = Literal["starter", "bench", "injured", "taxi", "other"]
 Scope = Literal["team", "league"]
+Source = Literal["manual", "sleeper"]
 PlayerID = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
@@ -42,9 +50,16 @@ class RosterSlotEntry(Input):
         return self
 
 
+class WaiverState(Input):
+    waiver_position: int | None = Field(default=None, ge=0)
+    waiver_budget_used: int | None = None
+    total_moves: int | None = Field(default=None, ge=0)
+
+
 class ImportedTeam(Input):
     external_team_id: ExternalID
     name: Label | None = None
+    waiver_state: WaiverState | None = None
     entries: Annotated[list[RosterSlotEntry], Field(max_length=300)]
 
 
@@ -59,7 +74,7 @@ class RosterImport(Input):
     teams: Annotated[list[ImportedTeam], Field(min_length=1, max_length=100)]
 
     @model_validator(mode="after")
-    def validate_snapshot(self) -> Self:
+    def validate_snapshot(self, info: ValidationInfo) -> Self:
         if not self.complete:
             raise ValueError("Partial snapshots cannot be published")
         if self.account.platform != self.league.platform:
@@ -93,8 +108,10 @@ class RosterImport(Input):
                 if entry.provider_player_id in player_ids:
                     raise ValueError(f"{location}: duplicate player in snapshot")
                 player_ids.add(entry.provider_player_id)
-                if capacities and (
-                    slot[:2] not in capacities or entry.slot_index > capacities[slot[:2]]
+                if (
+                    capacities
+                    and not (info.context or {}).get("provider_observed")
+                    and (slot[:2] not in capacities or entry.slot_index > capacities[slot[:2]])
                 ):
                     raise ValueError(f"{location}: slot exceeds configured roster capacity")
         return self
@@ -135,6 +152,7 @@ class ImportResult(BaseModel):
 
 
 class SnapshotRead(BaseModel):
+    source: Source = "manual"
     id: UUID
     scope: Scope
     source_as_of: datetime
@@ -146,6 +164,7 @@ class SnapshotRead(BaseModel):
 
 
 class AttemptRead(BaseModel):
+    source: Source = "manual"
     status: Literal["succeeded", "failed"]
     ended_at: datetime
     error_summary: str | None
@@ -168,6 +187,7 @@ class EntryRead(BaseModel):
 
 
 class RosterRead(BaseModel):
+    waiver_state: WaiverState | None = None
     managed_team_id: UUID
     snapshot: SnapshotRead | None
     settings_version: SettingsVersionRead | None
