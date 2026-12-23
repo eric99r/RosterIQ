@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <league>
+    <league_key>460.l.42</league_key>
+    <name>Example NBA League</name>
+    <num_teams>2</num_teams>
+    <game_code>nba</game_code>
+    <season>2024</season>
+    <scoring_type>head</scoring_type>
+    <start_date>2024-10-22</start_date>
+    <end_date>2025-04-13</end_date>
+    <teams count="2">
+      <team>
+        <team_key>460.l.42.t.1</team_key>
+        <name>Example Team</name>
+        <waiver_priority>2</waiver_priority>
+        <number_of_moves>11</number_of_moves>
+        <roster>
+          <coverage_type>date</coverage_type>
+          <date>2025-04-13</date>
+          <players count="4">
+            <player>
+              <player_key>460.p.101</player_key>
+              <player_id>101</player_id>
+              <name>
+                <full>Example Guard</full>
+              </name>
+              <eligible_positions>
+                <position>PG</position>
+                <position>SG</position>
+                <position>G</position>
+                <position>Util</position>
+              </eligible_positions>
+              <selected_position>
+                <coverage_type>date</coverage_type>
+                <date>2025-04-13</date>
+                <position>PG</position>
+              </selected_position>
+            </player>
+            <player>
+              <player_key>460.p.102</player_key>
+              <player_id>102</player_id>
+              <name>
+                <full>Example Forward</full>
+              </name>
+              <eligible_positions>
+                <position>SF</position>
+                <position>PF</position>
+                <position>F</position>
+                <position>Util</position>
+              </eligible_positions>
+              <selected_position>
+                <coverage_type>date</coverage_type>
+                <date>2025-04-13</date>
+                <position>Util</position>
+              </selected_position>
+            </player>
+            <player>
+              <player_key>460.p.103</player_key>
+              <player_id>103</player_id>
+              <name>
+                <full>Example Center</full>
+              </name>
+              <eligible_positions>
+                <position>C</position>
+                <position>Util</position>
+              </eligible_positions>
+              <selected_position>
+                <coverage_type>date</coverage_type>
+                <date>2025-04-13</date>
+                <position>IL+</position>
+              </selected_position>
+              <status>INJ</status>
+            </player>
+            <player>
+              <player_key>460.p.105</player_key>
+              <player_id>105</player_id>
+              <name>
+                <full>Example Bench</full>
+              </name>
+              <selected_position>
+                <coverage_type>date</coverage_type>
+                <date>2025-04-13</date>
+                <position>BN</position>
+              </selected_position>
+            </player>
+          </players>
+        </roster>
+      </team>
+      <team>
+        <team_key>460.l.42.t.2</team_key>
+        <name>Other Team</name>
+        <roster>
+          <coverage_type>date</coverage_type>
+          <date>2025-04-13</date>
+          <players count="1">
+            <player>
+              <player_key>460.p.104</player_key>
+              <player_id>104</player_id>
+              <name>
+                <full>Other Guard</full>
+              </name>
+              <eligible_positions>
+                <position>SG</position>
+                <position>G</position>
+                <position>Util</position>
+              </eligible_positions>
+              <selected_position>
+                <coverage_type>date</coverage_type>
+                <date>2025-04-13</date>
+                <position>Util</position>
+              </selected_position>
+            </player>
+          </players>
+        </roster>
+      </team>
+    </teams>
+  </league>
+</fantasy_content>

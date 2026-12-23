@@ -1,6 +1,6 @@
 """Version 1 manual roster exchange format and private read contracts."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -27,7 +27,7 @@ from app.profiles.schemas import (
 
 SlotKind = Literal["starter", "bench", "injured", "taxi", "other"]
 Scope = Literal["team", "league"]
-Source = Literal["manual", "sleeper"]
+Source = Literal["manual", "sleeper", "yahoo"]
 PlayerID = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
@@ -69,6 +69,7 @@ class RosterImport(Input):
     league: LeagueCreate
     managed_external_team_id: ExternalID
     source_as_of: AwareDatetime
+    roster_date: date | None = None
     scope: Scope
     complete: Annotated[bool, Field(strict=True)]
     teams: Annotated[list[ImportedTeam], Field(min_length=1, max_length=100)]
@@ -134,6 +135,7 @@ class PreviewEntry(BaseModel):
 class ImportPreview(BaseModel):
     scope: Scope
     source_as_of: datetime
+    roster_date: date | None = None
     teams: int
     entries: int
     unresolved: int
@@ -153,6 +155,7 @@ class ImportResult(BaseModel):
 
 class SnapshotRead(BaseModel):
     source: Source = "manual"
+    roster_date: date | None = None
     id: UUID
     scope: Scope
     source_as_of: datetime

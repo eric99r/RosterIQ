@@ -9,6 +9,7 @@ from app.nfl import models as nfl_models  # noqa: F401
 from app.players import models  # noqa: F401 -- register model metadata
 from app.profiles import models as profile_models  # noqa: F401
 from app.profiles import roster_models  # noqa: F401
+from app.profiles import yahoo_models  # noqa: F401
 
 target_metadata = Base.metadata
 

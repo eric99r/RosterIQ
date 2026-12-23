@@ -30,6 +30,10 @@ services:
       DATABASE_URL: postgresql+psycopg://rosteriq:rosteriq@db:5432/rosteriq
       NFL_SEASON: ${NFL_SEASON:-2026}
       NBA_SEASON: ${NBA_SEASON:-2026}
+      YAHOO_CLIENT_ID: ${YAHOO_CLIENT_ID:-}
+      YAHOO_CLIENT_SECRET: ${YAHOO_CLIENT_SECRET:-}
+      YAHOO_TOKEN_KEY: ${YAHOO_TOKEN_KEY:-}
+      YAHOO_REDIRECT_URI: ${YAHOO_REDIRECT_URI:-}
     volumes:
       - provider_cache:/home/appuser/.cache/rosteriq
     ports:

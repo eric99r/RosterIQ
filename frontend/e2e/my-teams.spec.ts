@@ -17,6 +17,33 @@ test("My Teams handles existing or empty managed teams", async ({
     ).toBeVisible();
 });
 
+test("Yahoo connection reflects local OAuth configuration", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/api/v1/profiles/yahoo/status");
+  expect(response.ok()).toBeTruthy();
+  const status = await response.json();
+  await page.goto("/#teams");
+  await page
+    .getByRole("button", { name: "Connect Yahoo", exact: true })
+    .click();
+  const panel = page.getByRole("region", { name: "Connect Yahoo" });
+  await expect(
+    panel.getByRole("heading", { name: "Connect Yahoo NBA" }),
+  ).toBeVisible();
+  const authorize = panel.getByRole("button", {
+    name: /Authorize Yahoo account|Reconnect Yahoo/,
+  });
+  if (status.configured) await expect(authorize).toBeEnabled();
+  else {
+    await expect(authorize).toBeDisabled();
+    await expect(
+      panel.getByRole("link", { name: "Apply for API access" }),
+    ).toBeVisible();
+  }
+});
+
 test("imports three example rosters and restores the selected team", async ({
   page,
 }) => {

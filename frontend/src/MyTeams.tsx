@@ -1,5 +1,11 @@
 import { useEffect, useState } from "react";
 import { getJson } from "./api";
+import { profileRequest as postJson, yahooCallbackResult } from "./profileApi";
+import {
+  YahooPanel,
+  YahooAvailability,
+  YahooAttribution,
+} from "./YahooConnection";
 import { Icon, Position } from "./SportsUI";
 
 const root = "/api/v1/profiles";
@@ -18,6 +24,7 @@ interface Settings {
     league_size: number | null;
     scoring_format: string | null;
     scoring_weights?: Record<string, number | null> | null;
+    categories?: { key: string; direction: string | null }[] | null;
     waivers?: {
       mode: string | null;
       details: Record<string, unknown> | null;
@@ -64,7 +71,8 @@ interface Preview {
   }[];
 }
 interface Snapshot {
-  source?: "manual" | "sleeper";
+  source?: "manual" | "sleeper" | "yahoo";
+  roster_date?: string | null;
   id: string;
   scope: "team" | "league";
   source_as_of: string;
@@ -101,32 +109,6 @@ interface Roster {
     eligible_positions: string[] | null;
     status: string | null;
   }[];
-}
-
-async function postJson<T>(path: string, data: unknown): Promise<T> {
-  const response = await fetch(root + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const detail = payload?.detail;
-    if (Array.isArray(detail)) {
-      const errors = detail.map((error: { loc?: string[]; msg?: string }) =>
-        [error.loc?.filter((part) => part !== "body").join("."), error.msg]
-          .filter(Boolean)
-          .join(" — "),
-      );
-      throw new Error(errors.join("\n"));
-    }
-    throw new Error(
-      typeof detail === "string"
-        ? detail
-        : `Request failed (${response.status})`,
-    );
-  }
-  return response.json() as Promise<T>;
 }
 
 function savedTeam() {
@@ -645,6 +627,35 @@ function SettingsPanel({ settings }: { settings: Settings }) {
       {settings.settings.scoring_weights?.rec != null && (
         <p>Reception scoring {settings.settings.scoring_weights.rec} points</p>
       )}
+      {settings.settings.categories?.length ? (
+        <>
+          <h3>Scoring categories</h3>
+          <ul>
+            {settings.settings.categories.map((category) => (
+              <li key={category.key}>
+                {category.key} · {category.direction ?? "Direction unknown"}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {settings.settings.scoring_weights &&
+        Object.keys(settings.settings.scoring_weights).some((key) =>
+          key.startsWith("yahoo:"),
+        ) && (
+          <>
+            <h3>Scoring weights</h3>
+            <ul>
+              {Object.entries(settings.settings.scoring_weights).map(
+                ([key, weight]) => (
+                  <li key={key}>
+                    {key} · {weight ?? "Unknown"}
+                  </li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
       <h3>Roster slots</h3>
       {settings.settings.roster_slots?.length ? (
         <ul>
@@ -708,7 +719,9 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
               <span>
                 {roster.snapshot.source === "sleeper"
                   ? "Sleeper fetched at"
-                  : "Source as of"}
+                  : roster.snapshot.source === "yahoo"
+                    ? "Yahoo fetched at"
+                    : "Source as of"}
               </span>
               <strong>{formatTime(roster.snapshot.source_as_of)}</strong>
             </div>
@@ -743,9 +756,17 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
           <p className="fine-print">
             {roster.snapshot.source === "sleeper"
               ? "Sleeper sync"
-              : "Imported roster"}{" "}
+              : roster.snapshot.source === "yahoo"
+                ? "Yahoo sync"
+                : "Imported roster"}{" "}
             · settings version {roster.settings_version?.version ?? "unknown"}
           </p>
+          {roster.snapshot.roster_date && (
+            <p className="fine-print">
+              Roster date {roster.snapshot.roster_date}
+            </p>
+          )}
+          {roster.snapshot.source === "yahoo" && <YahooAttribution />}
           {roster.waiver_state && (
             <div className="roster-summary">
               <div>
@@ -830,6 +851,8 @@ export default function MyTeams() {
   const [revision, setRevision] = useState(0);
   const [importOpen, setImportOpen] = useState(false);
   const [sleeperOpen, setSleeperOpen] = useState(false);
+  const [yahooResult] = useState(yahooCallbackResult);
+  const [yahooOpen, setYahooOpen] = useState(() => Boolean(yahooResult));
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<{
     teamId: string;
@@ -839,6 +862,13 @@ export default function MyTeams() {
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
   const current = teams?.find((team) => team.id === active);
+  useEffect(() => {
+    if (yahooResult) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("yahoo");
+      window.history.replaceState(null, "", url);
+    }
+  }, [yahooResult]);
   useEffect(() => {
     const controller = new AbortController();
     setListError(false);
@@ -879,20 +909,20 @@ export default function MyTeams() {
   function applied(id: string) {
     setImportOpen(false);
     setSleeperOpen(false);
+    setYahooOpen(false);
     setActive(id);
     setRevision((value) => value + 1);
   }
-  async function refreshSleeper() {
+  async function refreshProvider(provider: "sleeper" | "yahoo") {
     if (!current) return;
     setSyncBusy(true);
     setSyncError(null);
     try {
-      await postJson("/sleeper/managed-teams/" + current.id + "/sync", {});
+      await postJson(`/${provider}/managed-teams/${current.id}/sync`, {});
     } catch (error) {
       setSyncError({
         teamId: current.id,
-        message:
-          error instanceof Error ? error.message : "Sleeper sync failed.",
+        message: error instanceof Error ? error.message : "Roster sync failed.",
       });
     } finally {
       setSyncBusy(false);
@@ -921,18 +951,39 @@ export default function MyTeams() {
             onClick={() => {
               setSleeperOpen((value) => !value);
               setImportOpen(false);
+              setYahooOpen(false);
             }}
           >
             Connect Sleeper
           </button>
+          <button
+            className="button"
+            aria-expanded={yahooOpen}
+            onClick={() => {
+              setYahooOpen((value) => !value);
+              setSleeperOpen(false);
+              setImportOpen(false);
+            }}
+          >
+            Connect Yahoo
+          </button>
           {roster?.managed_team_id === activeId &&
-            roster?.snapshot?.source === "sleeper" && (
+            (roster?.snapshot?.source === "sleeper" ||
+              roster?.snapshot?.source === "yahoo") && (
               <button
                 className="button primary"
                 disabled={syncBusy}
-                onClick={() => void refreshSleeper()}
+                onClick={() =>
+                  void refreshProvider(
+                    roster.snapshot!.source as "sleeper" | "yahoo",
+                  )
+                }
               >
-                {syncBusy ? "Syncing…" : "Sync Sleeper"}
+                {syncBusy
+                  ? "Syncing…"
+                  : roster.snapshot?.source === "yahoo"
+                    ? "Sync Yahoo"
+                    : "Sync Sleeper"}
               </button>
             )}
           <button
@@ -941,6 +992,7 @@ export default function MyTeams() {
             onClick={() => {
               setImportOpen((value) => !value);
               setSleeperOpen(false);
+              setYahooOpen(false);
             }}
           >
             Import roster
@@ -951,6 +1003,13 @@ export default function MyTeams() {
         <p role="alert" className="import-error">
           {syncError.message}
         </p>
+      )}
+      {yahooOpen && (
+        <YahooPanel
+          onApplied={applied}
+          onClose={() => setYahooOpen(false)}
+          callbackResult={yahooResult}
+        />
       )}
       {sleeperOpen && (
         <SleeperPanel
@@ -1041,7 +1100,12 @@ export default function MyTeams() {
                 </button>
               </p>
             ) : roster?.managed_team_id === current.id ? (
-              <RosterPanel team={current} roster={roster} />
+              <>
+                <RosterPanel team={current} roster={roster} />
+                {roster.snapshot?.source === "yahoo" && (
+                  <YahooAvailability key={current.id} managedId={current.id} />
+                )}
+              </>
             ) : (
               <p role="status">Loading roster…</p>
             ))}

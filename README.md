@@ -460,6 +460,17 @@ public API and requires no credentials. [Sleeper API](https://docs.sleeper.com/)
 See [Sleeper synchronization](docs/architecture/sleeper-sync.md) for the API,
 source evidence, failure handling and implementation details.
 
+### Connect Yahoo NBA
+
+Yahoo requires reviewed read-only Fantasy Sports API access. Apply via the
+[Yahoo Sports developer portal](https://sports.yahoo.com/developer/access/),
+then configure the approved OAuth app and encryption key locally using
+[Yahoo setup and synchronization](docs/architecture/yahoo-sync.md).
+Open **My Teams → Connect Yahoo** to authorize the account, find its teams,
+preview roster coverage, and synchronize. The saved league also supports a
+live, paginated free-agent and waiver view. Yahoo credentials stay in the
+backend. Live access requires the owner's approved application and consent.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

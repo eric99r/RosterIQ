@@ -1,0 +1,225 @@
+import json
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from cryptography.fernet import Fernet
+from sqlalchemy import select
+
+from app.core.config import Settings
+from app.db import get_session
+from app.profiles import yahoo_auth
+from app.profiles.yahoo_models import YahooAuthorization, YahooConnection
+from app.providers import yahoo
+
+ROOT = "/api/v1/profiles/yahoo"
+FIXTURES = Path(__file__).parent / "fixtures" / "yahoo"
+
+
+@pytest.fixture
+def provider(monkeypatch):
+    settings = Settings(
+        yahoo_client_id="fake-client",
+        yahoo_client_secret="fake-secret",
+        yahoo_token_key=Fernet.generate_key().decode(),
+        yahoo_redirect_uri="http://localhost:3000" + ROOT + "/callback",
+    )
+    monkeypatch.setattr(yahoo_auth, "get_settings", lambda: settings)
+    routes = {
+        "users;use_login=1": "user.xml",
+        "users;use_login=1/games;game_codes=nba;seasons=2024;game_types=full/teams": "teams.xml",
+        "users;use_login=1/games;game_keys=460/teams": "teams.xml",
+        "league/460.l.42": "league.xml",
+        "league/460.l.42/settings": "league.xml",
+        "league/460.l.42/teams/roster;date=2025-04-13": "rosters.xml",
+        "league/460.l.42/players;status=FA;start=0;count=25": "available.xml",
+        "league/460.l.42/players;status=W;start=0;count=25": "available.xml",
+    }
+    responses = {key: (FIXTURES / name).read_bytes() for key, name in routes.items()}
+    grants = []
+
+    def read(request, *, token_request=False):
+        if token_request:
+            grant = parse_qs(request.data.decode())
+            grants.append(grant)
+            if grant["grant_type"] == ["authorization_code"]:
+                return json.dumps(
+                    {
+                        "access_token": "fake-access",
+                        "refresh_token": "fake-refresh",
+                        "expires_in": 3600,
+                    }
+                ).encode()
+            assert grant["refresh_token"] == ["fake-refresh"]
+            return json.dumps(
+                {"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 3600}
+            ).encode()
+        assert request.headers["Authorization"] in ("Bearer fake-access", "Bearer new-access")
+        return responses[request.full_url.removeprefix(yahoo.API_URL)]
+
+    monkeypatch.setattr(yahoo, "read", read)
+    return responses, grants
+
+
+def authorize(client):
+    response = client.post(ROOT + "/authorize")
+    assert response.status_code == 200
+    params = parse_qs(urlsplit(response.json()["authorization_url"]).query)
+    assert params["scope"] == ["fspt-r"]
+    assert "fake-secret" not in response.text
+    return params["state"][0]
+
+
+def connected(client):
+    state = authorize(client)
+    response = client.get(
+        ROOT + "/callback", params={"state": state, "code": "example-code"}, follow_redirects=False
+    )
+    assert response.status_code == 303
+    assert response.headers["location"] == "/?yahoo=connected#teams"
+    status = client.get(ROOT + "/status").json()
+    assert status["connections"][0]["status"] == "connected"
+    assert "fake-access" not in json.dumps(status)
+    return status["connections"][0]["account_id"]
+
+
+def selection(account_id):
+    return {
+        "account_id": account_id,
+        "season": 2024,
+        "league_key": "460.l.42",
+        "team_key": "460.l.42.t.1",
+    }
+
+
+def test_callback_requires_browser_state_and_consumes_it(client, provider):
+    state = authorize(client)
+    forged = client.get(
+        ROOT + "/callback", params={"state": "x" * 43, "code": "example"}, follow_redirects=False
+    )
+    assert "invalid_state" in forged.headers["location"]
+    assert not provider[1]
+    client.cookies.set(yahoo_auth.STATE_COOKIE, state, path=ROOT + "/callback")
+    ok = client.get(
+        ROOT + "/callback", params={"state": state, "code": "example"}, follow_redirects=False
+    )
+    assert "connected" in ok.headers["location"]
+    client.cookies.set(yahoo_auth.STATE_COOKIE, state, path=ROOT + "/callback")
+    replay = client.get(
+        ROOT + "/callback", params={"state": state, "code": "example"}, follow_redirects=False
+    )
+    assert "invalid_state" in replay.headers["location"]
+    assert len(provider[1]) == 1
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        connection = session.scalar(select(YahooConnection))
+        assert connection.access_token != "fake-access"
+        assert connection.refresh_token != "fake-refresh"
+
+
+def test_expired_callback_cannot_exchange_code(client, provider):
+    state = authorize(client)
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        attempt = session.scalar(select(YahooAuthorization))
+        attempt.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        session.commit()
+    response = client.get(
+        ROOT + "/callback", params={"state": state, "code": "example"}, follow_redirects=False
+    )
+    assert "invalid_state" in response.headers["location"]
+    assert not provider[1]
+
+
+def test_discovery_snapshot_availability_and_disconnect(client, provider):
+    account_id = connected(client)
+    data = selection(account_id)
+    teams = client.post(ROOT + "/teams", json={"account_id": account_id, "season": 2024})
+    assert teams.status_code == 200, teams.text
+    assert teams.json()[0]["league_key"] == data["league_key"]
+    preview = client.post(ROOT + "/preview", json=data)
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["entries"] == 5
+    assert client.get("/api/v1/profiles/managed-teams").json()["total"] == 0
+    result = client.post(ROOT + "/sync", json=data)
+    assert result.status_code == 200, result.text
+    managed = result.json()["managed_team_id"]
+    url = f"/api/v1/profiles/managed-teams/{managed}/roster"
+    roster = client.get(url).json()
+    assert roster["snapshot"]["source"] == "yahoo"
+    assert roster["snapshot"]["roster_date"] == "2025-04-13"
+    assert roster["snapshot"]["roster_count"] == 2
+    assert roster["ownership_coverage"] == "complete_league"
+    settings = roster["settings_version"]["settings"]
+    assert settings["scoring_format"] == "categories"
+    assert settings["waivers"]["mode"] == "rolling"
+    assert settings["categories"][1]["direction"] == "lower"
+    assert settings["transactions"]["weekly_add_limit"]["maximum"] == 4
+    entries = {entry["provider_player_id"]: entry for entry in roster["entries"]}
+    assert entries["101"]["eligible_positions"] == ["PG", "SG", "G", "Util"]
+    assert entries["103"]["slot_kind"] == "injured"
+    assert entries["105"]["eligible_positions"] is None
+    assert roster["waiver_state"]["waiver_position"] == 2
+    for status, label in (("FA", "free_agent"), ("W", "waivers")):
+        page = client.get(ROOT + f"/managed-teams/{managed}/availability?status={status}")
+        assert page.status_code == 200
+        assert page.json()["status"] == label
+        assert page.json()["items"][0]["provider_player_id"] == "106"
+        assert page.json()["next_offset"] is None
+    assert client.post(ROOT + f"/accounts/{account_id}/disconnect").status_code == 204
+    assert client.get(ROOT + "/status").json()["connections"] == []
+    assert client.get(url).json()["snapshot"]["id"] == result.json()["snapshot_id"]
+    assert client.post(ROOT + f"/managed-teams/{managed}/sync").status_code == 401
+
+
+def test_refresh_rotation_and_partial_or_rate_limit_failure(client, provider, monkeypatch):
+    account_id = connected(client)
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        connection = session.scalar(select(YahooConnection))
+        connection.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        session.commit()
+    data = selection(account_id)
+    result = client.post(ROOT + "/sync", json=data)
+    assert result.status_code == 200, result.text
+    assert provider[1][-1]["grant_type"] == ["refresh_token"]
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        connection = session.scalar(select(YahooConnection))
+        _, cipher = yahoo_auth.configuration()
+        assert yahoo_auth.decode(cipher, connection.refresh_token) == "new-refresh"
+
+    managed = result.json()["managed_team_id"]
+    refresh = ROOT + f"/managed-teams/{managed}/sync"
+    url = f"/api/v1/profiles/managed-teams/{managed}/roster"
+    path = "league/460.l.42/teams/roster;date=2025-04-13"
+    provider[0][path] = provider[0][path].replace(b'<teams count="2">', b'<teams count="3">')
+    assert client.post(refresh).status_code == 502
+    roster = client.get(url).json()
+    assert roster["snapshot"]["id"] == result.json()["snapshot_id"]
+    assert roster["latest_attempt"]["status"] == "failed"
+
+    def rate_limited(*args, **kwargs):
+        raise yahoo.YahooError("Yahoo rate limit reached. Try again later.", 429)
+
+    monkeypatch.setattr(yahoo, "read", rate_limited)
+    assert client.post(refresh).status_code == 429
+    assert client.get(url).json()["snapshot"]["id"] == result.json()["snapshot_id"]
+    assert client.get("/api/v1/imports/runs").json()["total"] == 0
+
+
+def test_expired_refresh_requires_reconnect(client, provider, monkeypatch):
+    account_id = connected(client)
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        connection = session.scalar(select(YahooConnection))
+        connection.expires_at = datetime.now(UTC) - timedelta(seconds=1)
+        session.commit()
+
+    def invalid_grant(*args, **kwargs):
+        raise yahoo.YahooError("Yahoo access expired. Reconnect your account.", 401)
+
+    monkeypatch.setattr(yahoo, "exchange", invalid_grant)
+    response = client.post(ROOT + "/teams", json={"account_id": account_id, "season": 2024})
+    assert response.status_code == 401
+    assert client.get(ROOT + "/status").json()["connections"][0]["status"] == "reconnect_required"
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        connection = session.scalar(select(YahooConnection))
+        assert connection.access_token is None
+        assert connection.refresh_token is None

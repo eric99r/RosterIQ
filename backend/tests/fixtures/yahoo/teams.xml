@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <users count="1">
+    <user>
+      <guid>EXAMPLEGUID</guid>
+      <games count="1">
+        <game>
+          <game_key>460</game_key>
+          <code>nba</code>
+          <season>2024</season>
+          <teams count="1">
+            <team>
+              <team_key>460.l.42.t.1</team_key>
+              <name>Example Team</name>
+            </team>
+          </teams>
+        </game>
+      </games>
+    </user>
+  </users>
+</fantasy_content>

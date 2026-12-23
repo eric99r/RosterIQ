@@ -170,6 +170,16 @@ Acceptance:
 - Test callback validation, expiration, mapping, and snapshot failures with mocked
   responses. Live account verification depends on user-provided setup, not pasted secrets.
 
+Implementation evidence (2026-12-23):
+- Yahoo's current developer portal requires a reviewed access application for
+  read-only Fantasy Sports API access, including personal use. See the
+  [Yahoo setup and synchronization guide](architecture/yahoo-sync.md).
+- Implemented browser-bound OAuth state, encrypted backend token storage and
+  refresh rotation, account selection, dated full-league roster snapshots, and
+  league-scoped free agent/waiver availability pages. Provider fixture tests cover
+  authorization, expiry, partial responses, and rate-limited refreshes.
+- Live verification remains pending approved app configuration and owner consent.
+
 ### RIQ-09 — ESPN NFL synchronization and fallback
 
 Outcome: the ESPN team can use read-only sync or the established file import.

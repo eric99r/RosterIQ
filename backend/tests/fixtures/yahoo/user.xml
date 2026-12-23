@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <users count="1">
+    <user>
+      <guid>EXAMPLEGUID</guid>
+    </user>
+  </users>
+</fantasy_content>
