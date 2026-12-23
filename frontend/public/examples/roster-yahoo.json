@@ -1,0 +1,107 @@
+{
+  "schema_version": 1,
+  "account": {
+    "platform": "yahoo",
+    "external_account_id": "demo-yahoo-account",
+    "display_name": "Demo account"
+  },
+  "league": {
+    "platform": "yahoo",
+    "sport": "NBA",
+    "external_league_id": "demo-yahoo-2026",
+    "season": 2026,
+    "name": "Demo Yahoo league",
+    "settings": {
+      "league_size": 10,
+      "scoring_format": "categories",
+      "categories": [
+        {
+          "key": "PTS",
+          "direction": "higher"
+        },
+        {
+          "key": "REB",
+          "direction": "higher"
+        },
+        {
+          "key": "TO",
+          "direction": "lower"
+        }
+      ],
+      "scoring_modifiers": [],
+      "roster_slots": [
+        {
+          "slot": "G",
+          "kind": "starter",
+          "count": 2,
+          "eligible_positions": [
+            "PG",
+            "SG"
+          ]
+        },
+        {
+          "slot": "BN",
+          "kind": "bench",
+          "count": 3,
+          "eligible_positions": []
+        },
+        {
+          "slot": "IR",
+          "kind": "injured",
+          "count": 1,
+          "eligible_positions": []
+        }
+      ]
+    }
+  },
+  "managed_external_team_id": "demo-team",
+  "source_as_of": "2026-12-20T18:00:00Z",
+  "scope": "team",
+  "complete": true,
+  "teams": [
+    {
+      "external_team_id": "demo-team",
+      "name": "Demo Hoops",
+      "entries": [
+        {
+          "provider_player_id": "demo-nba-1",
+          "name": "Example Guard",
+          "asset_type": "ATHLETE",
+          "slot": "G",
+          "slot_kind": "starter",
+          "slot_index": 1,
+          "eligible_positions": [
+            "PG",
+            "SG"
+          ],
+          "status": "active"
+        },
+        {
+          "provider_player_id": "demo-nba-2",
+          "name": "Example Forward",
+          "asset_type": "ATHLETE",
+          "slot": "BN",
+          "slot_kind": "bench",
+          "slot_index": 1,
+          "eligible_positions": [
+            "SF",
+            "PF"
+          ],
+          "status": "bench"
+        },
+        {
+          "provider_player_id": "demo-nba-3",
+          "name": "Example Center",
+          "asset_type": "ATHLETE",
+          "slot": "IR",
+          "slot_kind": "injured",
+          "slot_index": 1,
+          "eligible_positions": [
+            "C"
+          ],
+          "status": "injured"
+        }
+      ]
+    }
+  ]
+}

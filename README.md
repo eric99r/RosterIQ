@@ -436,6 +436,20 @@ all batches; database failures roll back. Players missing from a newer snapshot 
 retained. `processed` counts inserted plus updated records; defenses are counted
 separately. Reimporting does not duplicate identities. There is no public import endpoint.
 
+## My Teams and roster imports (MVP 3)
+
+Open [My Teams](http://localhost:3000/#teams), choose **Import roster**, and
+preview one of the Yahoo NBA, ESPN NFL or Sleeper NFL demo files.
+Choose **Apply roster** to save it and view the roster. Alternatively, upload
+your own version 1 JSON document. Demo imports create clearly labeled saved
+profiles; previewing is read-only.
+
+The roster importer validates the file, retains historical roster snapshots
+and reports unresolved player IDs, source freshness and settings gaps.
+See [manual roster imports](docs/architecture/roster-import.md) for the
+file format, CLI commands and API. Live platform synchronization follows in
+the platform-specific MVP 3 issues.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

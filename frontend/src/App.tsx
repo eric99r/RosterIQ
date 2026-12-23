@@ -7,9 +7,11 @@ import NbaResearch from "./NbaResearch";
 import Trends from "./Trends";
 import Discovery, { type DiscoveryFilters } from "./Discovery";
 import Comparison from "./Comparison";
+import MyTeams from "./MyTeams";
 
 const pages = [
   ["discover", "Discover", "Player discovery"],
+  ["teams", "Teams", "My Teams"],
   ["trends", "Trends", "Player trends"],
   ["compare", "Compare", "Compare players"],
   ["nfl", "NFL", "NFL research"],
@@ -86,7 +88,7 @@ export default function App() {
                 href={id === "catalog" ? "#main" : "#" + id}
                 aria-current={active === id ? "page" : undefined}
               >
-                <Icon name={id} />
+                <Icon name={id === "teams" ? "catalog" : id} />
                 {label}
               </a>
             ))}
@@ -123,6 +125,7 @@ export default function App() {
             onFilters={setDiscoveryFilters}
           />
         )}
+        {active === "teams" && <MyTeams />}
         {active === "compare" && <Comparison />}
         {active === "trends" && (
           <Trends

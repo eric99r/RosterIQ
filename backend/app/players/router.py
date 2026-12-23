@@ -19,7 +19,16 @@ router = APIRouter(prefix="/players", tags=["players"])
 
 @router.post("", response_model=PlayerRead, status_code=status.HTTP_201_CREATED)
 def create_player(data: PlayerCreate, response: Response, session: Database):
-    if data.provider in {"sleeper:nfl", "espn:nba", "nflverse:gsis", "nflverse:team"}:
+    if data.provider in {
+        "sleeper:nfl",
+        "sleeper:nba",
+        "espn:nba",
+        "espn:nfl",
+        "yahoo:nfl",
+        "yahoo:nba",
+        "nflverse:gsis",
+        "nflverse:team",
+    }:
         raise HTTPException(422, "Provider namespace is reserved for verified imports")
     try:
         player = service.create_player(session, data)

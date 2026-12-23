@@ -1,0 +1,101 @@
+{
+  "schema_version": 1,
+  "account": {
+    "platform": "espn",
+    "external_account_id": "demo-espn-account",
+    "display_name": "Demo account"
+  },
+  "league": {
+    "platform": "espn",
+    "sport": "NFL",
+    "external_league_id": "demo-espn-2026",
+    "season": 2026,
+    "name": "Demo ESPN league",
+    "settings": {
+      "league_size": 12,
+      "scoring_format": "points",
+      "scoring_weights": {
+        "receptions": 1,
+        "passing_tds": 4,
+        "rushing_yards": 0.1
+      },
+      "scoring_modifiers": [],
+      "roster_slots": [
+        {
+          "slot": "QB",
+          "kind": "starter",
+          "count": 1,
+          "eligible_positions": [
+            "QB"
+          ]
+        },
+        {
+          "slot": "FLEX",
+          "kind": "starter",
+          "count": 2,
+          "eligible_positions": [
+            "RB",
+            "WR",
+            "TE"
+          ]
+        },
+        {
+          "slot": "D/ST",
+          "kind": "starter",
+          "count": 1,
+          "eligible_positions": [
+            "D/ST"
+          ]
+        }
+      ]
+    }
+  },
+  "managed_external_team_id": "demo-team",
+  "source_as_of": "2026-12-20T18:00:00Z",
+  "scope": "team",
+  "complete": true,
+  "teams": [
+    {
+      "external_team_id": "demo-team",
+      "name": "Demo Gridiron",
+      "entries": [
+        {
+          "provider_player_id": "demo-qb",
+          "name": "Example Quarterback",
+          "asset_type": "ATHLETE",
+          "slot": "QB",
+          "slot_kind": "starter",
+          "slot_index": 1,
+          "eligible_positions": [
+            "QB"
+          ],
+          "status": "active"
+        },
+        {
+          "provider_player_id": "demo-rb",
+          "name": "Example Running Back",
+          "asset_type": "ATHLETE",
+          "slot": "FLEX",
+          "slot_kind": "starter",
+          "slot_index": 1,
+          "eligible_positions": [
+            "RB"
+          ],
+          "status": "active"
+        },
+        {
+          "provider_player_id": "demo-dst",
+          "name": "Example Defense D/ST",
+          "asset_type": "TEAM_DEFENSE",
+          "slot": "D/ST",
+          "slot_kind": "starter",
+          "slot_index": 1,
+          "eligible_positions": [
+            "D/ST"
+          ],
+          "status": "active"
+        }
+      ]
+    }
+  ]
+}
