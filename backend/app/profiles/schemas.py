@@ -134,6 +134,12 @@ class LeagueSettings(Input):
             missing.append("categories.direction")
         if self.scoring_modifiers is None:
             missing.append("scoring_modifiers")
+        elif any(
+            modifier.rule == "espn:points_overrides"
+            and modifier.parameters.get("points_overrides") is None
+            for modifier in self.scoring_modifiers
+        ):
+            missing.append("scoring_modifiers.points_overrides")
         if not self.roster_slots or not any(slot.kind == "starter" for slot in self.roster_slots):
             missing.append("roster_slots")
         elif any(slot.eligible_positions is None for slot in self.roster_slots):

@@ -1,7 +1,8 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import { YahooPanel, YahooAvailability } from "./YahooConnection";
+import { YahooPanel } from "./YahooConnection";
+import { LeagueAvailability } from "./LeagueAvailability";
 
 afterEach(() => {
   cleanup();
@@ -134,7 +135,7 @@ it("uses league-scoped provider availability and displays failures", async () =>
     }),
   );
   const user = userEvent.setup();
-  render(<YahooAvailability managedId="managed" />);
+  render(<LeagueAvailability managedId="managed" provider="yahoo" />);
   await user.click(
     screen.getByRole("button", { name: "Load available players" }),
   );

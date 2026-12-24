@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     yahoo_client_secret: SecretStr = SecretStr("")
     yahoo_token_key: SecretStr = SecretStr("")
     yahoo_redirect_uri: str = ""
+    espn_s2: SecretStr = SecretStr("")
+    espn_swid: SecretStr = SecretStr("")
 
 
 @lru_cache

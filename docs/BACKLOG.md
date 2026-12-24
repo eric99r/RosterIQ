@@ -194,6 +194,19 @@ Acceptance:
 - Verify fixtures for public/private access behavior and preserve manual import
   usability when the connector cannot read the league.
 
+Implementation evidence (2026-12-23):
+- Added public and configured-session ESPN league discovery, account-level team
+  selection, full-league snapshots and paginated FA/waiver availability. See
+  [ESPN synchronization](architecture/espn-sync.md).
+- Verified 2026 public test-league settings, rosters and the full 32-team D/ST
+  player ID pool. Public identity enrichment linked existing assets from cached
+  public sources without using private league data.
+- Live discovery and refresh succeeded for the selected publicly viewable NFL
+  league, with all roster entries matched and distinct availability pages.
+  Account discovery identified an additional league requiring authentication.
+  Private-session access and multi-team connection are tested with synthetic
+  fixtures; live private access depends on local session configuration.
+
 ### RIQ-10 — NBA game-log and schedule ingestion
 
 Outcome: basketball research can compare actual performances over time.

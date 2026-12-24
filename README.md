@@ -471,6 +471,16 @@ preview roster coverage, and synchronize. The saved league also supports a
 live, paginated free-agent and waiver view. Yahoo credentials stay in the
 backend. Live access requires the owner's approved application and consent.
 
+### Connect ESPN NFL
+
+Open **My Teams → Connect ESPN**. Use a publicly viewable league ID and select
+your team, or configure your own ESPN session cookies in the local backend
+environment to discover your signed-in account's NFL teams. Preview, connect
+and refresh each saved team, and view league free agents or waivers. ESPN uses
+an unofficial read-only route, with the manual roster import as fallback.
+See [ESPN setup and synchronization](docs/architecture/espn-sync.md), including
+the public identity enrichment command and private-session configuration.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

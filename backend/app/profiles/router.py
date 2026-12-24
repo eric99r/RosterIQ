@@ -5,7 +5,7 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.core.dependencies import Database
 from app.players.models import Sport
-from app.profiles import roster_service, service, sleeper_sync, yahoo_sync
+from app.profiles import espn_sync, roster_service, service, sleeper_sync, yahoo_sync
 from app.profiles.models import Platform, PlatformAccount
 from app.profiles.roster_schemas import (
     ImportPreview,
@@ -29,6 +29,7 @@ from app.profiles.schemas import (
 router = APIRouter(prefix="/profiles", tags=["fantasy profiles"])
 router.include_router(sleeper_sync.router)
 router.include_router(yahoo_sync.router)
+router.include_router(espn_sync.router)
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 SeasonFilter = Annotated[int | None, Query(ge=1900, le=2100)]
