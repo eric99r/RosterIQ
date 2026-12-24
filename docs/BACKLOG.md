@@ -203,9 +203,11 @@ Implementation evidence (2026-12-23):
   public sources without using private league data.
 - Live discovery and refresh succeeded for the selected publicly viewable NFL
   league, with all roster entries matched and distinct availability pages.
-  Account discovery identified an additional league requiring authentication.
-  Private-session access and multi-team connection are tested with synthetic
-  fixtures; live private access depends on local session configuration.
+  After local session configuration, live account discovery, ownership checks,
+  full-league snapshots and repeat refreshes succeeded for both selected teams,
+  including a private league. Both are linked under the same account. A few
+  athletes in the private league lack verified canonical links in the cached
+  public evidence and remain visible as unresolved entries.
 
 ### RIQ-10 — NBA game-log and schedule ingestion
 
