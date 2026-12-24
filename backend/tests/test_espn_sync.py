@@ -13,6 +13,7 @@ from app.identities.models import AssetType, ProviderIdentity
 from app.identities.schemas import IdentityInput
 from app.identities.service import create_asset_for_identity, resolve_identity
 from app.nfl import espn_identity_import
+from app.nfl.defense_provider import TEAMS
 from app.players.models import Sport
 from app.providers import espn_league
 from app.providers.sleeper import import_catalog
@@ -176,6 +177,7 @@ def test_transport_sanitizes_authentication_failure(monkeypatch):
 
 
 def test_public_identity_enrichment_without_rosters(client):
+    assert set(espn_league.PRO_TEAMS.values()) == TEAMS
     catalog = {
         "01": {
             "player_id": "01",

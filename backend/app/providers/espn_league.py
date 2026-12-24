@@ -93,7 +93,7 @@ PRO_TEAMS = dict(
             "SF",
             "SEA",
             "TB",
-            "WSH",
+            "WAS",  # ESPN code 28 is Washington; canonical franchise code is WAS.
             "CAR",
             "JAX",
         ),
