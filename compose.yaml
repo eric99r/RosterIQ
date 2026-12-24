@@ -34,6 +34,8 @@ services:
       YAHOO_CLIENT_SECRET: ${YAHOO_CLIENT_SECRET:-}
       YAHOO_TOKEN_KEY: ${YAHOO_TOKEN_KEY:-}
       YAHOO_REDIRECT_URI: ${YAHOO_REDIRECT_URI:-}
+      ESPN_S2: ${ESPN_S2:-}
+      ESPN_SWID: ${ESPN_SWID:-}
     volumes:
       - provider_cache:/home/appuser/.cache/rosteriq
     ports:

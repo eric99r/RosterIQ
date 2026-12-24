@@ -44,6 +44,29 @@ test("Yahoo connection reflects local OAuth configuration", async ({
   }
 });
 
+test("ESPN connection supports public and configured account modes", async ({
+  page,
+  request,
+}) => {
+  const response = await request.get("/api/v1/profiles/espn/status");
+  expect(response.ok()).toBeTruthy();
+  const status = await response.json();
+  await page.goto("/#teams");
+  await page.getByRole("button", { name: "Connect ESPN", exact: true }).click();
+  const panel = page.getByRole("region", { name: "Connect ESPN" });
+  await expect(
+    panel.getByRole("heading", { name: "Connect ESPN NFL" }),
+  ).toBeVisible();
+  await panel.getByLabel("ESPN league ID").fill("123456");
+  await expect(
+    panel.getByRole("button", { name: "Find ESPN league" }),
+  ).toBeEnabled();
+  await panel.getByLabel("ESPN access").selectOption("private");
+  const discover = panel.getByRole("button", { name: "Find my ESPN teams" });
+  if (status.private_configured) await expect(discover).toBeEnabled();
+  else await expect(discover).toBeDisabled();
+});
+
 test("imports three example rosters and restores the selected team", async ({
   page,
 }) => {
