@@ -1,5 +1,9 @@
 import { useEffect, useState } from "react";
 import { getJson } from "./api";
+import { profileRequest as postJson, yahooCallbackResult } from "./profileApi";
+import { YahooPanel, YahooAttribution } from "./YahooConnection";
+import { EspnPanel } from "./EspnConnection";
+import { LeagueAvailability } from "./LeagueAvailability";
 import { Icon, Position } from "./SportsUI";
 
 const root = "/api/v1/profiles";
@@ -18,6 +22,7 @@ interface Settings {
     league_size: number | null;
     scoring_format: string | null;
     scoring_weights?: Record<string, number | null> | null;
+    categories?: { key: string; direction: string | null }[] | null;
     waivers?: {
       mode: string | null;
       details: Record<string, unknown> | null;
@@ -64,7 +69,9 @@ interface Preview {
   }[];
 }
 interface Snapshot {
-  source?: "manual" | "sleeper";
+  source?: "manual" | Platform;
+  roster_period?: number | null;
+  roster_date?: string | null;
   id: string;
   scope: "team" | "league";
   source_as_of: string;
@@ -78,6 +85,7 @@ interface Roster {
     waiver_position: number | null;
     waiver_budget_used: number | null;
     total_moves: number | null;
+    acquisitions?: number | null;
   } | null;
   managed_team_id: string;
   snapshot: Snapshot | null;
@@ -101,32 +109,6 @@ interface Roster {
     eligible_positions: string[] | null;
     status: string | null;
   }[];
-}
-
-async function postJson<T>(path: string, data: unknown): Promise<T> {
-  const response = await fetch(root + path, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify(data),
-  });
-  if (!response.ok) {
-    const payload = await response.json().catch(() => null);
-    const detail = payload?.detail;
-    if (Array.isArray(detail)) {
-      const errors = detail.map((error: { loc?: string[]; msg?: string }) =>
-        [error.loc?.filter((part) => part !== "body").join("."), error.msg]
-          .filter(Boolean)
-          .join(" — "),
-      );
-      throw new Error(errors.join("\n"));
-    }
-    throw new Error(
-      typeof detail === "string"
-        ? detail
-        : `Request failed (${response.status})`,
-    );
-  }
-  return response.json() as Promise<T>;
 }
 
 function savedTeam() {
@@ -645,6 +627,41 @@ function SettingsPanel({ settings }: { settings: Settings }) {
       {settings.settings.scoring_weights?.rec != null && (
         <p>Reception scoring {settings.settings.scoring_weights.rec} points</p>
       )}
+      {settings.settings.scoring_weights?.["espn:53"] != null && (
+        <p>
+          Reception scoring {settings.settings.scoring_weights["espn:53"]}{" "}
+          points
+        </p>
+      )}
+      {settings.settings.categories?.length ? (
+        <>
+          <h3>Scoring categories</h3>
+          <ul>
+            {settings.settings.categories.map((category) => (
+              <li key={category.key}>
+                {category.key} · {category.direction ?? "Direction unknown"}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : null}
+      {settings.settings.scoring_weights &&
+        Object.keys(settings.settings.scoring_weights).some(
+          (key) => key.startsWith("yahoo:") || key.startsWith("espn:"),
+        ) && (
+          <>
+            <h3>Scoring weights</h3>
+            <ul>
+              {Object.entries(settings.settings.scoring_weights).map(
+                ([key, weight]) => (
+                  <li key={key}>
+                    {key} · {weight ?? "Unknown"}
+                  </li>
+                ),
+              )}
+            </ul>
+          </>
+        )}
       <h3>Roster slots</h3>
       {settings.settings.roster_slots?.length ? (
         <ul>
@@ -706,8 +723,8 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
             </div>
             <div>
               <span>
-                {roster.snapshot.source === "sleeper"
-                  ? "Sleeper fetched at"
+                {roster.snapshot.source && roster.snapshot.source !== "manual"
+                  ? platformName[roster.snapshot.source] + " fetched at"
                   : "Source as of"}
               </span>
               <strong>{formatTime(roster.snapshot.source_as_of)}</strong>
@@ -741,11 +758,22 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
               </p>
             )}
           <p className="fine-print">
-            {roster.snapshot.source === "sleeper"
-              ? "Sleeper sync"
+            {roster.snapshot.source && roster.snapshot.source !== "manual"
+              ? platformName[roster.snapshot.source] + " sync"
               : "Imported roster"}{" "}
             · settings version {roster.settings_version?.version ?? "unknown"}
           </p>
+          {roster.snapshot.roster_date && (
+            <p className="fine-print">
+              Roster date {roster.snapshot.roster_date}
+            </p>
+          )}
+          {roster.snapshot.roster_period != null && (
+            <p className="fine-print">
+              ESPN scoring period {roster.snapshot.roster_period}
+            </p>
+          )}
+          {roster.snapshot.source === "yahoo" && <YahooAttribution />}
           {roster.waiver_state && (
             <div className="roster-summary">
               <div>
@@ -760,10 +788,21 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
                   {roster.waiver_state.waiver_budget_used ?? "Unknown"}
                 </strong>
               </div>
-              <div>
-                <span>Total moves</span>
-                <strong>{roster.waiver_state.total_moves ?? "Unknown"}</strong>
-              </div>
+              {roster.snapshot.source === "espn" ? (
+                <div>
+                  <span>Player additions</span>
+                  <strong>
+                    {roster.waiver_state.acquisitions ?? "Unknown"}
+                  </strong>
+                </div>
+              ) : (
+                <div>
+                  <span>Total moves</span>
+                  <strong>
+                    {roster.waiver_state.total_moves ?? "Unknown"}
+                  </strong>
+                </div>
+              )}
             </div>
           )}
           {roster.entries.length === 0 ? (
@@ -828,8 +867,10 @@ export default function MyTeams() {
   const [teams, setTeams] = useState<Managed[] | null>(null);
   const [active, setActive] = useState(savedTeam);
   const [revision, setRevision] = useState(0);
-  const [importOpen, setImportOpen] = useState(false);
-  const [sleeperOpen, setSleeperOpen] = useState(false);
+  const [yahooResult] = useState(yahooCallbackResult);
+  const [panel, setPanel] = useState<Platform | "manual" | null>(() =>
+    yahooResult ? "yahoo" : null,
+  );
   const [syncBusy, setSyncBusy] = useState(false);
   const [syncError, setSyncError] = useState<{
     teamId: string;
@@ -839,6 +880,13 @@ export default function MyTeams() {
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
   const current = teams?.find((team) => team.id === active);
+  useEffect(() => {
+    if (yahooResult) {
+      const url = new URL(window.location.href);
+      url.searchParams.delete("yahoo");
+      window.history.replaceState(null, "", url);
+    }
+  }, [yahooResult]);
   useEffect(() => {
     const controller = new AbortController();
     setListError(false);
@@ -876,28 +924,32 @@ export default function MyTeams() {
         });
     return () => controller.abort();
   }, [activeId, revision]);
-  function applied(id: string) {
-    setImportOpen(false);
-    setSleeperOpen(false);
+  function applied(id: string, keepOpen = false) {
+    if (!keepOpen) setPanel(null);
     setActive(id);
     setRevision((value) => value + 1);
   }
-  async function refreshSleeper() {
+  async function refreshProvider(provider: Platform) {
     if (!current) return;
     setSyncBusy(true);
     setSyncError(null);
     try {
-      await postJson("/sleeper/managed-teams/" + current.id + "/sync", {});
+      await postJson(`/${provider}/managed-teams/${current.id}/sync`, {});
     } catch (error) {
       setSyncError({
         teamId: current.id,
-        message:
-          error instanceof Error ? error.message : "Sleeper sync failed.",
+        message: error instanceof Error ? error.message : "Roster sync failed.",
       });
     } finally {
       setSyncBusy(false);
       setRevision((value) => value + 1);
     }
+  }
+  const source =
+    roster?.managed_team_id === activeId ? roster?.snapshot?.source : null;
+  const syncProvider = source && source !== "manual" ? source : null;
+  function togglePanel(value: Platform | "manual") {
+    setPanel((previous) => (previous === value ? null : value));
   }
   return (
     <section className="my-teams" aria-label="My Teams">
@@ -915,33 +967,29 @@ export default function MyTeams() {
           >
             <Icon name="refresh" /> Reload
           </button>
-          <button
-            className="button"
-            aria-expanded={sleeperOpen}
-            onClick={() => {
-              setSleeperOpen((value) => !value);
-              setImportOpen(false);
-            }}
-          >
-            Connect Sleeper
-          </button>
-          {roster?.managed_team_id === activeId &&
-            roster?.snapshot?.source === "sleeper" && (
-              <button
-                className="button primary"
-                disabled={syncBusy}
-                onClick={() => void refreshSleeper()}
-              >
-                {syncBusy ? "Syncing…" : "Sync Sleeper"}
-              </button>
-            )}
+          {(["sleeper", "yahoo", "espn"] as const).map((provider) => (
+            <button
+              key={provider}
+              className="button"
+              aria-expanded={panel === provider}
+              onClick={() => togglePanel(provider)}
+            >
+              Connect {platformName[provider]}
+            </button>
+          ))}
+          {syncProvider && (
+            <button
+              className="button primary"
+              disabled={syncBusy}
+              onClick={() => void refreshProvider(syncProvider)}
+            >
+              {syncBusy ? "Syncing…" : "Sync " + platformName[syncProvider]}
+            </button>
+          )}
           <button
             className="button primary"
-            aria-expanded={importOpen}
-            onClick={() => {
-              setImportOpen((value) => !value);
-              setSleeperOpen(false);
-            }}
+            aria-expanded={panel === "manual"}
+            onClick={() => togglePanel("manual")}
           >
             Import roster
           </button>
@@ -952,14 +1000,24 @@ export default function MyTeams() {
           {syncError.message}
         </p>
       )}
-      {sleeperOpen && (
-        <SleeperPanel
+      {panel === "yahoo" && (
+        <YahooPanel
           onApplied={applied}
-          onClose={() => setSleeperOpen(false)}
+          onClose={() => setPanel(null)}
+          callbackResult={yahooResult}
         />
       )}
-      {importOpen && (
-        <ImportPanel onApplied={applied} onClose={() => setImportOpen(false)} />
+      {panel === "sleeper" && (
+        <SleeperPanel onApplied={applied} onClose={() => setPanel(null)} />
+      )}
+      {panel === "espn" && (
+        <EspnPanel
+          onApplied={(id) => applied(id, true)}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === "manual" && (
+        <ImportPanel onApplied={applied} onClose={() => setPanel(null)} />
       )}
       {listError ? (
         <p role="alert">
@@ -977,10 +1035,7 @@ export default function MyTeams() {
         <section className="catalog team-empty">
           <h2>No managed teams yet</h2>
           <p>Import a roster file or preview a demo to get started.</p>
-          <button
-            className="button primary"
-            onClick={() => setImportOpen(true)}
-          >
+          <button className="button primary" onClick={() => setPanel("manual")}>
             Import your first roster
           </button>
         </section>
@@ -1041,7 +1096,17 @@ export default function MyTeams() {
                 </button>
               </p>
             ) : roster?.managed_team_id === current.id ? (
-              <RosterPanel team={current} roster={roster} />
+              <>
+                <RosterPanel team={current} roster={roster} />
+                {(roster.snapshot?.source === "yahoo" ||
+                  roster.snapshot?.source === "espn") && (
+                  <LeagueAvailability
+                    key={current.id}
+                    managedId={current.id}
+                    provider={roster.snapshot.source}
+                  />
+                )}
+              </>
             ) : (
               <p role="status">Loading roster…</p>
             ))}

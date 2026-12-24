@@ -42,12 +42,18 @@ def namespace(data: RosterImport):
 
 def fingerprint(data: RosterImport, source="manual"):
     document = data.model_dump(mode="json")
+    if document["roster_date"] is None:
+        del document["roster_date"]
+    if document["roster_period"] is None:
+        del document["roster_period"]
     if source != "manual":
         document["source"] = source
     document["teams"].sort(key=lambda team: team["external_team_id"])
     for team in document["teams"]:
         if team["waiver_state"] is None:
             del team["waiver_state"]
+        elif team["waiver_state"]["acquisitions"] is None:
+            del team["waiver_state"]["acquisitions"]
         team["entries"].sort(key=lambda entry: entry["provider_player_id"])
     canonical = json.dumps(document, sort_keys=True, separators=(",", ":"), allow_nan=False)
     return hashlib.sha256(canonical.encode()).hexdigest()
@@ -174,6 +180,8 @@ def preview(session, data, source="manual"):
     return ImportPreview(
         scope=data.scope,
         source_as_of=data.source_as_of,
+        roster_date=data.roster_date,
+        roster_period=data.roster_period,
         teams=len(data.teams),
         entries=len(rows),
         unresolved=sum(row.resolution == "unresolved" for row in rows),
@@ -380,6 +388,8 @@ def stage_import(session, data, started, source="manual"):
         source=source,
         source_as_of=data.source_as_of,
         fingerprint=hash_value,
+        roster_date=data.roster_date,
+        roster_period=data.roster_period,
     )
     session.add(snapshot)
     session.flush()
@@ -462,6 +472,8 @@ def snapshot_read(session, snapshot):
     return SnapshotRead(
         id=snapshot.id,
         source=snapshot.source,
+        roster_date=snapshot.roster_date,
+        roster_period=snapshot.roster_period,
         scope=snapshot.scope,
         source_as_of=utc(snapshot.source_as_of),
         applied_at=utc(snapshot.applied_at),

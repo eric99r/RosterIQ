@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
@@ -17,14 +18,31 @@ from app.profiles.router import router as profiles_router
 from app.trends.router import router as trends_router
 
 
+class OAuthCallbackLogFilter(logging.Filter):
+    def filter(self, record):
+        # Uvicorn's access record contains the request target (including query).
+        if isinstance(record.args, tuple) and len(record.args) == 5:
+            path = record.args[2]
+            if (
+                isinstance(path, str)
+                and path.partition("?")[0] == "/api/v1/profiles/yahoo/callback"
+            ):
+                record.args = (*record.args[:2], path.partition("?")[0], *record.args[3:])
+        return True
+
+
 def create_app() -> FastAPI:
     @asynccontextmanager
     async def lifespan(app: FastAPI):
         engine = build_engine(get_settings().database_url)
         app.state.session_factory = build_session_factory(engine)
+        access_log = logging.getLogger("uvicorn.access")
+        oauth_filter = OAuthCallbackLogFilter()
+        access_log.addFilter(oauth_filter)
         try:
             yield
         finally:
+            access_log.removeFilter(oauth_filter)
             engine.dispose()
 
     app = FastAPI(title="RosterIQ API", version="0.1.0", lifespan=lifespan)

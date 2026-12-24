@@ -1,0 +1,246 @@
+{
+  "league": {
+    "id": 900,
+    "seasonId": 2026,
+    "scoringPeriodId": 16,
+    "settings": {
+      "name": "Example NFL league",
+      "size": 2,
+      "isPublic": true,
+      "rosterSettings": {
+        "lineupSlotCounts": {
+          "0": 1,
+          "2": 1,
+          "16": 1,
+          "20": 1,
+          "21": 1,
+          "23": 0
+        },
+        "lineupLocktimeType": "INDIVIDUAL_GAME",
+        "rosterLocktimeType": "INDIVIDUAL_GAME",
+        "isBenchUnlimited": true
+      },
+      "scoringSettings": {
+        "scoringType": "H2H_POINTS",
+        "scoringItems": [
+          {
+            "statId": 41,
+            "points": 0.5,
+            "pointsOverrides": {}
+          },
+          {
+            "statId": 4,
+            "points": 6,
+            "pointsOverrides": {
+              "0": 4
+            }
+          }
+        ]
+      },
+      "acquisitionSettings": {
+        "acquisitionLimit": -1,
+        "matchupAcquisitionLimit": 4,
+        "matchupLimitPerScoringPeriod": true,
+        "isUsingAcquisitionBudget": false,
+        "acquisitionType": "WAIVERS_TRADITIONAL",
+        "waiverOrderReset": true,
+        "waiverHours": 24
+      }
+    },
+    "teams": [
+      {
+        "id": 1,
+        "name": "Example manager team",
+        "owners": [
+          "{11111111-1111-4111-8111-111111111111}"
+        ],
+        "waiverRank": 2,
+        "transactionCounter": {
+          "acquisitions": 11,
+          "acquisitionBudgetSpent": 0
+        },
+        "roster": {
+          "entries": [
+            {
+              "playerId": 111,
+              "lineupSlotId": 0,
+              "injuryStatus": "NORMAL",
+              "playerPoolEntry": {
+                "id": 111,
+                "onTeamId": 1,
+                "player": {
+                  "id": 111,
+                  "fullName": "Example QB",
+                  "defaultPositionId": 1,
+                  "eligibleSlots": [
+                    0,
+                    7,
+                    20
+                  ],
+                  "injuryStatus": "ACTIVE",
+                  "proTeamId": 1
+                },
+                "status": "ONTEAM"
+              }
+            },
+            {
+              "playerId": -16012,
+              "lineupSlotId": 16,
+              "injuryStatus": "NORMAL",
+              "playerPoolEntry": {
+                "id": -16012,
+                "onTeamId": 1,
+                "player": {
+                  "id": -16012,
+                  "fullName": "Example defense",
+                  "defaultPositionId": 16,
+                  "eligibleSlots": [
+                    16,
+                    20
+                  ],
+                  "injuryStatus": "ACTIVE",
+                  "proTeamId": 12
+                },
+                "status": "ONTEAM"
+              }
+            },
+            {
+              "playerId": 222,
+              "lineupSlotId": 20,
+              "injuryStatus": "NORMAL",
+              "playerPoolEntry": {
+                "id": 222,
+                "onTeamId": 1,
+                "player": {
+                  "id": 222,
+                  "fullName": "Example RB",
+                  "defaultPositionId": 2,
+                  "eligibleSlots": [
+                    2,
+                    3,
+                    7,
+                    20,
+                    23
+                  ],
+                  "injuryStatus": "ACTIVE",
+                  "proTeamId": 2
+                },
+                "status": "ONTEAM"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "id": 2,
+        "name": "Other team",
+        "owners": [
+          "{22222222-2222-4222-8222-222222222222}"
+        ],
+        "roster": {
+          "entries": [
+            {
+              "playerId": 333,
+              "lineupSlotId": 20,
+              "injuryStatus": "NORMAL",
+              "playerPoolEntry": {
+                "id": 333,
+                "onTeamId": 2,
+                "player": {
+                  "id": 333,
+                  "fullName": "Other WR",
+                  "defaultPositionId": 3,
+                  "eligibleSlots": [
+                    4,
+                    5,
+                    7,
+                    20,
+                    23
+                  ],
+                  "injuryStatus": "ACTIVE",
+                  "proTeamId": 3
+                },
+                "status": "ONTEAM"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "fan": {
+    "id": "{11111111-1111-4111-8111-111111111111}",
+    "preferences": [
+      {
+        "type": {
+          "id": 9
+        },
+        "metaData": {
+          "entry": {
+            "gameId": 1,
+            "seasonId": 2026,
+            "entryMetadata": {
+              "teamName": "Example manager team"
+            },
+            "groups": [
+              {
+                "groupId": 900,
+                "groupName": "Example NFL league",
+                "fantasyCastHref": "https://fantasy.espn.com/football/fantasycast?leagueId=900&teamId=1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": {
+          "id": 9
+        },
+        "metaData": {
+          "entry": {
+            "gameId": 1,
+            "seasonId": 2026,
+            "entryMetadata": {
+              "teamName": "Example private team"
+            },
+            "groups": [
+              {
+                "groupId": 901,
+                "groupName": "Example private league",
+                "fantasyCastHref": "https://fantasy.espn.com/football/fantasycast?leagueId=901&teamId=1"
+              }
+            ]
+          }
+        }
+      },
+      {
+        "type": {
+          "id": 1
+        }
+      }
+    ]
+  },
+  "pool": {
+    "players": [
+      {
+        "id": 444,
+        "onTeamId": 0,
+        "status": "FREEAGENT",
+        "player": {
+          "id": 444,
+          "fullName": "Available RB",
+          "defaultPositionId": 2,
+          "eligibleSlots": [
+            2,
+            3,
+            7,
+            20,
+            23
+          ],
+          "injuryStatus": "ACTIVE",
+          "proTeamId": 4
+        }
+      }
+    ]
+  }
+}

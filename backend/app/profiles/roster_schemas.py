@@ -1,6 +1,6 @@
 """Version 1 manual roster exchange format and private read contracts."""
 
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from typing import Annotated, Literal, Self
 from uuid import UUID
 
@@ -27,7 +27,7 @@ from app.profiles.schemas import (
 
 SlotKind = Literal["starter", "bench", "injured", "taxi", "other"]
 Scope = Literal["team", "league"]
-Source = Literal["manual", "sleeper"]
+Source = Literal["manual", "sleeper", "yahoo", "espn"]
 PlayerID = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
 
 
@@ -54,6 +54,7 @@ class WaiverState(Input):
     waiver_position: int | None = Field(default=None, ge=0)
     waiver_budget_used: int | None = None
     total_moves: int | None = Field(default=None, ge=0)
+    acquisitions: int | None = Field(default=None, ge=0)
 
 
 class ImportedTeam(Input):
@@ -69,6 +70,8 @@ class RosterImport(Input):
     league: LeagueCreate
     managed_external_team_id: ExternalID
     source_as_of: AwareDatetime
+    roster_date: date | None = None
+    roster_period: Annotated[int, Field(strict=True, ge=1, le=53)] | None = None
     scope: Scope
     complete: Annotated[bool, Field(strict=True)]
     teams: Annotated[list[ImportedTeam], Field(min_length=1, max_length=100)]
@@ -134,6 +137,8 @@ class PreviewEntry(BaseModel):
 class ImportPreview(BaseModel):
     scope: Scope
     source_as_of: datetime
+    roster_date: date | None = None
+    roster_period: int | None = None
     teams: int
     entries: int
     unresolved: int
@@ -153,6 +158,8 @@ class ImportResult(BaseModel):
 
 class SnapshotRead(BaseModel):
     source: Source = "manual"
+    roster_date: date | None = None
+    roster_period: int | None = None
     id: UUID
     scope: Scope
     source_as_of: datetime

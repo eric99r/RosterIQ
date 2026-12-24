@@ -170,6 +170,16 @@ Acceptance:
 - Test callback validation, expiration, mapping, and snapshot failures with mocked
   responses. Live account verification depends on user-provided setup, not pasted secrets.
 
+Implementation evidence (2026-12-23):
+- Yahoo's current developer portal requires a reviewed access application for
+  read-only Fantasy Sports API access, including personal use. See the
+  [Yahoo setup and synchronization guide](architecture/yahoo-sync.md).
+- Implemented browser-bound OAuth state, encrypted backend token storage and
+  refresh rotation, account selection, dated full-league roster snapshots, and
+  league-scoped free agent/waiver availability pages. Provider fixture tests cover
+  authorization, expiry, partial responses, and rate-limited refreshes.
+- Live verification remains pending approved app configuration and owner consent.
+
 ### RIQ-09 — ESPN NFL synchronization and fallback
 
 Outcome: the ESPN team can use read-only sync or the established file import.
@@ -183,6 +193,21 @@ Acceptance:
   contract; expose authentication/partial-sync errors without erasing the last snapshot.
 - Verify fixtures for public/private access behavior and preserve manual import
   usability when the connector cannot read the league.
+
+Implementation evidence (2026-12-23):
+- Added public and configured-session ESPN league discovery, account-level team
+  selection, full-league snapshots and paginated FA/waiver availability. See
+  [ESPN synchronization](architecture/espn-sync.md).
+- Verified 2026 public test-league settings, rosters and the full 32-team D/ST
+  player ID pool. Public identity enrichment linked existing assets from cached
+  public sources without using private league data.
+- Live discovery and refresh succeeded for the selected publicly viewable NFL
+  league, with all roster entries matched and distinct availability pages.
+  After local session configuration, live account discovery, ownership checks,
+  full-league snapshots and repeat refreshes succeeded for both selected teams,
+  including a private league. Both are linked under the same account. A few
+  athletes in the private league lack verified canonical links in the cached
+  public evidence and remain visible as unresolved entries.
 
 ### RIQ-10 — NBA game-log and schedule ingestion
 

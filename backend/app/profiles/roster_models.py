@@ -1,7 +1,7 @@
 """Immutable private roster snapshots and import attempts."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 
 from sqlalchemy import (
     JSON,
@@ -36,6 +36,8 @@ class RosterSnapshot(Base):
     source: Mapped[str] = mapped_column(String(20), server_default="manual")
     scope: Mapped[str] = mapped_column(String(10))
     source_as_of: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    roster_date: Mapped[date | None]
+    roster_period: Mapped[int | None]
     fingerprint: Mapped[str] = mapped_column(String(64))
     applied_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 

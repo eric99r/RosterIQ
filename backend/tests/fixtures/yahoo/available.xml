@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <league>
+    <league_key>460.l.42</league_key>
+    <name>Example NBA League</name>
+    <num_teams>2</num_teams>
+    <game_code>nba</game_code>
+    <season>2024</season>
+    <scoring_type>head</scoring_type>
+    <start_date>2024-10-22</start_date>
+    <end_date>2025-04-13</end_date>
+    <players count="1">
+      <player>
+        <player_key>460.p.106</player_key>
+        <player_id>106</player_id>
+        <name>
+          <full>Available Player</full>
+        </name>
+        <eligible_positions>
+          <position>PF</position>
+          <position>C</position>
+          <position>F</position>
+          <position>Util</position>
+        </eligible_positions>
+      </player>
+    </players>
+  </league>
+</fantasy_content>
