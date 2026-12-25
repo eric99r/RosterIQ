@@ -42,6 +42,7 @@ No league import, historical game logs, trend engine, or pickup recommendations 
 | [RIQ-15](https://github.com/eric99r/RosterIQ/issues/15) | League-specific add/drop comparison | Planned | 05, 06, 12, 13 |
 | [RIQ-16](https://github.com/eric99r/RosterIQ/issues/16) | Trend evaluation and historical validation | Planned | 13; sufficient history |
 | [RIQ-17](https://github.com/eric99r/RosterIQ/issues/17) | Complete the user's three league profiles | Needs input | 02; league settings/access |
+| [RIQ-25](https://github.com/eric99r/RosterIQ/issues/26) | Validate provider write capabilities for fantasy actions | Ready for review | 07, 08, 09 |
 
 Recommended first implementation slice: RIQ-01, RIQ-02, RIQ-03, then RIQ-05/06.
 RIQ-04 can be researched independently. This yields usable team import/selection
@@ -318,6 +319,13 @@ Implementation evidence:
 - Live verification still requires the approved Yahoo connection or a manual
   roster and settings file. Any unspecified acquisition limits, lineup locks,
   and scoring overrides remain unresolved.
+
+### RIQ-25 — Verify provider action capabilities
+
+The [provider capability review](architecture/fantasy-action-capabilities.md)
+records the official sources reviewed on December 25, 2026, the manual handoff
+for each platform, and the gates for a future approved writer. The versioned
+contract and synthetic examples are linked there.
 
 ## Definition of done
 
