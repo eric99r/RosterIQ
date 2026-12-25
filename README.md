@@ -492,6 +492,20 @@ and any gaps that prevent a complete score.
 See [historical league scoring](docs/architecture/league-scoring.md) for rule
 support, examples, and the API.
 
+## Review imported league settings (MVP 3)
+
+Open **League settings** for a team in **My Teams**. The review shows the
+settings version saved with that roster and labels its provider sync or manual
+import. It displays scoring weights and bonuses, positions and roster slots,
+lineup locks, waiver settings, and weekly and season acquisition limits.
+**Needs verification** identifies settings the import left unresolved.
+
+For category leagues, **My category priorities** saves personal choices for
+that managed team in the current browser. League scoring continues to use the
+saved league settings. Yahoo setup and the manual roster format are documented
+in [Yahoo synchronization](docs/architecture/yahoo-sync.md) and
+[roster imports](docs/architecture/roster-import.md).
+
 ## League context in research (MVP 3)
 
 Choose **Use my league** in Discovery, NFL, NBA, or Trends, then select a saved

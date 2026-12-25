@@ -5,6 +5,7 @@ import { YahooPanel, YahooAttribution } from "./YahooConnection";
 import { EspnPanel } from "./EspnConnection";
 import { LeagueAvailability } from "./LeagueAvailability";
 import HistoricalScoring from "./HistoricalScoring";
+import SettingsReview from "./SettingsReview";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -14,10 +15,12 @@ import {
   root,
   savedTeam,
   seasonLabel,
+  slotLabel,
   teamName,
   type Managed,
   type Platform,
   type Settings,
+  type SettingsSource,
 } from "./teamSelection";
 
 interface Preview {
@@ -40,7 +43,7 @@ interface Preview {
   }[];
 }
 interface Snapshot {
-  source?: "manual" | Platform;
+  source?: SettingsSource;
   roster_period?: number | null;
   roster_date?: string | null;
   id: string;
@@ -83,14 +86,6 @@ interface Roster {
 }
 
 const formatTime = (value: string) => new Date(value).toLocaleString();
-const slotLabel: Record<string, string> = {
-  starter: "Starter",
-  bench: "Bench",
-  injured: "IR",
-  taxi: "Taxi",
-  other: "Other",
-};
-
 function ImportPanel({
   onApplied,
   onClose,
@@ -537,90 +532,9 @@ function SleeperPanel({
   );
 }
 
-function SettingsPanel({ settings }: { settings: Settings }) {
-  return (
-    <details className="explanation team-settings">
-      <summary>
-        League settings · version {settings.version} ·{" "}
-        {settings.configuration_complete ? "Complete" : "Incomplete"}
-      </summary>
-      {settings.missing_settings.length > 0 && (
-        <>
-          <h3>Missing settings</h3>
-          <ul>
-            {settings.missing_settings.map((name) => (
-              <li key={name}>
-                {name.replaceAll("_", " ").replaceAll(".", " / ")}
-              </li>
-            ))}
-          </ul>
-        </>
-      )}
-      <p>
-        {settings.settings.league_size ?? "Unknown"} teams ·{" "}
-        {settings.settings.scoring_format ?? "Scoring format unknown"}
-      </p>
-      {settings.settings.waivers?.mode && (
-        <p>Waiver mode {settings.settings.waivers.mode.toUpperCase()}</p>
-      )}
-      {settings.settings.scoring_weights?.rec != null && (
-        <p>Reception scoring {settings.settings.scoring_weights.rec} points</p>
-      )}
-      {settings.settings.scoring_weights?.["espn:53"] != null && (
-        <p>
-          Reception scoring {settings.settings.scoring_weights["espn:53"]}{" "}
-          points
-        </p>
-      )}
-      {settings.settings.categories?.length ? (
-        <>
-          <h3>Scoring categories</h3>
-          <ul>
-            {settings.settings.categories.map((category) => (
-              <li key={category.key}>
-                {category.key} · {category.direction ?? "Direction unknown"}
-              </li>
-            ))}
-          </ul>
-        </>
-      ) : null}
-      {settings.settings.scoring_weights &&
-        Object.keys(settings.settings.scoring_weights).some(
-          (key) => key.startsWith("yahoo:") || key.startsWith("espn:"),
-        ) && (
-          <>
-            <h3>Scoring weights</h3>
-            <ul>
-              {Object.entries(settings.settings.scoring_weights).map(
-                ([key, weight]) => (
-                  <li key={key}>
-                    {key} · {weight ?? "Unknown"}
-                  </li>
-                ),
-              )}
-            </ul>
-          </>
-        )}
-      <h3>Roster slots</h3>
-      {settings.settings.roster_slots?.length ? (
-        <ul>
-          {settings.settings.roster_slots.map((slot) => (
-            <li key={slot.kind + slot.slot}>
-              {slot.count} × {slot.slot} · {slotLabel[slot.kind]} ·{" "}
-              {slot.eligible_positions === null
-                ? "Eligibility unknown"
-                : slot.eligible_positions.join("/") || "Unrestricted"}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <p>Roster configuration unavailable.</p>
-      )}
-    </details>
-  );
-}
-
 function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
+  const version = roster.settings_version ?? team.league.current_settings;
+  const latestVersion = team.league.current_settings.version;
   return (
     <section className="catalog team-roster" aria-label="Imported roster">
       <div className="section-heading">
@@ -642,7 +556,15 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
           </span>
         )}
       </div>
-      <SettingsPanel settings={team.league.current_settings} />
+      <SettingsReview
+        key={team.id}
+        managedId={team.id}
+        version={version}
+        source={roster.settings_version ? roster.snapshot?.source : undefined}
+        newerVersion={
+          latestVersion > version.version ? latestVersion : undefined
+        }
+      />
       {roster.latest_attempt?.status === "failed" && (
         <p role="alert" className="coverage-note">
           {roster.latest_attempt.error_summary ?? "Latest import failed"} ·{" "}

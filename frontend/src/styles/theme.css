@@ -1,4 +1,45 @@
 /* RosterIQ research theme: navy surfaces, teal actions, readable dense statistics. */
+.settings-review {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px 28px;
+}
+.settings-review > section {
+  min-width: 0;
+}
+.settings-fields {
+  margin: 0 0 12px;
+}
+.settings-fields > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 8px;
+  padding: 5px 0;
+  overflow-wrap: anywhere;
+}
+.settings-fields dd {
+  margin: 0;
+}
+.settings-priorities {
+  margin: 12px 0 0;
+  min-width: 0;
+}
+.settings-priorities > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.settings-priorities label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 680px) {
+  .settings-review {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 .league-context {
   margin: 0 0 16px;
   min-width: 0;

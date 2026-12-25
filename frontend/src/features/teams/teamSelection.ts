@@ -8,6 +8,17 @@ export const platformName: Record<Platform, string> = {
   espn: "ESPN",
   sleeper: "Sleeper",
 };
+export type SettingsSource = Platform | "manual";
+type RuleDetails = Record<string, unknown>;
+
+export const slotLabel: Record<string, string> = {
+  starter: "Starter",
+  bench: "Bench",
+  injured: "IR",
+  taxi: "Taxi",
+  other: "Other",
+};
+
 export interface Settings {
   version: number;
   configuration_complete: boolean;
@@ -16,10 +27,20 @@ export interface Settings {
     league_size: number | null;
     scoring_format: string | null;
     scoring_weights?: Record<string, number | null> | null;
+    scoring_modifiers?: { rule: string; parameters: RuleDetails }[] | null;
     categories?: { key: string; direction: string | null }[] | null;
+    lineup_locks?: {
+      mode: string | null;
+      details: RuleDetails | null;
+    } | null;
     waivers?: {
       mode: string | null;
-      details: Record<string, unknown> | null;
+      details: RuleDetails | null;
+    } | null;
+    transactions?: {
+      weekly_add_limit: { maximum: number | null } | null;
+      season_add_limit: { maximum: number | null } | null;
+      details: RuleDetails | null;
     } | null;
     roster_slots:
       | {
