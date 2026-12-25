@@ -11,6 +11,7 @@ from app.profiles.models import Platform
 
 class LeagueEvidence(BaseModel):
     asset_id: UUID
+    name: str
     asset_type: AssetType
     statistical_key: str | None
     status: Literal["owned", "available", "waivers"]

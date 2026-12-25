@@ -6,6 +6,7 @@ import { EspnPanel } from "./EspnConnection";
 import { LeagueAvailability } from "./LeagueAvailability";
 import HistoricalScoring from "./HistoricalScoring";
 import SettingsReview from "./SettingsReview";
+import AddDropComparison from "./AddDropComparison";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -965,6 +966,14 @@ export default function MyTeams() {
                     managedId={current.id}
                     snapshotId={roster.snapshot.id}
                     players={roster.entries}
+                  />
+                )}
+                {roster.snapshot && (
+                  <AddDropComparison
+                    key={`add-drop-${roster.snapshot.id}`}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    roster={roster.entries}
                   />
                 )}
                 {(roster.snapshot?.source === "yahoo" ||
