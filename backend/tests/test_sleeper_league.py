@@ -49,6 +49,7 @@ def test_discover_preview_sync_refresh(client, responses):
     assert roster["ownership_coverage"] == "complete_league"
     assert roster["waiver_state"]["waiver_budget_used"] == 12
     assert roster["settings_version"]["settings"]["scoring_weights"]["rec"] == 0.5
+    assert roster["settings_version"]["settings"]["scoring_modifiers"] == []
     assert roster["settings_version"]["settings"]["waivers"]["mode"] == "faab"
     entries = {entry["provider_player_id"]: entry for entry in roster["entries"]}
     assert entries["123"]["slot_index"] == 2

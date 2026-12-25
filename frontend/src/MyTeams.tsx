@@ -4,6 +4,7 @@ import { profileRequest as postJson, yahooCallbackResult } from "./profileApi";
 import { YahooPanel, YahooAttribution } from "./YahooConnection";
 import { EspnPanel } from "./EspnConnection";
 import { LeagueAvailability } from "./LeagueAvailability";
+import HistoricalScoring from "./HistoricalScoring";
 import { Icon, Position } from "./SportsUI";
 
 const root = "/api/v1/profiles";
@@ -1098,6 +1099,14 @@ export default function MyTeams() {
             ) : roster?.managed_team_id === current.id ? (
               <>
                 <RosterPanel team={current} roster={roster} />
+                {roster.snapshot && (
+                  <HistoricalScoring
+                    key={roster.snapshot.id}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    players={roster.entries}
+                  />
+                )}
                 {(roster.snapshot?.source === "yahoo" ||
                   roster.snapshot?.source === "espn") && (
                   <LeagueAvailability

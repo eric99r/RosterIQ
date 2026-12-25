@@ -188,6 +188,8 @@ def rule_settings(league):
         "league_size": league["total_rosters"],
         "scoring_format": "points",
         "scoring_weights": weights,
+        # Sleeper stores weights and bonus rules together in scoring_settings.
+        "scoring_modifiers": [],
         "roster_slots": roster_slots,
         "lineup_locks": {
             "details": {
