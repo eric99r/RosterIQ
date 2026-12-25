@@ -64,6 +64,98 @@ it("distinguishes import-needed from unavailable connection and retries", async 
   ).toBeVisible();
 });
 
+it("reviews the roster's imported settings version and keeps unknown limits explicit", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      if (path.includes("managed-teams?")) {
+        return Response.json({
+          items: [
+            {
+              ...teams[0],
+              league: {
+                ...teams[0].league,
+                current_settings: {
+                  ...settings,
+                  version: 4,
+                  settings: { ...settings.settings, league_size: 10 },
+                },
+              },
+            },
+          ],
+          total: 1,
+        });
+      }
+      return Response.json({
+        ...empty("a"),
+        snapshot: {
+          id: "synthetic",
+          source: "sleeper",
+          scope: "league",
+          roster_count: 12,
+          entry_count: 0,
+          unresolved_at_import: 0,
+          source_as_of: "2026-12-01T00:00:00Z",
+          applied_at: "2026-12-01T00:00:00Z",
+        },
+        settings_version: {
+          version: 3,
+          configuration_complete: false,
+          missing_settings: ["transactions.weekly_add_limit"],
+          settings: {
+            league_size: 12,
+            scoring_format: "points",
+            scoring_weights: { rec: 0, pass_td: 6, bonus_pass_yd_300: 3 },
+            scoring_modifiers: [],
+            roster_slots: [
+              {
+                slot: "SUPER_FLEX",
+                kind: "starter",
+                count: 1,
+                eligible_positions: ["QB", "RB", "WR", "TE"],
+              },
+              { slot: "IR", kind: "injured", count: 2, eligible_positions: [] },
+            ],
+            lineup_locks: { mode: "game_start", details: null },
+            waivers: { mode: "faab", details: { waiver_budget: 100 } },
+            transactions: {
+              weekly_add_limit: null,
+              season_add_limit: { maximum: null },
+            },
+          },
+        },
+        ownership_coverage: "complete_league",
+        freshness: "fresh",
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<MyTeams />);
+  await user.click(await screen.findByText(/League settings · version 3/));
+  expect(screen.getByText("Imported from Sleeper")).toBeVisible();
+  expect(screen.getByText(/League version 4 is newer/)).toBeVisible();
+  expect(screen.getByText("12 teams · points")).toBeVisible();
+  expect(screen.getByText("Reception").nextElementSibling).toHaveTextContent(
+    "0",
+  );
+  expect(
+    screen.getByText("Passing touchdown").nextElementSibling,
+  ).toHaveTextContent("6");
+  await user.click(screen.getByText("Scoring weights and bonuses (1)"));
+  expect(
+    screen.getByText("bonus pass yd 300").nextElementSibling,
+  ).toHaveTextContent("3");
+  expect(screen.getByText(/SUPER_FLEX/)).toHaveTextContent("QB/RB/WR/TE");
+  expect(screen.getByText("Game start")).toBeVisible();
+  expect(screen.getByText("FAAB")).toBeVisible();
+  expect(screen.getByText("Weekly adds").nextElementSibling).toHaveTextContent(
+    "Unknown",
+  );
+  expect(screen.getByText("Season adds").nextElementSibling).toHaveTextContent(
+    "Unlimited",
+  );
+});
+
 it("ignores an earlier team's late response and persists the selected internal ID", async () => {
   let release: (value: Response) => void = () => {};
   const slow = new Promise<Response>((resolve) => {

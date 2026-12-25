@@ -311,6 +311,14 @@ Acceptance:
 - Mark fields confirmed by import versus entered manually; show unresolved fields.
 - Never ask the user to paste passwords, session cookies, or tokens into task notes.
 
+Implementation evidence:
+
+- My Teams reviews the roster's pinned settings version with its import source
+  and explicit gaps. Category priorities save separately in the current browser.
+- Live verification still requires the approved Yahoo connection or a manual
+  roster and settings file. Any unspecified acquisition limits, lineup locks,
+  and scoring overrides remain unresolved.
+
 ## Definition of done
 
 - Acceptance criteria are met and limitations recorded in the relevant task.
