@@ -1,55 +1,25 @@
 import { useEffect, useState } from "react";
-import { getJson } from "./api";
+import { getJson } from "../../shared/api";
 import { profileRequest as postJson, yahooCallbackResult } from "./profileApi";
 import { YahooPanel, YahooAttribution } from "./YahooConnection";
 import { EspnPanel } from "./EspnConnection";
 import { LeagueAvailability } from "./LeagueAvailability";
 import HistoricalScoring from "./HistoricalScoring";
-import { Icon, Position } from "./SportsUI";
+import { Icon, Position } from "../../shared/SportsUI";
 
-const root = "/api/v1/profiles";
-const key = "rosteriq.activeManagedTeam";
-type Platform = "yahoo" | "espn" | "sleeper";
-const platformName: Record<Platform, string> = {
-  yahoo: "Yahoo",
-  espn: "ESPN",
-  sleeper: "Sleeper",
-};
-interface Settings {
-  version: number;
-  configuration_complete: boolean;
-  missing_settings: string[];
-  settings: {
-    league_size: number | null;
-    scoring_format: string | null;
-    scoring_weights?: Record<string, number | null> | null;
-    categories?: { key: string; direction: string | null }[] | null;
-    waivers?: {
-      mode: string | null;
-      details: Record<string, unknown> | null;
-    } | null;
-    roster_slots:
-      | {
-          slot: string;
-          kind: string;
-          count: number;
-          eligible_positions: string[] | null;
-        }[]
-      | null;
-  };
-}
-interface Managed {
-  id: string;
-  account: { platform: Platform; display_name: string | null };
-  team: { name: string | null; external_team_id: string };
-  league: {
-    name: string | null;
-    platform: Platform;
-    sport: "NFL" | "NBA";
-    season: number;
-    current_settings: Settings;
-  };
-}
+import {
+  getTeams,
+  persistTeam,
+  platformName,
+  root,
+  savedTeam,
+  seasonLabel,
+  teamName,
+  type Managed,
+  type Platform,
+  type Settings,
+} from "./teamSelection";
+
 interface Preview {
   scope: "team" | "league";
   source_as_of: string;
@@ -112,39 +82,7 @@ interface Roster {
   }[];
 }
 
-function savedTeam() {
-  try {
-    return localStorage.getItem(key) ?? "";
-  } catch {
-    return "";
-  }
-}
-function persistTeam(id: string) {
-  try {
-    if (id) localStorage.setItem(key, id);
-    else localStorage.removeItem(key);
-  } catch {
-    // Selection remains usable when browser storage is unavailable.
-  }
-}
-async function getTeams(signal: AbortSignal) {
-  const items: Managed[] = [];
-  for (let offset = 0; ; offset += 100) {
-    const page = await getJson<{ items: Managed[]; total: number }>(
-      `${root}/managed-teams?limit=100&offset=${offset}`,
-      signal,
-    );
-    items.push(...page.items);
-    if (items.length >= page.total || page.items.length < 100) return items;
-  }
-}
 const formatTime = (value: string) => new Date(value).toLocaleString();
-const teamName = (team: Managed) =>
-  team.team.name || team.team.external_team_id;
-const seasonLabel = (team: Managed) =>
-  team.league.sport === "NBA"
-    ? `${team.league.season}–${String(team.league.season + 1).slice(-2)}`
-    : String(team.league.season);
 const slotLabel: Record<string, string> = {
   starter: "Starter",
   bench: "Bench",

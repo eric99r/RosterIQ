@@ -1,6 +1,8 @@
-import { DateRange, PositionOptions } from "./PlayerFilters";
-import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
-import GameLogExplorer from "./GameLogExplorer";
+import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
+import { useLeagueResearch } from "./league/useLeagueResearch";
+import { DateRange, PositionOptions } from "../../shared/PlayerFilters";
+import { Icon, MobileFilters, PlayerButton } from "../../shared/SportsUI";
+import GameLogExplorer from "../../shared/GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
 import {
   advancedEvidence,
@@ -8,7 +10,7 @@ import {
   getJson,
   type AdvancedMetric,
   type OpportunityShare,
-} from "./api";
+} from "../../shared/api";
 
 type Stats = Record<string, number | null>;
 interface Aggregation {
@@ -396,6 +398,13 @@ export default function NflResearch() {
     setRefreshError("");
   };
 
+  const league = useLeagueResearch("NFL", season ?? undefined);
+  const visibleRows =
+    page?.items.filter((p) =>
+      league.matches(
+        league.statistical(p.gsis_id, defense ? "TEAM_DEFENSE" : "ATHLETE"),
+      ),
+    ) ?? [];
   return (
     <>
       <section className="page-heading research-heading">
@@ -423,6 +432,11 @@ export default function NflResearch() {
           )}
         </button>
       </section>
+      <LeagueControls
+        league={league}
+        count={page?.items.length ?? 0}
+        visible={visibleRows.length}
+      />
       <section className="freshness-bar" aria-label="Data freshness">
         <span className={`freshness-dot ${status?.freshness || "unknown"}`} />
         <div>
@@ -708,7 +722,7 @@ export default function NflResearch() {
                   </tr>
                 </thead>
                 <tbody>
-                  {page.items.map((p) => (
+                  {visibleRows.map((p) => (
                     <tr key={p.gsis_id}>
                       <td>
                         <PlayerButton
@@ -716,6 +730,12 @@ export default function NflResearch() {
                           team={p.team}
                           position={p.position}
                           onClick={() => setSelected(p.gsis_id)}
+                        />
+                        <LeagueBadge
+                          badge={league.statistical(
+                            p.gsis_id,
+                            defense ? "TEAM_DEFENSE" : "ATHLETE",
+                          )}
                         />
                       </td>
                       <td

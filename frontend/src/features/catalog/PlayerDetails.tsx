@@ -1,6 +1,6 @@
-import GameLogExplorer from "./GameLogExplorer";
+import GameLogExplorer from "../../shared/GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
-import { getJson, rosterLabel, type Player } from "./api";
+import { getJson, rosterLabel, type Player } from "../../shared/api";
 
 export default function PlayerDetails({
   id,

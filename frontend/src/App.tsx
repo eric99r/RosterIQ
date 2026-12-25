@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
-import { getJson } from "./api";
-import Catalog from "./Catalog";
-import { Icon } from "./SportsUI";
-import NflResearch from "./NflResearch";
-import NbaResearch from "./NbaResearch";
-import Trends from "./Trends";
-import Discovery, { type DiscoveryFilters } from "./Discovery";
-import Comparison from "./Comparison";
-import MyTeams from "./MyTeams";
+import { getJson } from "./shared/api";
+import Catalog from "./features/catalog/Catalog";
+import { Icon } from "./shared/SportsUI";
+import NflResearch from "./features/research/NflResearch";
+import NbaResearch from "./features/research/NbaResearch";
+import Trends from "./features/research/Trends";
+import Discovery, {
+  type DiscoveryFilters,
+} from "./features/discovery/Discovery";
+import Comparison from "./features/research/Comparison";
+import MyTeams from "./features/teams/MyTeams";
 
 const pages = [
   ["discover", "Discover", "Player discovery"],

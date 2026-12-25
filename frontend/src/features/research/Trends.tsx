@@ -1,7 +1,9 @@
-import { PositionOptions } from "./PlayerFilters";
-import { Icon, MobileFilters } from "./SportsUI";
+import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
+import { useLeagueResearch } from "./league/useLeagueResearch";
+import { PositionOptions } from "../../shared/PlayerFilters";
+import { Icon, MobileFilters } from "../../shared/SportsUI";
 import { useEffect, useRef, useState } from "react";
-import { getJson, type OpportunityShare, type Sport } from "./api";
+import { getJson, type OpportunityShare, type Sport } from "../../shared/api";
 
 type Label = "rising" | "falling" | "steady" | "insufficient_evidence";
 type Dimension = "role" | "production";
@@ -425,8 +427,26 @@ function SportTrends({ sport }: { sport: Sport }) {
       controller.abort();
     };
   }, [search, revision]);
+  const league = useLeagueResearch(
+    sport,
+    season ? Number(season) : page?.season,
+  );
+  const visibleRows =
+    page?.items.filter((trend) =>
+      league.matches(
+        league.statistical(
+          trend.provider_player_id,
+          trend.position === "D/ST" ? "TEAM_DEFENSE" : "ATHLETE",
+        ),
+      ),
+    ) ?? [];
   return (
     <>
+      <LeagueControls
+        league={league}
+        count={page?.items.length ?? 0}
+        visible={visibleRows.length}
+      />
       <div className="research-filters trend-filters">
         <label>
           Season
@@ -648,11 +668,17 @@ function SportTrends({ sport }: { sport: Sport }) {
             </div>
           )}
           <div className="trend-grid">
-            {page.items.map((trend) => (
+            {visibleRows.map((trend) => (
               <article key={trend.provider_player_id} className="trend-card">
                 <div className="trend-card-heading">
                   <div>
                     <h2>{trend.name}</h2>
+                    <LeagueBadge
+                      badge={league.statistical(
+                        trend.provider_player_id,
+                        trend.position === "D/ST" ? "TEAM_DEFENSE" : "ATHLETE",
+                      )}
+                    />
                     <p>
                       {trend.team} · {trend.position}
                     </p>

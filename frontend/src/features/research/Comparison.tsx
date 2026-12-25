@@ -1,4 +1,4 @@
-import { DateRange } from "./PlayerFilters";
+import { DateRange } from "../../shared/PlayerFilters";
 import { useEffect, useState } from "react";
 import {
   advancedEvidence,
@@ -7,7 +7,7 @@ import {
   type AdvancedMetric,
   type OpportunityShare,
   type Sport,
-} from "./api";
+} from "../../shared/api";
 
 type AssetType = "ATHLETE" | "TEAM_DEFENSE";
 interface Candidate {

@@ -165,6 +165,10 @@ def available(
     status: Literal["FA", "W"] = "FA",
     offset: Annotated[int, Query(ge=0, le=10000)] = 0,
 ):
-    data, account_key = invoke(saved_selection, session, managed_id)
     response.headers["Cache-Control"] = "no-store"
-    return invoke(espn_league.availability, data, status, offset, account_key)
+    return invoke(read_availability, session, managed_id, status, offset)
+
+
+def read_availability(session, managed_id, status, offset):
+    data, account_key = saved_selection(session, managed_id)
+    return espn_league.availability(data, status, offset, account_key)

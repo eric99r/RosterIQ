@@ -1,13 +1,15 @@
-import { DateRange, PositionOptions } from "./PlayerFilters";
-import { Icon, MobileFilters, PlayerButton } from "./SportsUI";
-import GameLogExplorer from "./GameLogExplorer";
+import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
+import { useLeagueResearch } from "./league/useLeagueResearch";
+import { DateRange, PositionOptions } from "../../shared/PlayerFilters";
+import { Icon, MobileFilters, PlayerButton } from "../../shared/SportsUI";
+import GameLogExplorer from "../../shared/GameLogExplorer";
 import { useEffect, useRef, useState } from "react";
 import {
   advancedEvidence,
   advancedValue,
   getJson,
   type AdvancedMetric,
-} from "./api";
+} from "../../shared/api";
 
 type Stats = Record<string, number | null>;
 interface Summary {
@@ -169,6 +171,11 @@ export default function NbaResearch() {
     }
   }
 
+  const league = useLeagueResearch("NBA", season ?? status?.season);
+  const visibleRows =
+    page?.items.filter((row) =>
+      league.matches(league.statistical(row.espn_id)),
+    ) ?? [];
   return (
     <section className="research-page" aria-label="NBA research">
       <div className="page-heading research-heading">
@@ -209,6 +216,11 @@ export default function NbaResearch() {
           zero.
         </p>
       )}
+      <LeagueControls
+        league={league}
+        count={page?.items.length ?? 0}
+        visible={visibleRows.length}
+      />
       <div className="catalog nba-board">
         <div className="research-filters">
           <label>
@@ -381,7 +393,7 @@ export default function NbaResearch() {
                   </tr>
                 </thead>
                 <tbody>
-                  {page.items.map((row) => (
+                  {visibleRows.map((row) => (
                     <tr key={row.espn_id}>
                       <td>
                         <PlayerButton
@@ -390,6 +402,7 @@ export default function NbaResearch() {
                           position={row.position}
                           onClick={() => setSelected(row.espn_id)}
                         />
+                        <LeagueBadge badge={league.statistical(row.espn_id)} />
                       </td>
                       <td title={`${row.period_start} to ${row.period_end}`}>
                         {row.logs}

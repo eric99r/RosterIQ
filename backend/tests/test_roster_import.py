@@ -9,10 +9,11 @@ from app.identities.models import AssetType, ProviderIdentity
 from app.identities.schemas import IdentityInput
 from app.identities.service import create_asset_for_identity, resolve_identity
 from app.players.models import Sport
-from app.profiles import roster_service
+from app.profiles import espn_sync, roster_service
 from app.profiles.models import LeagueSeason, LeagueSettingsVersion, PlatformAccount
 from app.profiles.roster_models import RosterSnapshot
 from app.profiles.roster_schemas import RosterImport
+from app.providers.espn_league import EspnError
 from app.providers.sleeper import import_catalog
 
 ROOT = "/api/v1/profiles"
@@ -99,6 +100,93 @@ def apply(client, data, expected=201):
     response = client.post(ROOT + "/roster-imports/apply", json=data)
     assert response.status_code == expected, response.text
     return response.json()
+
+
+def test_research_context_requires_fresh_league_coverage(client, monkeypatch):
+    doc = roster_file()
+    doc["account"]["platform"] = doc["league"]["platform"] = "espn"
+    doc["teams"][0]["entries"] = doc["teams"][0]["entries"][:1]
+    doc["source_as_of"] = (datetime.now(UTC) - timedelta(minutes=2)).isoformat()
+    ids = {}
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        for external in ("123", "456", "789", "246"):
+            identity = resolve_identity(
+                session,
+                IdentityInput(
+                    provider="espn:nfl",
+                    sport=Sport.NFL,
+                    provider_player_id=external,
+                    source_name=f"Synthetic {external}",
+                    provenance="synthetic fixture",
+                ),
+            )
+            create_asset_for_identity(session, identity.id, reason="fixture")
+            ids[external] = str(identity.asset_id)
+        session.commit()
+    calls = []
+
+    def provider(_session, _managed_id, status, offset):
+        calls.append((status, offset))
+        return {
+            "items": [
+                {"provider_player_id": item, "eligible_positions": ["RB", "FLEX"]}
+                for item in (("123", "456", "missing") if status == "FA" else ("789",))
+            ],
+            "next_offset": 25 if status == "FA" else None,
+            "observed_at": datetime.now(UTC),
+        }
+
+    monkeypatch.setattr(espn_sync, "read_availability", provider)
+    partial = apply(client, doc)
+    url = ROOT + "/managed-teams/" + partial["managed_team_id"] + "/research-context"
+    reply = client.get(url, params={"availability_offset": 0})
+    body = reply.json()
+    assert reply.status_code == 200, reply.text
+    assert reply.headers["cache-control"] == "no-store"
+    assert body["coverage"] == "team_only"
+    assert body["provider_status"] == "needs_snapshot"
+    assert body["entries"][0]["status"] == "owned"
+    assert body["entries"][0]["on_my_team"]
+    assert not calls
+
+    doc["scope"] = "league"
+    doc["source_as_of"] = (datetime.now(UTC) - timedelta(minutes=1)).isoformat()
+    other = deepcopy(doc["teams"][0]["entries"][0])
+    other["provider_player_id"] = "246"
+    doc["teams"].append({"external_team_id": "2", "entries": [other]})
+    fresh = apply(client, doc)
+    assert client.get(url, params={"snapshot_id": partial["snapshot_id"]}).status_code == 409
+    body = client.get(
+        url, params={"availability_offset": 0, "snapshot_id": fresh["snapshot_id"]}
+    ).json()
+    assert body["coverage"] == "complete_league"
+    assert body["provider_status"] == "checked"
+    assert body["next_offset"] == 25
+    items = {item["asset_id"]: item for item in body["entries"]}
+    assert len(items) == 4
+    assert items[ids["123"]]["status"] == "owned"
+    assert not items[ids["246"]]["on_my_team"]
+    assert items[ids["456"]]["status"] == "available"
+    assert items[ids["456"]]["eligible_positions"] == ["RB", "FLEX"]
+    assert items[ids["789"]]["status"] == "waivers"
+    assert calls == [("FA", 0), ("W", 0)]
+
+    def unavailable(*_args):
+        raise EspnError("Connection unavailable", 401)
+
+    monkeypatch.setattr(espn_sync, "read_availability", unavailable)
+    body = client.get(url, params={"availability_offset": 0}).json()
+    assert body["provider_status"] == "unavailable"
+    assert {item["status"] for item in body["entries"]} == {"owned"}
+
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        stale_at = datetime.now(UTC) - timedelta(days=2)
+        for row in session.scalars(select(RosterSnapshot)):
+            row.source_as_of = stale_at
+        session.commit()
+    body = client.get(url, params={"availability_offset": 0}).json()
+    assert body["freshness"] == "stale"
+    assert body["provider_status"] == "needs_snapshot"
 
 
 def test_preview_private_unresolved_and_idempotent_replay(client):

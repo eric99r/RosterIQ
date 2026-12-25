@@ -9,12 +9,15 @@ from app.players.models import Sport
 from app.profiles import (
     espn_sync,
     roster_service,
-    scoring_service,
     service,
     sleeper_sync,
     yahoo_sync,
 )
+from app.profiles.historical import service as scoring_service
+from app.profiles.historical.schemas import HistoricalScoring
 from app.profiles.models import Platform, PlatformAccount
+from app.profiles.research import service as research_service
+from app.profiles.research.schemas import ResearchContext
 from app.profiles.roster_schemas import (
     ImportPreview,
     ImportResult,
@@ -33,7 +36,6 @@ from app.profiles.schemas import (
     Page,
     SettingsVersionRead,
 )
-from app.profiles.scoring_schemas import HistoricalScoring
 
 router = APIRouter(prefix="/profiles", tags=["fantasy profiles"])
 router.include_router(sleeper_sync.router)
@@ -195,6 +197,20 @@ def historical_scoring(
         season_type,
         date_from,
         date_to,
+    )
+
+
+@router.get("/managed-teams/{managed_id}/research-context", response_model=ResearchContext)
+def research_context(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    availability_offset: Annotated[int, Query(ge=0, le=10000, multiple_of=25)] | None = None,
+    snapshot_id: UUID | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        research_service.read_context, session, managed_id, availability_offset, snapshot_id
     )
 
 
