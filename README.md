@@ -481,6 +481,17 @@ an unofficial read-only route, with the manual roster import as fallback.
 See [ESPN setup and synchronization](docs/architecture/espn-sync.md), including
 the public identity enrichment command and private-session configuration.
 
+## Historical league scoring (MVP 3)
+
+Open **My Teams**, select an imported team, and choose a matched player or
+D/ST in **Historical league scoring**. Use the optional date range and
+calculate to see fantasy points or NBA category contributions under the saved
+league rules. The result shows the scoring settings version, observed games,
+and any gaps that prevent a complete score.
+
+See [historical league scoring](docs/architecture/league-scoring.md) for rule
+support, examples, and the API.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

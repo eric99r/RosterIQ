@@ -1,11 +1,19 @@
-from typing import Annotated
+from datetime import date
+from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, HTTPException, Query, Response, status
 
 from app.core.dependencies import Database
 from app.players.models import Sport
-from app.profiles import espn_sync, roster_service, service, sleeper_sync, yahoo_sync
+from app.profiles import (
+    espn_sync,
+    roster_service,
+    scoring_service,
+    service,
+    sleeper_sync,
+    yahoo_sync,
+)
 from app.profiles.models import Platform, PlatformAccount
 from app.profiles.roster_schemas import (
     ImportPreview,
@@ -25,6 +33,7 @@ from app.profiles.schemas import (
     Page,
     SettingsVersionRead,
 )
+from app.profiles.scoring_schemas import HistoricalScoring
 
 router = APIRouter(prefix="/profiles", tags=["fantasy profiles"])
 router.include_router(sleeper_sync.router)
@@ -163,6 +172,30 @@ def apply_roster(data: RosterImport, response: Response, session: Database):
 @router.get("/managed-teams/{managed_id}/roster", response_model=RosterRead)
 def roster(managed_id: UUID, session: Database):
     return invoke(roster_service.read_roster, session, managed_id)
+
+
+@router.get("/managed-teams/{managed_id}/historical-scoring", response_model=HistoricalScoring)
+def historical_scoring(
+    managed_id: UUID,
+    asset_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID | None = None,
+    season_type: Literal["REG", "POST"] = "REG",
+    date_from: date | None = None,
+    date_to: date | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        scoring_service.historical_scoring,
+        session,
+        managed_id,
+        asset_id,
+        snapshot_id,
+        season_type,
+        date_from,
+        date_to,
+    )
 
 
 @router.get("/managed-teams/{managed_id}/roster/snapshots", response_model=Page[SnapshotRead])
