@@ -536,6 +536,14 @@ identity constraints, settings versioning and the next roster import steps.
 Migration 0011 is additive. Synthetic profile tests cover Yahoo NBA, ESPN NFL,
 Sleeper NFL and multiple accounts.
 
+## Fantasy actions (MVP 4)
+
+The [provider capability review](docs/architecture/fantasy-action-capabilities.md)
+covers lineup changes, waivers, adds and drops, and trades. The first planned
+workflow is to preview decisions in RosterIQ and complete them in Yahoo Fantasy,
+ESPN Fantasy, or Sleeper. The review records what would be needed to qualify a
+future write integration.
+
 ## MVP 2.5 readiness
 
 Public research import history is restricted to the registered public datasets.
