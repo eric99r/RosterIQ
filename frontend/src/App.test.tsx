@@ -2,7 +2,7 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App";
-import type { Player } from "./api";
+import type { Player } from "./shared/api";
 
 const players: Player[] = Array.from({ length: 23 }, (_, index) => ({
   id: `player-${index}`,

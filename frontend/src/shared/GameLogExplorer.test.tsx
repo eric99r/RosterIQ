@@ -71,7 +71,9 @@ it("paginates, resets filters, preserves summary scope, and retries failed reads
   expect(
     await screen.findByRole("table", { name: "Game logs for Example Guard" }),
   ).toBeVisible();
-  expect(screen.getByText(/Missing player rows do not prove a zero, DNP or bye/)).toBeVisible();
+  expect(
+    screen.getByText(/Missing player rows do not prove a zero, DNP or bye/),
+  ).toBeVisible();
   expect(screen.getByText(/DNPs are explicit source flags/)).toBeVisible();
   vi.unstubAllGlobals();
 });

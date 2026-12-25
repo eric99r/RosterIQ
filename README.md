@@ -492,6 +492,24 @@ and any gaps that prevent a complete score.
 See [historical league scoring](docs/architecture/league-scoring.md) for rule
 support, examples, and the API.
 
+## League context in research (MVP 3)
+
+Choose **Use my league** in Discovery, NFL, NBA, or Trends, then select a saved
+team. Research rows show league ownership and provider eligibility where
+verified. The availability filter applies to the current results page.
+
+Use **Check provider availability** for ESPN or Yahoo after syncing a fresh
+league-wide roster. The control pages through provider-confirmed free agents
+and waivers. An unmatched row remains unknown. Sleeper currently shows roster
+ownership. Research keeps its displayed scoring basis and shows the saved
+league rules version and any configuration gaps alongside it.
+
+The read-only API is
+`GET /api/v1/profiles/managed-teams/{id}/research-context`.
+It returns evidence keyed by canonical asset and verified game-log identity.
+Passing `availability_offset` requests provider pages in increments of 25.
+Passing `snapshot_id` ensures evidence is tied to the displayed snapshot.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed
@@ -554,6 +572,8 @@ backend/
     nba/                 game logs, schedules and position eligibility
     trends/              explainable trend calculations
     profiles/            platform accounts, league seasons, teams and settings versions
+      historical/        historical scoring and rule attribution
+      research/          league ownership and provider availability evidence
   migrations/            Alembic schema versions
   tests/                 HTTP and provider tests
   scripts/check.py       portable check runner
@@ -562,9 +582,13 @@ backend/
 frontend/
   src/
     App.tsx              navigation, backend status and discovery filter state
-    PlayerDetails.tsx    accessible dialog and shared statistical identity lookup
-    api.ts               typed API contracts and request helpers
-    styles.css           responsive layout and visual styles
+    features/
+      catalog/           catalog and player details
+      discovery/        player search and ranking
+      research/         NFL, NBA, trends, comparison and league context
+      teams/            team selection, roster imports and scoring
+    shared/              shared sports controls, game history and API helpers
+    styles/              responsive layout and theme
   e2e/                   Chromium smoke test
   package-lock.json
   Dockerfile             development, checks, browser, and runtime targets

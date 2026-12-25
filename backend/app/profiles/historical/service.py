@@ -7,7 +7,7 @@ from app.identities.statistics import statistical_ids, unique_statistical_id
 from app.nba.models import NbaLog
 from app.nfl.models import DefenseLog, NflGame, NflLog
 from app.players.models import Sport
-from app.profiles import scoring
+from app.profiles.historical import rules as scoring
 from app.profiles.models import FantasyTeam, LeagueSeason, LeagueSettingsVersion, ManagedTeam
 from app.profiles.roster_models import RosterSnapshot
 from app.profiles.roster_service import current_snapshot

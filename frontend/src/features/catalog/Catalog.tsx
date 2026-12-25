@@ -6,9 +6,9 @@ import {
   rosterLabel,
   type PlayerPage,
   type Sport,
-} from "./api";
+} from "../../shared/api";
 import PlayerDetails from "./PlayerDetails";
-import { Icon, Position } from "./SportsUI";
+import { Icon, Position } from "../../shared/SportsUI";
 const format = (value: number) => value.toLocaleString();
 export default function Catalog({ onReload }: { onReload: () => void }) {
   const [sport, setSport] = useState<Sport | "">("");

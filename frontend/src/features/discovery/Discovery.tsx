@@ -1,8 +1,15 @@
-import { PositionOptions, TeamInput } from "./PlayerFilters";
-import { Icon, PlayerButton } from "./SportsUI";
+import { LeagueBadge, LeagueControls } from "../research/league/LeagueContext";
+import { useLeagueResearch } from "../research/league/useLeagueResearch";
+import { PositionOptions, TeamInput } from "../../shared/PlayerFilters";
+import { Icon, PlayerButton } from "../../shared/SportsUI";
 import { useEffect, useRef, useState } from "react";
-import { getJson, rosterLabels, rosterLabel, type Sport } from "./api";
-import GameLogExplorer from "./GameLogExplorer";
+import {
+  getJson,
+  rosterLabels,
+  rosterLabel,
+  type Sport,
+} from "../../shared/api";
+import GameLogExplorer from "../../shared/GameLogExplorer";
 
 interface Source {
   provider: string;
@@ -385,6 +392,11 @@ export default function Discovery({
     Number(Boolean(rosterStatus)) + Number(resolution !== "all");
   const mobileCount =
     extraCount + Number(Boolean(team)) + Number(pool !== "ranked");
+  const league = useLeagueResearch(sport);
+  const visibleRows =
+    data?.items.filter((player) =>
+      league.matches(league.asset(player.canonical_id)),
+    ) ?? [];
   return (
     <>
       <section className="page-heading">
@@ -398,6 +410,11 @@ export default function Discovery({
           <Icon name="refresh" /> Reload discovery
         </button>
       </section>
+      <LeagueControls
+        league={league}
+        count={data?.items.length ?? 0}
+        visible={visibleRows.length}
+      />
       <section className="catalog discovery" aria-label="Player discovery">
         <div className="discovery-tabs" aria-label="Sport">
           {(["NFL", "NBA"] as const).map((league) => (
@@ -605,7 +622,7 @@ export default function Discovery({
                     </tr>
                   </thead>
                   <tbody>
-                    {data.items.map((player) => (
+                    {visibleRows.map((player) => (
                       <tr key={player.id}>
                         <td>
                           <PlayerButton
@@ -614,6 +631,9 @@ export default function Discovery({
                             position={player.position}
                             team={player.team}
                             onClick={() => setSelected(player)}
+                          />
+                          <LeagueBadge
+                            badge={league.asset(player.canonical_id)}
                           />
                         </td>
                         {assetType !== "TEAM_DEFENSE" && (

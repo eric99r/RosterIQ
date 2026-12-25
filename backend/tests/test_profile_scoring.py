@@ -9,7 +9,8 @@ from app.identities.service import create_asset_for_identity, resolve_identity
 from app.nba.models import NbaAthlete, NbaLog
 from app.nfl.models import NflAthlete, NflGame, NflLog
 from app.players.models import Sport
-from app.profiles import roster_service, scoring
+from app.profiles import roster_service
+from app.profiles.historical import rules as scoring
 from app.profiles.roster_schemas import RosterImport
 from app.profiles.schemas import LeagueSettings
 

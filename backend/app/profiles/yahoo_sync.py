@@ -189,13 +189,16 @@ def refresh(managed_id: UUID, session: Database):
 def available(
     managed_id: UUID,
     session: Database,
+    response: Response,
     status: Literal["FA", "W"] = "FA",
     offset: Annotated[int, Query(ge=0, le=10000)] = 0,
 ):
-    def load():
-        data = saved_selection(session, managed_id)
-        guid, get = yahoo_auth.client(session, data.account_id)
-        yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
-        return yahoo_league.availability(get, data.league_key, status, offset)
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(read_availability, session, managed_id, status, offset)
 
-    return invoke(load)
+
+def read_availability(session, managed_id, status, offset):
+    data = saved_selection(session, managed_id)
+    guid, get = yahoo_auth.client(session, data.account_id)
+    yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
+    return yahoo_league.availability(get, data.league_key, status, offset)
