@@ -524,6 +524,17 @@ It returns evidence keyed by canonical asset and verified game-log identity.
 Passing `availability_offset` requests provider pages in increments of 25.
 Passing `snapshot_id` ensures evidence is tied to the displayed snapshot.
 
+## Add/drop comparison (MVP 4)
+
+In **My Teams**, open **Add/drop comparison** and check available players.
+Choose a free agent or waiver candidate, choose a current starter or bench player,
+and compare historical contributions under the saved league rules. The result
+shows availability and roster checks, sample dates, and any imported upcoming
+schedule dates for each player's last observed professional team.
+
+The [comparison notes](docs/architecture/add-drop-comparison.md) describe
+coverage, NBA percentage calculations, and the provider handoff.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

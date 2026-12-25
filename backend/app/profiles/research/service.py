@@ -2,7 +2,7 @@ from collections import defaultdict
 
 from sqlalchemy import select
 
-from app.identities.models import ProviderIdentity
+from app.identities.models import FantasyAsset, ProviderIdentity
 from app.identities.statistics import unique_statistical_id
 from app.nba.models import NbaAthlete
 from app.nfl.models import DefenseUnit, NflAthlete
@@ -90,9 +90,11 @@ def read_context(session, managed_id, offset, snapshot_id):
     native_ids.update(item["provider_player_id"] for _, page in pages for item in page["items"])
     namespace = f"{league.platform.value}:{league.sport.value.lower()}"
     native = {
-        identity.provider_player_id: identity
-        for identity in session.scalars(
-            select(ProviderIdentity).where(
+        identity.provider_player_id: (identity, name)
+        for identity, name in session.execute(
+            select(ProviderIdentity, FantasyAsset.name)
+            .join(FantasyAsset, FantasyAsset.id == ProviderIdentity.asset_id)
+            .where(
                 ProviderIdentity.provider == namespace,
                 ProviderIdentity.sport == league.sport,
                 ProviderIdentity.provider_player_id.in_(native_ids),
@@ -102,17 +104,18 @@ def read_context(session, managed_id, offset, snapshot_id):
         )
     }
     keys = statistical_keys(
-        session, league.sport, {identity.asset_id for identity in native.values()}
+        session, league.sport, {identity.asset_id for identity, _ in native.values()}
     )
     entries = {}
     for entry, team_id in owned:
-        identity = native.get(entry.provider_player_id)
+        identity, name = native.get(entry.provider_player_id, (None, None))
         if not identity or identity.asset_type != entry.asset_type:
             continue
         on_my_team = team_id == managed.team.id
         if identity.asset_id not in entries or on_my_team:
             entries[identity.asset_id] = LeagueEvidence(
                 asset_id=identity.asset_id,
+                name=name,
                 asset_type=identity.asset_type,
                 statistical_key=keys.get(identity.asset_id),
                 status="owned",
@@ -123,7 +126,7 @@ def read_context(session, managed_id, offset, snapshot_id):
     contradictory = set()
     for status, page in pages:
         for item in page["items"]:
-            identity = native.get(item["provider_player_id"])
+            identity, name = native.get(item["provider_player_id"], (None, None))
             if not identity or identity.asset_id in owned_ids or identity.asset_id in contradictory:
                 continue
             existing = entries.get(identity.asset_id)
@@ -133,6 +136,7 @@ def read_context(session, managed_id, offset, snapshot_id):
                 continue
             entries[identity.asset_id] = LeagueEvidence(
                 asset_id=identity.asset_id,
+                name=name,
                 asset_type=identity.asset_type,
                 statistical_key=keys.get(identity.asset_id),
                 status=status,

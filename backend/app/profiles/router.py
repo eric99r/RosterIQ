@@ -13,6 +13,8 @@ from app.profiles import (
     sleeper_sync,
     yahoo_sync,
 )
+from app.profiles.comparison import service as comparison_service
+from app.profiles.comparison.schemas import AddDropComparison
 from app.profiles.historical import service as scoring_service
 from app.profiles.historical.schemas import HistoricalScoring
 from app.profiles.models import Platform, PlatformAccount
@@ -44,6 +46,7 @@ router.include_router(espn_sync.router)
 Limit = Annotated[int, Query(ge=1, le=100)]
 Offset = Annotated[int, Query(ge=0)]
 SeasonFilter = Annotated[int | None, Query(ge=1900, le=2100)]
+AvailabilityOffset = Annotated[int, Query(ge=0, le=10000, multiple_of=25)]
 
 
 def invoke(operation, *args):
@@ -205,12 +208,38 @@ def research_context(
     managed_id: UUID,
     session: Database,
     response: Response,
-    availability_offset: Annotated[int, Query(ge=0, le=10000, multiple_of=25)] | None = None,
+    availability_offset: AvailabilityOffset | None = None,
     snapshot_id: UUID | None = None,
 ):
     response.headers["Cache-Control"] = "no-store"
     return invoke(
         research_service.read_context, session, managed_id, availability_offset, snapshot_id
+    )
+
+
+@router.get("/managed-teams/{managed_id}/add-drop-comparison", response_model=AddDropComparison)
+def add_drop_comparison(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID,
+    add_id: UUID,
+    drop_id: UUID,
+    availability_offset: AvailabilityOffset = 0,
+    date_from: date | None = None,
+    date_to: date | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        comparison_service.preview,
+        session,
+        managed_id,
+        snapshot_id,
+        add_id,
+        drop_id,
+        availability_offset,
+        date_from,
+        date_to,
     )
 
 
