@@ -46,7 +46,7 @@ const statuses = {
   pending: "Pending",
   unknown: "Unknown",
 };
-const direction = { received: "Received", sent: "Sent" };
+const direction = { received: "To roster", sent: "From roster" };
 const formatTime = (value: string) => new Date(value).toLocaleString();
 
 function PlayerMoves({ players }: { players: PlayerMove[] }) {
@@ -72,8 +72,8 @@ function HistoryTable({ page }: { page: HistoryPage }) {
           <tr>
             <th scope="col">Move</th>
             <th scope="col">Status</th>
-            <th scope="col">Added</th>
-            <th scope="col">Dropped</th>
+            <th scope="col">Add</th>
+            <th scope="col">Drop</th>
             <th scope="col">Picks and budget</th>
             <th scope="col">Provider time</th>
           </tr>
