@@ -970,8 +970,8 @@ export default function MyTeams() {
                 )}
                 {roster.snapshot && (
                   <AddDropComparison
-                    key={`add-drop-${roster.snapshot.id}`}
-                    managedId={current.id}
+                    key={`add-drop-${current.id}-${roster.snapshot.id}`}
+                    team={current}
                     snapshotId={roster.snapshot.id}
                     roster={roster.entries}
                   />
