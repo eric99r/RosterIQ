@@ -61,8 +61,8 @@ entry. The history identifies plans tied to earlier roster snapshots. A plan
 is marked **Not submitted**. Opening the provider site records no provider
 transaction or outcome.
 
-The [Sleeper transaction history](sleeper-transaction-history.md) is the
-provider-reported read-only view. Issue
+The read-only history shows provider-reported activity from
+[Sleeper](sleeper-transaction-history.md) and [ESPN](espn-transaction-history.md). Issue
 [#27](https://github.com/eric99r/RosterIQ/issues/27) remains open for authorized
 integration writes and remaining provider history coverage. The
 [provider capability review](https://github.com/eric99r/RosterIQ/pull/59)

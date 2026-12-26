@@ -1,5 +1,8 @@
 import { useState } from "react";
 import { profileRequest } from "./profileApi";
+import { platformName } from "./teamSelection";
+
+type Provider = "espn" | "sleeper";
 
 interface PlayerMove {
   provider_player_id: string;
@@ -8,13 +11,18 @@ interface PlayerMove {
 
 interface Transaction {
   transaction_id: string;
-  kind: "free_agent" | "waiver" | "trade" | "other";
-  status: "complete" | "failed" | "pending" | "unknown";
+  kind: "free_agent" | "waiver" | "trade" | "lineup" | "other";
+  status: "complete" | "failed" | "pending" | "canceled" | "unknown";
+  event_label?: string | null;
   created_at: string | null;
   updated_at: string | null;
   waiver_bid: number | null;
   adds: PlayerMove[];
   drops: PlayerMove[];
+  lineup_moves?: (PlayerMove & {
+    from_slot: string | null;
+    to_slot: string | null;
+  })[];
   draft_picks: {
     direction: "received" | "sent";
     season: number;
@@ -38,24 +46,33 @@ const kinds = {
   free_agent: "Free agent",
   waiver: "Waiver",
   trade: "Trade",
+  lineup: "Lineup",
   other: "Other move",
 };
 const statuses = {
   complete: "Complete",
   failed: "Failed",
   pending: "Pending",
+  canceled: "Canceled",
   unknown: "Unknown",
 };
 const direction = { received: "To roster", sent: "From roster" };
 const formatTime = (value: string) => new Date(value).toLocaleString();
 
-function PlayerMoves({ players }: { players: PlayerMove[] }) {
+const playerLabel = (player: PlayerMove, provider: Provider) =>
+  player.name || `${platformName[provider]} ID ${player.provider_player_id}`;
+
+function PlayerMoves({
+  players,
+  provider,
+}: {
+  players: PlayerMove[];
+  provider: Provider;
+}) {
   return players.length ? (
     <ul>
       {players.map((player) => (
-        <li key={player.provider_player_id}>
-          {player.name || `Sleeper ID ${player.provider_player_id}`}
-        </li>
+        <li key={player.provider_player_id}>{playerLabel(player, provider)}</li>
       ))}
     </ul>
   ) : (
@@ -63,18 +80,27 @@ function PlayerMoves({ players }: { players: PlayerMove[] }) {
   );
 }
 
-function HistoryTable({ page }: { page: HistoryPage }) {
+function HistoryTable({
+  page,
+  provider,
+}: {
+  page: HistoryPage;
+  provider: Provider;
+}) {
   return (
     <div className="table-scroll">
-      <table className="research-table sleeper-transaction-table">
-        <caption>Observed Sleeper transactions</caption>
+      <table className="research-table transaction-history-table">
+        <caption>Observed {platformName[provider]} transactions</caption>
         <thead>
           <tr>
             <th scope="col">Move</th>
             <th scope="col">Status</th>
             <th scope="col">Add</th>
             <th scope="col">Drop</th>
-            <th scope="col">Picks and budget</th>
+            {provider === "espn" && <th scope="col">Lineup changes</th>}
+            <th scope="col">
+              {provider === "espn" ? "Waiver bid" : "Picks and budget"}
+            </th>
             <th scope="col">Provider time</th>
           </tr>
         </thead>
@@ -83,14 +109,35 @@ function HistoryTable({ page }: { page: HistoryPage }) {
             const timestamp = row.updated_at ?? row.created_at;
             return (
               <tr key={row.transaction_id}>
-                <th scope="row">{kinds[row.kind]}</th>
-                <td>{statuses[row.status]}</td>
+                <th scope="row">{row.event_label ?? kinds[row.kind]}</th>
                 <td>
-                  <PlayerMoves players={row.adds} />
+                  {provider === "espn" && row.status === "complete"
+                    ? "Executed"
+                    : statuses[row.status]}
                 </td>
                 <td>
-                  <PlayerMoves players={row.drops} />
+                  <PlayerMoves players={row.adds} provider={provider} />
                 </td>
+                <td>
+                  <PlayerMoves players={row.drops} provider={provider} />
+                </td>
+                {provider === "espn" && (
+                  <td>
+                    {row.lineup_moves?.length ? (
+                      <ul>
+                        {row.lineup_moves.map((move, index) => (
+                          <li key={`${move.provider_player_id}-${index}`}>
+                            {playerLabel(move, provider)} ·{" "}
+                            {move.from_slot ?? "Unknown slot"} →{" "}
+                            {move.to_slot ?? "Unknown slot"}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      "—"
+                    )}
+                  </td>
+                )}
                 <td>
                   {row.draft_picks.length ||
                   row.budget_transfers.length ||
@@ -125,11 +172,14 @@ function HistoryTable({ page }: { page: HistoryPage }) {
   );
 }
 
-export default function SleeperTransactions({
+export default function LeagueTransactions({
   managedId,
+  provider,
 }: {
   managedId: string;
+  provider: Provider;
 }) {
+  const label = platformName[provider];
   const [week, setWeek] = useState("");
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -143,14 +193,14 @@ export default function SleeperTransactions({
       const params = new URLSearchParams({ week, offset: String(offset) });
       setPage(
         await profileRequest<HistoryPage>(
-          `/sleeper/managed-teams/${managedId}/transactions?${params}`,
+          `/${provider}/managed-teams/${managedId}/transactions?${params}`,
         ),
       );
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
-          : "Sleeper transactions are unavailable.",
+          : `${label} transactions are unavailable.`,
       );
     } finally {
       setBusy(false);
@@ -160,13 +210,13 @@ export default function SleeperTransactions({
   return (
     <section
       className="catalog team-roster"
-      aria-label="Sleeper transaction history"
+      aria-label={`${label} transaction history`}
     >
       <div className="section-heading">
-        <h2>Sleeper transaction history</h2>
+        <h2>{label} transaction history</h2>
       </div>
       <p className="fine-print">
-        Moves reported by Sleeper for this roster and week.
+        Moves reported by {label} for this roster and week.
       </p>
       <div className="research-filters">
         <label>
@@ -199,7 +249,7 @@ export default function SleeperTransactions({
           Load transactions
         </button>
       </div>
-      {busy && <p role="status">Reading Sleeper transactions…</p>}
+      {busy && <p role="status">Reading {label} transactions…</p>}
       {error && <p role="alert">{error}</p>}
       {page && (
         <>
@@ -208,9 +258,9 @@ export default function SleeperTransactions({
             Checked {formatTime(page.observed_at)}
           </p>
           {page.items.length ? (
-            <HistoryTable page={page} />
+            <HistoryTable page={page} provider={provider} />
           ) : (
-            <p>Sleeper returned no transactions for this roster and week.</p>
+            <p>{label} returned no transactions for this roster and week.</p>
           )}
           {(page.offset > 0 || page.next_offset !== null) && (
             <div className="team-actions">

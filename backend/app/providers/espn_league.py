@@ -168,12 +168,11 @@ def account_key(mode, league_id, team_id, team=None):
     return owner_key(owner) if owner else f"public:{league_id}:{team_id}"
 
 
-def fetch(league_id, season, mode, views=VIEWS, pool_filter=None):
-    url = (
-        BASE
-        + f"{season}/segments/0/leagues/{league_id}?"
-        + urlencode([("view", view) for view in views])
-    )
+def fetch(league_id, season, mode, views=VIEWS, pool_filter=None, *, scoring_period=None):
+    params = [("view", view) for view in views]
+    if scoring_period is not None:
+        params.append(("scoringPeriodId", str(scoring_period)))
+    url = BASE + f"{season}/segments/0/leagues/{league_id}?" + urlencode(params)
     headers = {"Accept": "application/json"}
     if mode == "private":
         token, swid, _ = credentials()

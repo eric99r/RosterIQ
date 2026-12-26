@@ -1,11 +1,65 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import SleeperTransactions from "./SleeperTransactions";
+import LeagueTransactions from "./LeagueTransactions";
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+it("uses ESPN history and shows a recorded lineup slot change", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init?: RequestInit) => {
+      expect(path).toContain(
+        "/espn/managed-teams/managed/transactions?week=11",
+      );
+      expect(init?.method).toBe("GET");
+      return Response.json({
+        season: 2026,
+        week: 11,
+        observed_at: "2026-12-26T14:00:00Z",
+        total: 1,
+        offset: 0,
+        next_offset: null,
+        items: [
+          {
+            transaction_id: "test-lineup",
+            kind: "lineup",
+            status: "complete",
+            created_at: null,
+            updated_at: null,
+            waiver_bid: null,
+            adds: [],
+            drops: [],
+            draft_picks: [],
+            budget_transfers: [],
+            lineup_moves: [
+              {
+                provider_player_id: "333",
+                name: "Example QB",
+                from_slot: "BN",
+                to_slot: "QB",
+              },
+            ],
+          },
+        ],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(<LeagueTransactions managedId="managed" provider="espn" />);
+  await user.selectOptions(
+    screen.getByRole("combobox", { name: "Transaction week" }),
+    "11",
+  );
+  await user.click(screen.getByRole("button", { name: "Load transactions" }));
+  const table = await screen.findByRole("table", {
+    name: "Observed ESPN transactions",
+  });
+  expect(within(table).getByText("Executed")).toBeVisible();
+  expect(within(table).getByText(/Example QB.*BN.*QB/)).toBeVisible();
 });
 
 it("shows reported statuses and own assets, then clears results when the week changes", async () => {
@@ -41,7 +95,7 @@ it("shows reported statuses and own assets, then clears results when the week ch
     });
   });
   vi.stubGlobal("fetch", get);
-  render(<SleeperTransactions managedId="managed" />);
+  render(<LeagueTransactions managedId="managed" provider="sleeper" />);
   const user = userEvent.setup();
   const week = screen.getByRole("combobox", { name: "Transaction week" });
   const load = screen.getByRole("button", { name: "Load transactions" });
