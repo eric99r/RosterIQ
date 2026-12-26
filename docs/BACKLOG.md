@@ -298,6 +298,10 @@ Acceptance:
 - Save reproducible inputs/rule versions/results. Small samples or absent historical
   snapshots must be documented, not converted into misleading confidence percentages.
 
+The [trend evaluation protocol](architecture/trend-evaluation.md) defines the
+prospective archive, fixed outcome windows and baseline comparison. Closing live
+validation requires later observations for the first complete holdout.
+
 ### RIQ-17 — Complete the user's three league profiles
 
 Outcome: live personalization has verified inputs.

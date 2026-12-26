@@ -91,6 +91,10 @@ research pages link directly to their sport's trend view. See
 [trend rules and examples](docs/architecture/trends.md), or try the API through
 `http://localhost:8000/docs`.
 
+The [trend evaluation protocol](docs/architecture/trend-evaluation.md) shows how
+to capture current public observations and compare trend labels against a later
+holdout.
+
 Open `http://localhost:3000/#compare` for standalone historical comparisons.
 Choose two to four canonical athletes, source identities awaiting resolution,
 or NFL D/ST units of the same asset type. Season, phase and optional date bounds
