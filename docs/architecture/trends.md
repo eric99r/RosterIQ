@@ -26,9 +26,9 @@ reuse recent games. Short samples or any missing selected metric produce
 `insufficient_evidence` for that dimension. Observed deltas may still be returned
 with short-sample reasons; they do not grant a rising/falling classification.
 
-`as_of` queries use today's corrected database. They are **not** an archive of
-what was known on that historical date and must not be used as leakage-free
-backtest evidence. RIQ-16 needs point-in-time source snapshots for that purpose.
+`as_of` queries use today's corrected database. For a prospective holdout,
+capture the decision inputs at the time and collect outcomes later. See the
+[trend evaluation protocol](trend-evaluation.md).
 
 ## Rule version: observed-opportunity-v1
 
