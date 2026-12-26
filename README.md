@@ -536,6 +536,9 @@ and compare historical contributions under the saved league rules. The result
 shows availability and roster checks, sample dates, and any imported upcoming
 schedule dates for each player's last observed professional team.
 
+**Save manual plan** rechecks the move and keeps a browser-local copy. Use the
+provider link to review and complete it in the fantasy app.
+
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
 

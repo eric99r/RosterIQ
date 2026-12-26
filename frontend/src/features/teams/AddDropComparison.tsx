@@ -1,6 +1,15 @@
 import { useState } from "react";
 import { readCategoryPriorities } from "./categoryPriorities";
+import { ManualHandoff, ManualPlanHistory } from "./handoff/ManualHandoff";
+import {
+  makePlan,
+  readPlans,
+  savePlan,
+  unchangedPlan,
+  type HandoffEvidence,
+} from "./handoff/manualPlans";
 import { profileRequest } from "./profileApi";
+import type { Managed } from "./teamSelection";
 
 interface Candidates {
   provider_status: "checked" | "unavailable" | "unsupported" | "needs_snapshot";
@@ -25,19 +34,10 @@ interface Sample {
   schedule: { date: string; opponent: string; season_type: string }[];
 }
 
-interface Result {
-  settings_version: number;
+interface Result extends HandoffEvidence {
   season: number;
   league_size: number | null;
   scoring_format: string | null;
-  availability: "available" | "waivers" | "owned" | "unknown";
-  availability_observed_at: string | null;
-  incoming_eligibility: string[] | null;
-  checks: {
-    key: string;
-    state: "verified" | "review" | "blocked";
-    detail: string;
-  }[];
   incoming: Sample | null;
   outgoing: Sample | null;
   points_total_change: number | null;
@@ -262,11 +262,11 @@ function ComparisonResult({
 }
 
 export default function AddDropComparison({
-  managedId,
+  team,
   snapshotId,
   roster,
 }: {
-  managedId: string;
+  team: Managed;
   snapshotId: string;
   roster: {
     canonical_id: string | null;
@@ -275,6 +275,7 @@ export default function AddDropComparison({
     slot_kind: string;
   }[];
 }) {
+  const managedId = team.id;
   const [page, setPage] = useState<Candidates | null>(null);
   const [offset, setOffset] = useState(0);
   const [incoming, setIncoming] = useState("");
@@ -284,6 +285,11 @@ export default function AddDropComparison({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [plans, setPlans] = useState(() => readPlans(managedId));
+  const [notice, setNotice] = useState("");
+  const plan = result
+    ? makePlan(team, snapshotId, incoming, outgoing, result)
+    : null;
   const root = `/managed-teams/${managedId}`;
   const invalidDate = Boolean(from && through && from > through);
   const candidates =
@@ -296,6 +302,7 @@ export default function AddDropComparison({
   async function loadCandidates(next: number) {
     setBusy(true);
     setError("");
+    setNotice("");
     setResult(null);
     try {
       const params = new URLSearchParams({
@@ -319,10 +326,11 @@ export default function AddDropComparison({
     }
   }
 
-  async function compare() {
+  async function compare(save = false) {
     setBusy(true);
     setError("");
-    setResult(null);
+    setNotice("");
+    if (!save) setResult(null);
     const params = new URLSearchParams({
       snapshot_id: snapshotId,
       add_id: incoming,
@@ -332,10 +340,33 @@ export default function AddDropComparison({
     if (from) params.set("date_from", from);
     if (through) params.set("date_to", through);
     try {
-      setResult(
-        await profileRequest<Result>(`${root}/add-drop-comparison?${params}`),
+      const refreshed = await profileRequest<Result>(
+        `${root}/add-drop-comparison?${params}`,
       );
+      setResult(refreshed);
+      if (save) {
+        const verified = makePlan(
+          team,
+          snapshotId,
+          incoming,
+          outgoing,
+          refreshed,
+        );
+        if (!plan || !verified || !unchangedPlan(plan, verified)) {
+          setError(
+            "League evidence changed. Review the refreshed comparison before saving.",
+          );
+        } else {
+          try {
+            setPlans(savePlan(managedId, verified));
+            setNotice("Manual plan saved in this browser.");
+          } catch {
+            setError("This browser could not save the manual plan.");
+          }
+        }
+      }
     } catch (err) {
+      if (save) setResult(null);
       setError(
         err instanceof Error
           ? err.message
@@ -485,6 +516,14 @@ export default function AddDropComparison({
           priorities={readCategoryPriorities(managedId)}
         />
       )}
+      <ManualHandoff
+        platform={team.league.platform}
+        plan={plan}
+        busy={busy}
+        onSave={() => void compare(true)}
+      />
+      {result && notice && <p role="status">{notice}</p>}
+      <ManualPlanHistory plans={plans} snapshotId={snapshotId} />
     </section>
   );
 }

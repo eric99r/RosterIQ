@@ -45,3 +45,23 @@ The read-only endpoint is
 Optional `date_from` and `date_to` are ISO dates. Blocked checks return their
 evidence without a score comparison. Complete any action in the fantasy
 provider's app.
+
+## Manual handoff
+
+After a comparison, **Save manual plan** checks the same league snapshot,
+availability page, and roster rules again. If the player moves to waivers,
+the roster changes, or another check changes, review the refreshed comparison
+before saving. A blocked move cannot be saved. The provider link always opens
+the provider's fantasy site for manual review.
+
+Saved plans show the account label, team, league and season, players,
+vacated slot, eligibility, and snapshot checks. They are stored per managed
+team in the current browser. A repeated save of the same plan keeps a single
+entry. The history identifies plans tied to earlier roster snapshots. A plan
+is marked **Not submitted**. Opening the provider site records no provider
+transaction or outcome.
+
+Issue [#27](https://github.com/eric99r/RosterIQ/issues/27) remains open for
+confirmed integration writes and provider transaction history. The
+[provider capability review](https://github.com/eric99r/RosterIQ/pull/59)
+tracks approval and documented interface requirements.
