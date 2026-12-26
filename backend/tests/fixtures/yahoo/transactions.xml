@@ -1,0 +1,77 @@
+<?xml version="1.0"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <league>
+    <league_key>460.l.42</league_key>
+    <transactions count="4">
+      <transaction>
+        <transaction_key>460.l.42.tr.7</transaction_key>
+        <type>add/drop</type>
+        <status>successful</status>
+        <timestamp>1744000000</timestamp>
+        <faab_bid>0</faab_bid>
+        <players count="2">
+          <player>
+            <player_key>460.p.106</player_key>
+            <player_id>106</player_id>
+            <name><full>Example Claim</full></name>
+            <transaction_data>
+              <type>add</type>
+              <source_type>waivers</source_type>
+              <destination_team_key>460.l.42.t.1</destination_team_key>
+            </transaction_data>
+          </player>
+          <player>
+            <player_key>460.p.101</player_key>
+            <player_id>101</player_id>
+            <transaction_data>
+              <type>drop</type>
+              <source_team_key>460.l.42.t.1</source_team_key>
+              <destination_type>waivers</destination_type>
+            </transaction_data>
+          </player>
+        </players>
+      </transaction>
+      <transaction>
+        <transaction_key>460.l.42.tr.8</transaction_key>
+        <type>trade</type>
+        <status>successful</status>
+        <timestamp>1744100000</timestamp>
+        <trade_note>Private note</trade_note>
+        <players count="1">
+          <player>
+            <player_key>460.p.104</player_key>
+            <player_id>104</player_id>
+            <name><full>Example Trade</full></name>
+            <transaction_data>
+              <type>trade</type>
+              <source_team_key>460.l.42.t.2</source_team_key>
+              <destination_team_key>460.l.42.t.1</destination_team_key>
+            </transaction_data>
+          </player>
+        </players>
+      </transaction>
+      <transaction>
+        <transaction_key>460.l.42.tr.9</transaction_key>
+        <type>add</type>
+        <status>successful</status>
+        <timestamp>1744100001</timestamp>
+        <players count="1">
+          <player>
+            <player_key>460.p.105</player_key>
+            <player_id>105</player_id>
+            <name><full>Other Team Player</full></name>
+            <transaction_data>
+              <type>add</type>
+              <destination_team_key>460.l.42.t.2</destination_team_key>
+            </transaction_data>
+          </player>
+        </players>
+      </transaction>
+      <transaction>
+        <transaction_key>460.l.42.pt.3</transaction_key>
+        <type>pending_trade</type>
+        <status>proposed</status>
+      </transaction>
+    </transactions>
+  </league>
+</fantasy_content>

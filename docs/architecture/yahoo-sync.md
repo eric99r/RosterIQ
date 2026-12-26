@@ -78,6 +78,7 @@ All routes are under `/api/v1/profiles/yahoo`.
 | POST /sync | Fetch again and publish the immutable snapshot |
 | POST /managed-teams/{managed_id}/sync | Refresh a saved team |
 | GET /managed-teams/{managed_id}/availability | Fetch league-scoped FA or W player page |
+| GET /managed-teams/{managed_id}/transactions | Read recent completed roster moves |
 
 The team discovery request uses `account_id` (internal UUID) and `season`
 (starting year). Preview and sync add `league_key`, `team_key`, and optionally
@@ -87,6 +88,17 @@ uses the current UTC date. The snapshot stores the roster date separately from
 the completed fetch time. Availability accepts `status=FA|W` and `offset`
 and is a separate live, paginated observation. An absent player in a page does
 not establish roster ownership or availability.
+
+Transaction history rechecks that the authorized Yahoo account manages the
+saved team for that season. It requests up to 25 recent records from Yahoo's
+team-filtered Transactions collection, and includes successful adds, drops,
+waiver acquisitions, and trades with an explicit player move involving the
+selected team. The count describes this response. Yahoo's documented count
+filter bounds the fetch, so there is no season-wide total or next page. Pending
+claims, pending trades, and lineup changes are outside this view. Provider notes
+and counterparty details are omitted. The feed is fetched on demand and the
+response uses `Cache-Control: no-store`. Coverage is verified with synthetic
+responses pending live Yahoo access.
 
 The [Fantasy Sports API documentation](https://sports.yahoo.com/developer/docs/)
 describes user-scoped games/teams, league settings, date-specific rosters,
