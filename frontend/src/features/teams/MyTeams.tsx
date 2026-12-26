@@ -7,6 +7,7 @@ import { LeagueAvailability } from "./LeagueAvailability";
 import HistoricalScoring from "./HistoricalScoring";
 import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
+import SleeperTransactions from "./SleeperTransactions";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -982,6 +983,12 @@ export default function MyTeams() {
                     key={current.id}
                     managedId={current.id}
                     provider={roster.snapshot.source}
+                  />
+                )}
+                {roster.snapshot?.source === "sleeper" && (
+                  <SleeperTransactions
+                    key={current.id}
+                    managedId={current.id}
                   />
                 )}
               </>
