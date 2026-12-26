@@ -1,4 +1,8 @@
 /* RosterIQ research theme: navy surfaces, teal actions, readable dense statistics. */
+.sleeper-transaction-table ul {
+  margin: 0;
+  padding-left: 1.1rem;
+}
 .settings-review {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

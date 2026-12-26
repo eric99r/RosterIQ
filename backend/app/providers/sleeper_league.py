@@ -323,13 +323,17 @@ def normalize_roster(roster, league, players, catalog):
     return entries, waiver
 
 
-def snapshot(session, data):
-    league, rosters, users = read_league(data)
+def require_managed_roster(data, rosters):
     selected = next(
         (roster for roster in rosters if str(roster["roster_id"]) == data.roster_id), None
     )
     if selected is None or data.user_id not in owners(selected):
         raise SleeperError("Selected account does not manage this roster", 422)
+
+
+def snapshot(session, data):
+    league, rosters, users = read_league(data)
+    require_managed_roster(data, rosters)
     fetched = datetime.now(UTC)
     try:
         settings = rule_settings(league)

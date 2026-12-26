@@ -61,7 +61,9 @@ entry. The history identifies plans tied to earlier roster snapshots. A plan
 is marked **Not submitted**. Opening the provider site records no provider
 transaction or outcome.
 
-Issue [#27](https://github.com/eric99r/RosterIQ/issues/27) remains open for
-confirmed integration writes and provider transaction history. The
+The [Sleeper transaction history](sleeper-transaction-history.md) is the
+provider-reported read-only view. Issue
+[#27](https://github.com/eric99r/RosterIQ/issues/27) remains open for authorized
+integration writes and remaining provider history coverage. The
 [provider capability review](https://github.com/eric99r/RosterIQ/pull/59)
 tracks approval and documented interface requirements.
