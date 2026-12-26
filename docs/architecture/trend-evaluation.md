@@ -2,9 +2,9 @@
 
 RIQ-16 evaluates whether a descriptive trend label persists in later games.
 Version `future-opportunity-v1` is defined before collecting later outcomes.
-The first prospective holdout starts December 25, 2026. Historical `as_of`
-queries read corrected data. Use a decision archive captured at the time for
-each holdout.
+The declared holdout boundary is December 25, 2026. The first local archives
+were captured on December 26 UTC. Historical `as_of` queries read corrected
+data. Use a decision archive captured at the time for each holdout.
 
 ## Design
 
@@ -55,7 +55,7 @@ requires a new path.
 
 ```powershell
 New-Item -ItemType Directory -Force .local/trend-evaluation | Out-Null
-docker compose run --rm --no-deps -v "${PWD}/.local/trend-evaluation:/data" api python -m app.trends.evaluation capture --sport NBA --season 2026 --output /data/nba-2026-12-25.json
+docker compose run --rm --no-deps -v "${PWD}/.local/trend-evaluation:/data" api python -m app.trends.evaluation capture --sport NBA --season 2026 --output /data/nba-2026-12-26.json
 ```
 
 Repeat for `--sport NFL`, or add `--defense` for a separate NFL team D/ST
@@ -64,10 +64,11 @@ Linux shell, use `$(pwd)` for the host directory.
 
 After collecting the full outcome window, refresh public statistics and
 capture the same sport, season and cohort in a new file. For the NBA example,
-the earliest outcome capture date is January 9, 2027.
+the earliest outcome capture date is January 10, 2027. The initial NFL and
+D/ST cohorts can be evaluated with an outcome capture on January 24, 2027 or later.
 
 ```powershell
-docker compose run --rm --no-deps -v "${PWD}/.local/trend-evaluation:/data" api python -m app.trends.evaluation evaluate --decision /data/nba-2026-12-25.json --outcomes /data/nba-2027-01-09.json --holdout-from 2026-12-25 --output /data/nba-holdout-2026-12-25.json
+docker compose run --rm --no-deps -v "${PWD}/.local/trend-evaluation:/data" api python -m app.trends.evaluation evaluate --decision /data/nba-2026-12-26.json --outcomes /data/nba-2027-01-10.json --holdout-from 2026-12-25 --output /data/nba-holdout-2026-12-26.json
 ```
 
 The report records the input SHA-256 digests, source and import timestamps,
