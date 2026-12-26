@@ -14,7 +14,8 @@ from app.profiles import roster_service, service
 from app.profiles.models import FantasyTeam, LeagueSeason, ManagedTeam, Platform, PlatformAccount
 from app.profiles.roster_schemas import ImportPreview, ImportResult
 from app.profiles.schemas import Input, Season
-from app.providers import espn_league
+from app.profiles.transaction_schemas import TransactionPage
+from app.providers import espn_league, espn_transactions
 from app.providers.espn_league import EspnError
 
 router = APIRouter(prefix="/espn")
@@ -172,3 +173,17 @@ def available(
 def read_availability(session, managed_id, status, offset):
     data, account_key = saved_selection(session, managed_id)
     return espn_league.availability(data, status, offset, account_key)
+
+
+@router.get("/managed-teams/{managed_id}/transactions", response_model=TransactionPage)
+def transactions(
+    managed_id: UUID,
+    response: Response,
+    session: Database,
+    week: Annotated[int, Query(ge=1, le=18)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    response.headers["Cache-Control"] = "no-store"
+    selection, expected = invoke(saved_selection, session, managed_id)
+    return invoke(espn_transactions.history, session, selection, expected, week, limit, offset)

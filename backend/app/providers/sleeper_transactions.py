@@ -1,14 +1,11 @@
 """Read and allowlist a saved team's Sleeper transaction feed."""
 
-from datetime import UTC, datetime, timedelta
-
 from sqlalchemy import select
 
 from app.players.models import Player, Sport
 from app.providers import sleeper_league
 from app.providers.sleeper_league import SleeperError, require
-
-EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
+from app.providers.transaction_history import timestamp, transaction_page
 
 
 def roster_id(value):
@@ -17,16 +14,6 @@ def roster_id(value):
 
 def asset_id(value):
     return isinstance(value, str) and value.isascii() and value.isalnum() and len(value) <= 30
-
-
-def timestamp(value):
-    if value is None:
-        return None
-    require(type(value) is int and value >= 0)
-    try:
-        return EPOCH + timedelta(milliseconds=value)
-    except OverflowError:
-        raise SleeperError("Sleeper returned an invalid transaction time") from None
 
 
 def player_moves(row, name, team):
@@ -106,39 +93,27 @@ def normalize_transactions(raw, team):
                 row, "waiver_budget", team, "sender", "receiver", budget_fields
             ),
         }
-    return sorted(
-        transactions.values(),
-        key=lambda row: (row["updated_at"] or row["created_at"] or EPOCH, row["transaction_id"]),
-        reverse=True,
-    )
+    return list(transactions.values())
 
 
 def history(session, selection, week, limit, offset):
     _, rosters, _ = sleeper_league.read_league(selection)
     sleeper_league.require_managed_roster(selection, rosters)
     raw = sleeper_league.get(f"league/{selection.league_id}/transactions/{week}")
-    rows = normalize_transactions(raw, int(selection.roster_id))
-    observed_at = datetime.now(UTC)
-    page = rows[offset : offset + limit]
-    ids = {key for row in page for field in ("adds", "drops") for key in row[field]}
-    names = dict(
-        session.execute(
-            select(Player.provider_player_id, Player.name).where(
-                Player.provider == "sleeper:nfl",
-                Player.sport == Sport.NFL,
-                Player.provider_player_id.in_(ids),
-            )
-        ).all()
-    )
-    for row in page:
-        for field in ("adds", "drops"):
-            row[field] = [{"provider_player_id": key, "name": names.get(key)} for key in row[field]]
-    return {
-        "season": selection.season,
-        "week": week,
-        "observed_at": observed_at,
-        "items": page,
-        "total": len(rows),
-        "offset": offset,
-        "next_offset": offset + limit if offset + limit < len(rows) else None,
-    }
+    try:
+        rows = normalize_transactions(raw, int(selection.roster_id))
+    except ValueError as error:
+        raise SleeperError("Sleeper returned an invalid transaction time") from error
+
+    def names(ids):
+        return dict(
+            session.execute(
+                select(Player.provider_player_id, Player.name).where(
+                    Player.provider == "sleeper:nfl",
+                    Player.sport == Sport.NFL,
+                    Player.provider_player_id.in_(ids),
+                )
+            ).all()
+        )
+
+    return transaction_page(rows, selection.season, week, limit, offset, names)

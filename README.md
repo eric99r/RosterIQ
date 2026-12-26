@@ -539,9 +539,11 @@ schedule dates for each player's last observed professional team.
 **Save manual plan** rechecks the move and keeps a browser-local copy. Use the
 provider link to review and complete it in the fantasy app.
 
-For a connected Sleeper team, **Sleeper transaction history** loads the
-provider-reported moves for a selected NFL week, including pending and failed
-waiver claims when Sleeper returns them.
+In **My Teams**, choose a Sleeper or signed-in ESPN team, select an NFL week,
+and click **Load transactions**. The history shows provider-reported moves
+and waiver outcomes when available. ESPN also shows recorded lineup slot changes.
+An ESPN team saved through public access needs to be connected through its
+managing account to load history.
 
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
