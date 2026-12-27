@@ -49,6 +49,7 @@ export interface Starts {
   added: string;
   dropped: string;
   verified: boolean;
+  effectiveOn?: string;
 }
 
 export interface Matchup {

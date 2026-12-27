@@ -205,6 +205,135 @@ def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible
     assert stale.status_code == 409
 
 
+def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client):
+    today = datetime.now(UTC).date()
+    own, opponent, ids = [], [], {}
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        for key, team, points, made, attempts, slot, rows in (
+            ("drop", "BOS", 10, 2, 4, "PG", own),
+            ("bench", "NYK", 20, 2, 5, "BN", own),
+            ("opponent", "ORL", 15, 3, 6, "PG", opponent),
+        ):
+            ids[key] = athlete(session, Sport.NBA, "yahoo:nba", key)
+            rows.append(
+                {
+                    "provider_player_id": key,
+                    "name": key,
+                    "slot": slot,
+                    "slot_kind": "bench" if slot == "BN" else "starter",
+                    "slot_index": 1,
+                    "eligible_positions": ["PG"],
+                }
+            )
+            for index in range(3):
+                session.add(
+                    NbaLog(
+                        espn_id=key,
+                        game_id=f"historical-{index}",
+                        season=2026,
+                        season_type="REG",
+                        gameday=today - timedelta(days=index + 1),
+                        team=team,
+                        opponent="ATL",
+                        position="PG",
+                        did_not_play=False,
+                        stats={
+                            "points": points,
+                            "field_goals_made": made,
+                            "field_goals_attempted": attempts,
+                        },
+                    )
+                )
+        for day in range(3):
+            for home, away in (("BOS", "NYK"), ("ORL", "ATL")):
+                session.add(
+                    NbaGame(
+                        game_id=f"baseline-{day}-{home}",
+                        season=2026,
+                        season_type="REG",
+                        gameday=today + timedelta(days=day),
+                        home_team=home,
+                        away_team=away,
+                        status="scheduled",
+                        source_status="STATUS_SCHEDULED",
+                    )
+                )
+        session.commit()
+
+    imported = client.post(
+        "/api/v1/profiles/roster-imports/apply",
+        json={
+            "schema_version": 1,
+            "scope": "league",
+            "complete": True,
+            "source_as_of": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
+            "account": {"platform": "yahoo", "external_account_id": "baseline"},
+            "league": {
+                "platform": "yahoo",
+                "sport": "NBA",
+                "external_league_id": "baseline",
+                "season": 2026,
+                "settings": {
+                    "league_size": 3,
+                    "scoring_format": "categories",
+                    "lineup_locks": {"mode": "daily"},
+                    "categories": [
+                        {"key": "PTS", "direction": "higher"},
+                        {"key": "FG%", "direction": "higher"},
+                        {"key": "FT%", "direction": "higher"},
+                    ],
+                    "roster_slots": [
+                        {"slot": "PG", "kind": "starter", "count": 1, "eligible_positions": ["PG"]},
+                        {"slot": "BN", "kind": "bench", "count": 1, "eligible_positions": []},
+                    ],
+                },
+            },
+            "managed_external_team_id": "1",
+            "teams": [
+                {"external_team_id": "1", "name": "Own Team", "entries": own},
+                {"external_team_id": "2", "name": "Opponent Team", "entries": opponent},
+                {"external_team_id": "3", "name": "Empty Team", "entries": []},
+            ],
+        },
+    )
+    assert imported.status_code == 201, imported.text
+    saved = imported.json()
+    url = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/matchup-baseline"
+    query = {"snapshot_id": saved["snapshot_id"]}
+    listed = client.get(url, params=query)
+    assert listed.status_code == 200, listed.text
+    assert listed.headers["cache-control"] == "no-store"
+    opponents = {row["name"]: row for row in listed.json()["opponents"]}
+    assert opponents["Empty Team"]["roster_available"] is False
+    query.update(
+        opponent_id=opponents["Opponent Team"]["id"],
+        date_from=today,
+        date_to=today + timedelta(days=2),
+    )
+    keep = client.get(url, params=query)
+    assert keep.status_code == 200, keep.text
+    assert keep.json()["own"]["totals"]["points"] == 20
+    result = client.get(
+        url, params={**query, "drop_id": ids["drop"], "available_on": today + timedelta(days=2)}
+    )
+    assert result.status_code == 200, result.text
+    data = result.json()
+    assert data["status"] == "estimated"
+    assert data["from_date"] == (today + timedelta(days=1)).isoformat()
+    assert data["own"]["starts"] == data["opponent"]["starts"] == 2
+    assert data["own"]["totals"] == {
+        "points": 30,
+        "field_goal_pct": 4,
+        "field_goal_pct_attempts": 9,
+    }
+    assert data["opponent"]["totals"]["field_goal_pct_attempts"] == 12
+    assert data["own"]["missing_categories"] == ["free_throw_pct"]
+    assert client.get(url, params={**query, "opponent_id": uuid4()}).status_code == 404
+    incomplete = client.get(url, params={**query, "date_to": today + timedelta(days=3)})
+    assert incomplete.json()["status"] == "needs_evidence"
+    assert incomplete.json()["own"] is None
+
+
 def fake_listing(monkeypatch, status, position):
     calls = []
 
