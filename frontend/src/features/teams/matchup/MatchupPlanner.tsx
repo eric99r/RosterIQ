@@ -10,9 +10,10 @@ import {
   type Inputs,
   type Matchup,
   type Pickup,
+  type ScoreMode,
 } from "./model";
+import YahooScoreboardImport from "./YahooScoreboardImport";
 
-type ScoreMode = "categories" | "one_win";
 interface Plan {
   mode: ScoreMode;
   matchups: Matchup[];
@@ -177,6 +178,9 @@ function Results({
         Current scoreboard {line(current)} · Keep estimate {summary(baseline)}
         {pickup && ` · Swap estimate ${summary(replacement)}`}
       </p>
+      {matchup.yahoo?.final_result && (
+        <p>Yahoo final result {matchup.yahoo.final_result}</p>
+      )}
       <div className="table-scroll">
         <table className="research-table matchup-results">
           <caption>Category margins and estimated outcomes</caption>
@@ -253,10 +257,12 @@ export default function MatchupPlanner({
   managedId,
   pickups,
   dropId,
+  yahoo = false,
 }: {
   managedId: string;
   pickups: Pickup[];
   dropId: string;
+  yahoo?: boolean;
 }) {
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
   const [plan, setPlan] = useState(() => readPlan(storageKey));
@@ -292,7 +298,12 @@ export default function MatchupPlanner({
       ...plan,
       matchups: plan.matchups.map((item, i) =>
         i === index
-          ? { ...item, ...(datesChanged ? { starts: {} } : {}), ...changes }
+          ? {
+              ...item,
+              ...(datesChanged ? { starts: {} } : {}),
+              ...(datesChanged || changes.score ? { yahoo: undefined } : {}),
+              ...changes,
+            }
           : item,
       ),
     });
@@ -330,6 +341,28 @@ export default function MatchupPlanner({
         Standard nine categories. Enter your scoreboard, then estimate remaining
         production to compare pickup options.
       </p>
+      {yahoo && (
+        <YahooScoreboardImport
+          key={index}
+          managedId={managedId}
+          onApply={(mode, imported) =>
+            save({
+              ...plan,
+              mode,
+              matchups: plan.matchups.map((item, i) =>
+                i === index ? imported : item,
+              ),
+            })
+          }
+        />
+      )}
+      {matchup.yahoo && (
+        <p className="fine-print">
+          Yahoo Week {matchup.yahoo.week} · Checked{" "}
+          {new Date(matchup.yahoo.observed_at).toLocaleString()}. Shooting
+          categories need makes and attempts for estimates.
+        </p>
+      )}
       <div className="research-filters">
         <label>
           Matchup
