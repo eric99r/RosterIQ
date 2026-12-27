@@ -6,12 +6,163 @@ import {
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, expect, it } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import MatchupPlanner from "./MatchupPlanner";
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
+  vi.unstubAllGlobals();
+});
+
+it("uses schedule estimates for the selected swap but keeps confirmation manual", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      const url = new URL(path, "http://localhost");
+      expect(url.pathname).toContain("/managed-teams/demo/start-estimate");
+      expect(url.searchParams.get("add_id")).toBe("add");
+      expect(url.searchParams.get("drop_id")).toBe("drop");
+      expect(url.searchParams.get("availability_offset")).toBe("25");
+      expect(url.searchParams.get("available_on")).toBe("2026-12-25");
+      expect(init.method).toBe("GET");
+      return Response.json({
+        status: "estimated",
+        effective_on: "2026-12-25",
+        pickup_starts: 1,
+        drop_starts: 0,
+        checks: [
+          {
+            key: "waivers",
+            state: "review",
+            detail: "Waiver timing needs confirmation",
+          },
+        ],
+        days: [{ date: "2026-12-25", pickup: "fits", drop: "off" }],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <MatchupPlanner
+      managedId="demo"
+      snapshotId="saved"
+      dropId="drop"
+      availabilityOffset={25}
+      pickups={[
+        {
+          asset_id: "add",
+          name: "Example center",
+          availability: "waivers",
+          categories: [],
+        },
+      ]}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Matchup start"), {
+    target: { value: "2026-12-21" },
+  });
+  fireEvent.change(screen.getByLabelText("Matchup end"), {
+    target: { value: "2026-12-27" },
+  });
+  await user.selectOptions(screen.getByLabelText("Pickup to model"), "add");
+  await user.click(screen.getByText("Estimate usable starts"));
+  const load = screen.getByRole("button", {
+    name: "Check schedule and lineup fit",
+  });
+  expect(load).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("First usable date after waivers"), {
+    target: { value: "2026-12-25" },
+  });
+  await user.click(load);
+  expect(await screen.findByText("Start fits")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Use estimated starts" }),
+  );
+  expect(screen.getByLabelText("Usable starts for pickup")).toHaveValue(1);
+  expect(screen.getByLabelText("Usable starts lost with drop")).toHaveValue(0);
+  expect(
+    screen.getByRole("checkbox", { name: /I checked eligible slots/ }),
+  ).not.toBeChecked();
+});
+
+it("previews authorized Yahoo week data and only applies it on confirmation", async () => {
+  const get = vi.fn(async (path: string, init: RequestInit) => {
+    expect(path).toContain("/yahoo/managed-teams/yahoo/scoreboard?week=8");
+    expect(init.method).toBe("GET");
+    return Response.json({
+      week: 8,
+      mode: "one_win",
+      status: "final",
+      starts_on: "2024-12-09",
+      ends_on: "2024-12-15",
+      observed_at: "2024-12-16T00:00:00Z",
+      own: {
+        name: "My NBA team",
+        totals: {
+          points: 138,
+          turnovers: 0,
+          field_goal_pct: 50,
+          field_goal_pct_attempts: 100,
+        },
+        reported_rates: { free_throw_pct: 75 },
+      },
+      opponent: {
+        name: "Opponent",
+        totals: { points: 121, turnovers: 0 },
+        reported_rates: { free_throw_pct: 87.5 },
+      },
+      category_results: {
+        points: "win",
+        turnovers: "tie",
+        free_throw_pct: "loss",
+      },
+      final_result: "win",
+    });
+  });
+  vi.stubGlobal("fetch", get);
+  const user = userEvent.setup();
+  render(<MatchupPlanner managedId="yahoo" dropId="" pickups={[]} yahoo />);
+  fireEvent.change(screen.getByLabelText("Matchup start"), {
+    target: { value: "2024-12-01" },
+  });
+  await user.click(screen.getByText("Load a Yahoo scoreboard"));
+  fireEvent.change(screen.getByLabelText("Yahoo matchup week"), {
+    target: { value: "8" },
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Preview Yahoo scoreboard" }),
+  );
+  expect(
+    await screen.findByText("Week 8 · My NBA team vs Opponent"),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Matchup start")).toHaveValue("2024-12-01");
+  await user.click(
+    screen.getByRole("button", { name: "Use Yahoo scoreboard" }),
+  );
+  expect(screen.getByLabelText("Matchup start")).toHaveValue("2024-12-09");
+  expect(screen.getByLabelText("Scoring")).toHaveValue("one_win");
+  expect(screen.getByText("Yahoo final result win")).toBeVisible();
+  let scores = screen.getByRole("table", {
+    name: "Category margins and estimated outcomes",
+  });
+  expect(within(scores).getByText("75% vs 87.5%")).toBeVisible();
+  await user.click(screen.getByText("Enter current scoreboard"));
+  expect(screen.getByLabelText("Current your team FT% attempts")).toHaveValue(
+    null,
+  );
+  expect(screen.getByLabelText("Current your team FG% attempts")).toHaveValue(
+    100,
+  );
+  fireEvent.change(screen.getByLabelText("Current your team PTS"), {
+    target: { value: "139" },
+  });
+  scores = screen.getByRole("table", {
+    name: "Category margins and estimated outcomes",
+  });
+  expect(within(scores).getByText("139 vs 121")).toBeVisible();
+  expect(screen.queryByText("Yahoo final result win")).toBeNull();
+  expect(get).toHaveBeenCalledTimes(1);
 });
 
 it("plans a manual swap without provider access and keeps matchup inputs after reload", async () => {

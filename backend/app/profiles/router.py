@@ -13,9 +13,10 @@ from app.profiles import (
     sleeper_sync,
     yahoo_sync,
 )
-from app.profiles.comparison import replacements, trades
+from app.profiles.comparison import replacements, starts, trades
 from app.profiles.comparison import service as comparison_service
 from app.profiles.comparison.schemas import AddDropComparison, ReplacementPage
+from app.profiles.comparison.start_schemas import StartEstimate
 from app.profiles.comparison.trade_schemas import TradePage
 from app.profiles.historical import service as scoring_service
 from app.profiles.historical.schemas import HistoricalScoring
@@ -268,6 +269,34 @@ def replacement_rankings(
         priority,
         date_from,
         date_to,
+    )
+
+
+@router.get("/managed-teams/{managed_id}/start-estimate", response_model=StartEstimate)
+def start_estimate(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID,
+    add_id: UUID,
+    drop_id: UUID,
+    date_from: date,
+    date_to: date,
+    availability_offset: AvailabilityOffset = 0,
+    available_on: date | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        starts.estimate,
+        session,
+        managed_id,
+        snapshot_id,
+        add_id,
+        drop_id,
+        availability_offset,
+        date_from,
+        date_to,
+        available_on,
     )
 
 
