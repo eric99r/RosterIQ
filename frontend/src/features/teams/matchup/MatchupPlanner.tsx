@@ -13,6 +13,7 @@ import {
   type ScoreMode,
 } from "./model";
 import YahooScoreboardImport from "./YahooScoreboardImport";
+import StartEstimatePanel from "./StartEstimatePanel";
 
 interface Plan {
   mode: ScoreMode;
@@ -257,11 +258,15 @@ export default function MatchupPlanner({
   managedId,
   pickups,
   dropId,
+  snapshotId,
+  availabilityOffset = 0,
   yahoo = false,
 }: {
   managedId: string;
   pickups: Pickup[];
   dropId: string;
+  snapshotId?: string;
+  availabilityOffset?: number;
   yahoo?: boolean;
 }) {
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
@@ -275,7 +280,10 @@ export default function MatchupPlanner({
     candidate === "manual"
       ? manualPickup(plan.manualName, plan.manualRates)
       : chosen
-        ? { ...chosen, asset_id: `${dropId}/${chosen.asset_id}` }
+        ? {
+            ...chosen,
+            asset_id: `${snapshotId ?? ""}/${dropId}/${chosen.asset_id}`,
+          }
         : undefined;
   const starts = pickup
     ? (matchup.starts[pickup.asset_id] ?? emptyStarts)
@@ -579,6 +587,31 @@ export default function MatchupPlanner({
           {pickup.availability === "manual" ? "your entered" : "observed"}{" "}
           per-game production and assume the pickup goes through.
         </p>
+      )}
+      {pickup && chosen && snapshotId && dropId && (
+        <StartEstimatePanel
+          key={`${index}/${dropId}/${chosen.asset_id}/${matchup.start}/${matchup.end}/${availabilityOffset}`}
+          managedId={managedId}
+          snapshotId={snapshotId}
+          addId={chosen.asset_id}
+          dropId={dropId}
+          from={matchup.start}
+          through={matchup.end}
+          offset={availabilityOffset}
+          waivers={chosen.availability === "waivers"}
+          onUse={(added, dropped) =>
+            update({
+              starts: {
+                ...matchup.starts,
+                [pickup.asset_id]: {
+                  added: String(added),
+                  dropped: String(dropped),
+                  verified: false,
+                },
+              },
+            })
+          }
+        />
       )}
       <Results matchup={matchup} pickup={pickup} mode={plan.mode} />
       {pickup && plan.matchups.length > 1 && (

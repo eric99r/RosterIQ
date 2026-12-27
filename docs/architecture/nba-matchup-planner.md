@@ -26,6 +26,22 @@ players. Confirm those starts after checking position eligibility, games
 already started, lineup locks, lineup openings, adding limits and waiver
 timing in the fantasy app.
 
+For a ranked pickup, **Estimate usable starts** checks the saved NBA
+calendar and the starter slots available on each date. A player counts
+when there is an eligible assignment without benching an otherwise usable
+teammate. The estimate uses the last observed professional team for each
+player. It excludes same-day games because the calendar lacks tipoff times,
+and it omits games already started. For a waiver candidate, enter the first
+date the player can start if the claim clears. Both the pickup and drop
+counts begin on that date, so earlier starts by the outgoing player stay
+in the baseline.
+
+The estimate rechecks provider availability, lineup eligibility and known
+acquisition limits. Weekly or unsupported locks, missing identities, and
+calendar gaps leave the start estimate unresolved. Review the displayed
+checks, then use the estimate to fill the editable counts. Confirm the
+starts in the planner after checking the actual lineup and waiver rules.
+
 The swap subtracts the outgoing player's estimated remaining production
 and adds the incoming player's observed or manually entered per-game
 production times usable starts. Already earned statistics stay intact.
@@ -35,9 +51,10 @@ unresolved. The planner shows current, keep, and swap outcomes, including
 whether an estimate could swing a category or put a lead at risk.
 
 Use **Add upcoming matchup** to compare the same pickup across multiple
-date windows. This manual workflow uses user-entered baselines and usable
-starts. Automatic lineup, schedule and lock integration and live Yahoo
-verification remain tracked in [#68](https://github.com/eric99r/RosterIQ/issues/68).
+date windows. Remaining production estimates are entered manually. The
+schedule estimates assume a flexible daily lineup, and the planner does not
+verify the league's dated lineup or tipoff locks. Live Yahoo verification
+remains tracked in [#68](https://github.com/eric99r/RosterIQ/issues/68).
 
 Yahoo authorizes the saved team's scoreboard with the existing account
 connection. The API requests the documented league scoreboard, verifies the

@@ -6,7 +6,7 @@ import pytest
 from app.db import get_session
 from app.identities.schemas import IdentityInput
 from app.identities.service import create_asset_for_identity, manually_link, resolve_identity
-from app.nba.models import NbaAthlete, NbaLog
+from app.nba.models import NbaAthlete, NbaGame, NbaLog
 from app.nfl.models import NflAthlete, NflGame, NflLog
 from app.players.models import Sport
 from app.profiles.comparison.trades import roster_values
@@ -384,8 +384,6 @@ def test_nba_roster_percentage_uses_combined_attempts_and_schedule(client, monke
                     },
                 )
             )
-        from app.nba.models import NbaGame
-
         session.add(
             NbaGame(
                 game_id="upcoming",
@@ -431,6 +429,110 @@ def test_nba_roster_percentage_uses_combined_attempts_and_schedule(client, monke
     assert body["incoming"]["schedule"] == [
         {"date": upcoming.isoformat(), "opponent": "NYK", "season_type": "REG"}
     ]
+
+
+def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, monkeypatch):
+    fake_listing(monkeypatch, "waivers", "C")
+    today = datetime.now(UTC).date()
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        ids = {}
+        for key, team, position in (
+            ("incoming", "CLE", "C"),
+            ("outgoing", "BOS", "PG"),
+            ("remaining_guard", "NYK", "PG"),
+            ("remaining_center", "ORL", "C"),
+        ):
+            ids[key] = athlete(session, Sport.NBA, "yahoo:nba", key)
+            session.add(
+                NbaLog(
+                    espn_id=key,
+                    game_id="last",
+                    season=2026,
+                    season_type="REG",
+                    gameday=today - timedelta(days=2),
+                    team=team,
+                    opponent="ATL",
+                    position=position,
+                    did_not_play=False,
+                    stats={},
+                )
+            )
+        for index, (day, home, away) in enumerate(
+            (
+                (0, "BOS", "NYK"),
+                (0, "ORL", "CLE"),
+                (1, "BOS", "NYK"),
+                (2, "BOS", "ORL"),
+                (2, "CLE", "ATL"),
+                (3, "CLE", "MIL"),
+                (4, "BOS", "NYK"),
+                (4, "ORL", "CLE"),
+            )
+        ):
+            session.add(
+                NbaGame(
+                    game_id=f"calendar-{index}",
+                    season=2026,
+                    season_type="REG",
+                    gameday=today + timedelta(days=day),
+                    home_team=home,
+                    away_team=away,
+                    status="scheduled",
+                    source_status="STATUS_SCHEDULED",
+                )
+            )
+        session.commit()
+    saved = snapshot(
+        client,
+        nba=True,
+        size=10,
+        settings={
+            "scoring_format": "categories",
+            "categories": [{"key": "PTS", "direction": "higher"}],
+            "lineup_locks": {"mode": "daily"},
+            "roster_slots": [
+                {"slot": "PG", "kind": "starter", "count": 1, "eligible_positions": ["PG"]},
+                {"slot": "C", "kind": "starter", "count": 1, "eligible_positions": ["C"]},
+                {"slot": "BN", "kind": "bench", "count": 1, "eligible_positions": []},
+            ],
+        },
+        slots=[
+            ("outgoing", "PG", "starter"),
+            ("remaining_guard", "BN", "bench"),
+            ("remaining_center", "C", "starter"),
+        ],
+        eligibility={"remaining_guard": ["PG"]},
+    )
+    url = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/start-estimate"
+    query = {
+        "snapshot_id": saved["snapshot_id"],
+        "add_id": ids["incoming"],
+        "drop_id": ids["outgoing"],
+        "date_from": today,
+        "date_to": today + timedelta(days=3),
+    }
+    no_waiver_date = client.get(url, params=query)
+    assert no_waiver_date.status_code == 200, no_waiver_date.text
+    assert no_waiver_date.json()["status"] == "needs_waiver_date"
+    result = client.get(url, params={**query, "available_on": today})
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    data = result.json()
+    assert (data["status"], data["pickup_starts"], data["drop_starts"]) == ("estimated", 1, 1)
+    assert [(day["pickup"], day["drop"]) for day in data["days"]] == [
+        ("off", "full"),
+        ("full", "fits"),
+        ("fits", "off"),
+    ]
+    assert all(day["date"] != today.isoformat() for day in data["days"])
+    delayed = client.get(url, params={**query, "available_on": today + timedelta(days=3)})
+    assert delayed.json()["pickup_starts"] == 1
+    assert delayed.json()["drop_starts"] == 0
+    missing = client.get(
+        url, params={**query, "date_to": today + timedelta(days=5), "available_on": today}
+    )
+    assert missing.json()["status"] == "needs_evidence"
+    assert missing.json()["pickup_starts"] is None
 
 
 def test_nba_replacement_ranking_changes_with_priorities_and_checks_lineup(client, monkeypatch):

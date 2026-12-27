@@ -15,6 +15,77 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("uses schedule estimates for the selected swap but keeps confirmation manual", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      const url = new URL(path, "http://localhost");
+      expect(url.pathname).toContain("/managed-teams/demo/start-estimate");
+      expect(url.searchParams.get("add_id")).toBe("add");
+      expect(url.searchParams.get("drop_id")).toBe("drop");
+      expect(url.searchParams.get("availability_offset")).toBe("25");
+      expect(url.searchParams.get("available_on")).toBe("2026-12-25");
+      expect(init.method).toBe("GET");
+      return Response.json({
+        status: "estimated",
+        effective_on: "2026-12-25",
+        pickup_starts: 1,
+        drop_starts: 0,
+        checks: [
+          {
+            key: "waivers",
+            state: "review",
+            detail: "Waiver timing needs confirmation",
+          },
+        ],
+        days: [{ date: "2026-12-25", pickup: "fits", drop: "off" }],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <MatchupPlanner
+      managedId="demo"
+      snapshotId="saved"
+      dropId="drop"
+      availabilityOffset={25}
+      pickups={[
+        {
+          asset_id: "add",
+          name: "Example center",
+          availability: "waivers",
+          categories: [],
+        },
+      ]}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Matchup start"), {
+    target: { value: "2026-12-21" },
+  });
+  fireEvent.change(screen.getByLabelText("Matchup end"), {
+    target: { value: "2026-12-27" },
+  });
+  await user.selectOptions(screen.getByLabelText("Pickup to model"), "add");
+  await user.click(screen.getByText("Estimate usable starts"));
+  const load = screen.getByRole("button", {
+    name: "Check schedule and lineup fit",
+  });
+  expect(load).toBeDisabled();
+  fireEvent.change(screen.getByLabelText("First usable date after waivers"), {
+    target: { value: "2026-12-25" },
+  });
+  await user.click(load);
+  expect(await screen.findByText("Start fits")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Use estimated starts" }),
+  );
+  expect(screen.getByLabelText("Usable starts for pickup")).toHaveValue(1);
+  expect(screen.getByLabelText("Usable starts lost with drop")).toHaveValue(0);
+  expect(
+    screen.getByRole("checkbox", { name: /I checked eligible slots/ }),
+  ).not.toBeChecked();
+});
+
 it("previews authorized Yahoo week data and only applies it on confirmation", async () => {
   const get = vi.fn(async (path: string, init: RequestInit) => {
     expect(path).toContain("/yahoo/managed-teams/yahoo/scoreboard?week=8");
