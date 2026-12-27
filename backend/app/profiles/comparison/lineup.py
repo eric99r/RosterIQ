@@ -13,7 +13,7 @@ def permits(slot, positions):
     )
 
 
-def nba_fit(settings, roster, outgoing, incoming):
+def nba_fit(settings, entries, outgoing, incoming):
     if outgoing is None or incoming is None:
         return Check(key="slot", state="review", detail="Roster fit needs both players"), []
     if outgoing.slot_kind not in ACTIVE:
@@ -22,7 +22,7 @@ def nba_fit(settings, roster, outgoing, incoming):
         (slot.kind, slot.slot): slot for slot in settings.roster_slots or [] if slot.kind in ACTIVE
     }
     remaining = [
-        entry for entry in roster.entries if entry.id != outgoing.id and entry.slot_kind in ACTIVE
+        entry for entry in entries if entry.id != outgoing.id and entry.slot_kind in ACTIVE
     ]
     occupied = Counter((entry.slot_kind, entry.slot) for entry in remaining)
     original = (outgoing.slot_kind, outgoing.slot)

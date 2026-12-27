@@ -109,7 +109,7 @@ def rank(session, managed_id, snapshot_id, drop_id, offset, priorities, date_fro
                 (improved if (delta > 0) == (impact.direction == "higher") else worsened).append(
                     impact.key
                 )
-        fit, moves = nba_fit(settings, roster, outgoing, candidate)
+        fit, moves = nba_fit(settings, roster.entries, outgoing, candidate)
         constraints = [fit, *transaction_checks(settings, roster.waiver_state, candidate.status)]
         if unknown:
             constraints.append(

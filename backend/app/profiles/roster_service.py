@@ -484,6 +484,58 @@ def snapshot_read(session, snapshot):
     )
 
 
+def read_snapshot_entries(session, snapshot_id, sport, team_ids):
+    query = select(SnapshotTeam.team_id, RosterEntry, ProviderIdentity).outerjoin(
+        ProviderIdentity,
+        and_(
+            ProviderIdentity.provenance != "players API",
+            or_(
+                ProviderIdentity.id == RosterEntry.identity_id,
+                and_(
+                    RosterEntry.identity_id.is_(None),
+                    ProviderIdentity.provider == RosterEntry.provider,
+                    ProviderIdentity.provider_player_id == RosterEntry.provider_player_id,
+                    ProviderIdentity.sport == sport,
+                    ProviderIdentity.asset_type == RosterEntry.asset_type,
+                ),
+            ),
+        ),
+    )
+    query = (
+        query.join(SnapshotTeam, RosterEntry.snapshot_team_id == SnapshotTeam.id)
+        .where(SnapshotTeam.snapshot_id == snapshot_id, SnapshotTeam.team_id.in_(team_ids))
+        .order_by(
+            case(
+                (RosterEntry.slot_kind == "starter", 0),
+                (RosterEntry.slot_kind == "bench", 1),
+                (RosterEntry.slot_kind == "injured", 2),
+                else_=3,
+            ),
+            RosterEntry.slot,
+            RosterEntry.slot_index,
+        )
+    )
+    teams = {team_id: [] for team_id in team_ids}
+    for team_id, entry, identity in session.execute(query):
+        teams[team_id].append(
+            EntryRead(
+                id=entry.id,
+                provider_player_id=entry.provider_player_id,
+                name=entry.imported_name,
+                asset_type=entry.asset_type,
+                identity_id=identity.id if identity else None,
+                asset_id_at_import=entry.asset_id_at_import,
+                canonical_id=identity.asset_id if identity else None,
+                slot=entry.slot,
+                slot_kind=entry.slot_kind,
+                slot_index=entry.slot_index,
+                eligible_positions=entry.eligible_positions,
+                status=entry.status,
+            )
+        )
+    return teams
+
+
 def read_roster(session, managed_id: UUID, snapshot_id: UUID | None = None):
     managed = session.get(ManagedTeam, managed_id)
     if managed is None:
@@ -526,52 +578,8 @@ def read_roster(session, managed_id: UUID, snapshot_id: UUID | None = None):
             entries=[],
         )
     league = session.get(LeagueSeason, session.get(FantasyTeam, managed.team_id).league_season_id)
-    query = select(RosterEntry, ProviderIdentity).outerjoin(
-        ProviderIdentity,
-        and_(
-            ProviderIdentity.provenance != "players API",
-            or_(
-                ProviderIdentity.id == RosterEntry.identity_id,
-                and_(
-                    RosterEntry.identity_id.is_(None),
-                    ProviderIdentity.provider == RosterEntry.provider,
-                    ProviderIdentity.provider_player_id == RosterEntry.provider_player_id,
-                    ProviderIdentity.sport == league.sport,
-                    ProviderIdentity.asset_type == RosterEntry.asset_type,
-                ),
-            ),
-        ),
-    )
-    query = (
-        query.join(SnapshotTeam, RosterEntry.snapshot_team_id == SnapshotTeam.id)
-        .where(SnapshotTeam.snapshot_id == snapshot.id, SnapshotTeam.team_id == managed.team_id)
-        .order_by(
-            case(
-                (RosterEntry.slot_kind == "starter", 0),
-                (RosterEntry.slot_kind == "bench", 1),
-                (RosterEntry.slot_kind == "injured", 2),
-                else_=3,
-            ),
-            RosterEntry.slot,
-            RosterEntry.slot_index,
-        )
-    )
-    entries = [
-        EntryRead(
-            id=entry.id,
-            provider_player_id=entry.provider_player_id,
-            name=entry.imported_name,
-            asset_type=entry.asset_type,
-            identity_id=identity.id if identity else None,
-            asset_id_at_import=entry.asset_id_at_import,
-            canonical_id=identity.asset_id if identity else None,
-            slot=entry.slot,
-            slot_kind=entry.slot_kind,
-            slot_index=entry.slot_index,
-            eligible_positions=entry.eligible_positions,
-            status=entry.status,
-        )
-        for entry, identity in session.execute(query)
+    entries = read_snapshot_entries(session, snapshot.id, league.sport, [managed.team_id])[
+        managed.team_id
     ]
     snapshot_team = session.scalar(
         select(SnapshotTeam).where(
