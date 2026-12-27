@@ -89,6 +89,19 @@ def roster_rate(base, side):
     return 100 * (base["numerator"] + side["numerator"]) / attempts if attempts else None
 
 
+def production_rate(category):
+    games = category["games_observed"]
+    value, attempts = (
+        (category["numerator"], category["denominator"])
+        if category["unit"] == "percent"
+        else (category["value"], None)
+    )
+    return {
+        "value": value / games if value is not None and games else None,
+        "attempts": attempts / games if attempts is not None and games else None,
+    }
+
+
 def category_impacts(added, removed, remaining, settings, source):
     base = (
         rules.category_result(remaining, settings, Sport.NBA, source)["categories"]
@@ -110,6 +123,7 @@ def category_impacts(added, removed, remaining, settings, source):
         results.append(
             CategoryImpact(
                 key=key,
+                stat=gain["stat"],
                 direction=gain["direction"],
                 unit=gain["unit"],
                 gained=gain["value"],
@@ -118,6 +132,8 @@ def category_impacts(added, removed, remaining, settings, source):
                 roster_before=before,
                 roster_after=after,
                 roster_change=difference(after, before),
+                added_rate=production_rate(gain),
+                dropped_rate=production_rate(loss),
             )
         )
     return results

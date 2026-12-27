@@ -8,6 +8,7 @@ import {
   unchangedPlan,
   type HandoffEvidence,
 } from "./handoff/manualPlans";
+import MatchupPlanner from "./matchup/MatchupPlanner";
 import { profileRequest } from "./profileApi";
 import ReplacementRankings, {
   SlotMoves,
@@ -600,6 +601,20 @@ export default function AddDropComparison({
       />
       {result && notice && <p role="status">{notice}</p>}
       <ManualPlanHistory plans={plans} snapshotId={snapshotId} />
+      {categoryKeys.length > 0 && (
+        <MatchupPlanner
+          managedId={managedId}
+          dropId={`${snapshotId}/${outgoing}`}
+          pickups={
+            rankings?.items.filter(
+              (item) =>
+                item.checks.some(
+                  (check) => check.key === "slot" && check.state === "verified",
+                ) && item.checks.every((check) => check.state !== "blocked"),
+            ) ?? []
+          }
+        />
+      )}
     </section>
   );
 }

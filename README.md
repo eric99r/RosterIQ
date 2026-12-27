@@ -555,6 +555,10 @@ feed returns. Check Yahoo for pending claims, lineup changes, or earlier moves.
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
 
+The [NBA matchup planner](docs/architecture/nba-matchup-planner.md) compares
+keeping your roster with a pickup against current and upcoming opponents
+using manual scoreboards and remaining-start estimates.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

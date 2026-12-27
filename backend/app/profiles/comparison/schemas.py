@@ -31,8 +31,14 @@ class Sample(BaseModel):
     schedule: list[ScheduleDate]
 
 
+class ProductionRate(BaseModel):
+    value: float | None
+    attempts: float | None
+
+
 class CategoryImpact(BaseModel):
     key: str
+    stat: str | None = None
     direction: Literal["higher", "lower"] | None
     unit: Literal["total", "percent"]
     gained: float | None
@@ -41,6 +47,8 @@ class CategoryImpact(BaseModel):
     roster_before: float | None
     roster_after: float | None
     roster_change: float | None
+    added_rate: ProductionRate | None = None
+    dropped_rate: ProductionRate | None = None
 
 
 class SlotMove(BaseModel):
