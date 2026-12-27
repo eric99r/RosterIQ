@@ -1,4 +1,5 @@
 import json
+import re
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
@@ -37,6 +38,9 @@ def provider(monkeypatch):
         "league/460.l.42/players;status=FA;start=0;count=25": "available.xml",
         "league/460.l.42/players;status=W;start=0;count=25": "available.xml",
         TRANSACTIONS: "transactions.xml",
+        "league/460.l.42/scoreboard": "scoreboard.xml",
+        "league/460.l.42/scoreboard;week=8": "scoreboard.xml",
+        "league/460.l.42/scoreboard;week=9": "scoreboard.xml",
     }
     responses = {key: (FIXTURES / name).read_bytes() for key, name in routes.items()}
     grants = []
@@ -219,6 +223,74 @@ def test_recent_transactions_are_scoped_to_the_saved_yahoo_team(client, provider
     ].replace(b".t.1", b".t.7")
     del responses[TRANSACTIONS]
     assert client.get(url).status_code == 422
+    assert client.post(ROOT + f"/accounts/{account_id}/disconnect").status_code == 204
+    assert client.get(url).status_code == 401
+
+
+def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, provider):
+    account_id = connected(client)
+    responses, _ = provider
+    settings_path = "league/460.l.42/settings"
+    additional = "".join(
+        f"<stat><stat_id>{key}</stat_id><enabled>1</enabled><sort_order>1</sort_order></stat>"
+        for key in (5, 8, 10, 15, 16, 17, 18)
+    ).encode()
+    responses[settings_path] = responses[settings_path].replace(
+        b"</stats>", additional + b"</stats>"
+    )
+    synced = client.post(ROOT + "/sync", json=selection(account_id))
+    assert synced.status_code == 200, synced.text
+    managed = synced.json()["managed_team_id"]
+    url = ROOT + f"/managed-teams/{managed}/scoreboard"
+
+    current = client.get(url)
+    assert current.status_code == 200, current.text
+    assert current.headers["cache-control"] == "no-store"
+    body = current.json()
+    assert (body["week"], body["mode"], body["status"]) == (8, "one_win", "final")
+    assert (body["starts_on"], body["ends_on"]) == ("2024-12-09", "2024-12-15")
+    assert body["own"]["totals"] == {
+        "field_goal_pct": 50,
+        "field_goal_pct_attempts": 100,
+        "points": 138,
+        "turnovers": 0,
+    }
+    assert body["own"]["reported_rates"] == {"field_goal_pct": 50, "free_throw_pct": 75}
+    assert body["opponent"]["totals"]["field_goal_pct_attempts"] == 100
+    assert body["opponent"]["totals"]["free_throw_pct_attempts"] == 16
+    assert body["category_results"] == {
+        "points": "win",
+        "turnovers": "tie",
+        "free_throw_pct": "loss",
+    }
+    assert body["final_result"] == "win"
+    assert "Private fixture manager" not in current.text
+    assert "fake-access" not in current.text
+    assert client.get(url, params={"week": 8}).status_code == 200
+    assert client.get(url, params={"week": 9}).status_code == 502
+
+    feed = responses["league/460.l.42/scoreboard"]
+    scheduled = feed.replace(b"<week>8</week>", b"<week>9</week>").replace(
+        b"<status>postevent</status>", b"<status>preevent</status>"
+    )
+    responses["league/460.l.42/scoreboard;week=9"] = re.sub(
+        rb"<(team_stats|stat_winners)>.*?</\1>", b"", scheduled, flags=re.DOTALL
+    )
+    next_week = client.get(url, params={"week": 9})
+    assert next_week.status_code == 200, next_week.text
+    assert next_week.json()["status"] == "scheduled"
+    assert next_week.json()["opponent"]["name"] == "Example opponent"
+    assert next_week.json()["own"]["totals"] == {}
+    assert next_week.json()["final_result"] is None
+
+    responses["league/460.l.42/scoreboard"] = feed.replace(b"460.l.42.t.2", b"460.l.99.t.2")
+    assert client.get(url).status_code == 502
+    responses["league/460.l.42/scoreboard"] = feed.replace(b"460.l.42.t.1", b"460.l.42.t.3")
+    no_matchup = client.get(url)
+    assert no_matchup.status_code == 200, no_matchup.text
+    assert no_matchup.json()["status"] == "no_matchup"
+    assert no_matchup.json()["opponent"] is None
+
     assert client.post(ROOT + f"/accounts/{account_id}/disconnect").status_code == 204
     assert client.get(url).status_code == 401
 

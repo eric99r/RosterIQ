@@ -10,10 +10,22 @@ export const categories = [
   { key: "turnovers", label: "TO", rate: false },
 ] as const;
 
-type Stat = (typeof categories)[number]["key"];
+export type Stat = (typeof categories)[number]["key"];
 type Category = (typeof categories)[number];
 export type Inputs = Partial<Record<Stat | `${Stat}_attempts`, string>>;
 type Result = "win" | "loss" | "tie" | "unknown";
+export type ScoreMode = "categories" | "one_win";
+
+export interface YahooObservation {
+  week: number;
+  observed_at: string;
+  category_results: Partial<Record<Stat, Exclude<Result, "unknown">>>;
+  final_result: Exclude<Result, "unknown"> | null;
+  reported_rates: [
+    Partial<Record<Stat, number>>,
+    Partial<Record<Stat, number>>,
+  ];
+}
 
 export interface Production {
   value: number | null;
@@ -46,6 +58,7 @@ export interface Matchup {
   score: [Inputs, Inputs];
   remaining: [Inputs, Inputs];
   starts: Record<string, Starts>;
+  yahoo?: YahooObservation;
 }
 
 export const emptyStarts: Starts = { added: "", dropped: "", verified: false };
@@ -204,13 +217,19 @@ export function evaluateMatchup(matchup: Matchup, pickup: Pickup | undefined) {
           category,
         )
       : null;
-    const mine = rate(current, category);
-    const theirs = rate(opponent, category);
+    const mine =
+      matchup.yahoo?.reported_rates?.[0]?.[category.key] ??
+      rate(current, category);
+    const theirs =
+      matchup.yahoo?.reported_rates?.[1]?.[category.key] ??
+      rate(opponent, category);
     return {
       category,
       mine,
       theirs,
-      current: outcome(mine, theirs, category),
+      current:
+        matchup.yahoo?.category_results?.[category.key] ??
+        outcome(mine, theirs, category),
       baseline,
       projectedOpponent,
       withPickup,
