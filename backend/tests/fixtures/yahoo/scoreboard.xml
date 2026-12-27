@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">
+  <league>
+    <league_key>460.l.42</league_key>
+    <game_code>nba</game_code>
+    <season>2024</season>
+    <num_teams>2</num_teams>
+    <scoring_type>headone</scoring_type>
+    <scoreboard>
+      <week>8</week>
+      <matchups count="1">
+        <matchup>
+          <week>8</week>
+          <week_start>2024-12-09</week_start>
+          <week_end>2024-12-15</week_end>
+          <status>postevent</status>
+          <winner_team_key>460.l.42.t.1</winner_team_key>
+          <stat_winners>
+            <stat_winner><stat_id>12</stat_id><winner_team_key>460.l.42.t.1</winner_team_key></stat_winner>
+            <stat_winner><stat_id>19</stat_id><is_tied>1</is_tied></stat_winner>
+            <stat_winner><stat_id>8</stat_id><winner_team_key>460.l.42.t.2</winner_team_key></stat_winner>
+          </stat_winners>
+          <teams count="2">
+            <team>
+              <team_key>460.l.42.t.2</team_key>
+              <name>Example opponent</name>
+              <managers><manager><nickname>Private fixture manager</nickname></manager></managers>
+              <team_stats>
+                <coverage_type>week</coverage_type><week>8</week>
+                <stats>
+                  <stat><stat_id>4</stat_id><value>40</value></stat>
+                  <stat><stat_id>3</stat_id><value>100</value></stat>
+                  <stat><stat_id>8</stat_id><value>.875</value></stat>
+                  <stat><stat_id>9007006</stat_id><value>14/16</value></stat>
+                  <stat><stat_id>12</stat_id><value>121</value></stat>
+                  <stat><stat_id>19</stat_id><value>0</value></stat>
+                </stats>
+              </team_stats>
+            </team>
+            <team>
+              <team_key>460.l.42.t.1</team_key>
+              <name>Example managed team</name>
+              <team_stats>
+                <coverage_type>week</coverage_type><week>8</week>
+                <stats>
+                  <stat><stat_id>5</stat_id><value>.500</value></stat>
+                  <stat><stat_id>9004003</stat_id><value>50/100</value></stat>
+                  <stat><stat_id>8</stat_id><value>75.0%</value></stat>
+                  <stat><stat_id>10</stat_id><value>-</value></stat>
+                  <stat><stat_id>12</stat_id><value>138</value></stat>
+                  <stat><stat_id>19</stat_id><value>0</value></stat>
+                </stats>
+              </team_stats>
+            </team>
+          </teams>
+        </matchup>
+      </matchups>
+    </scoreboard>
+  </league>
+</fantasy_content>

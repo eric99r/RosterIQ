@@ -604,6 +604,7 @@ export default function AddDropComparison({
       {categoryKeys.length > 0 && (
         <MatchupPlanner
           managedId={managedId}
+          yahoo={team.league.platform === "yahoo"}
           dropId={`${snapshotId}/${outgoing}`}
           pickups={
             rankings?.items.filter(
