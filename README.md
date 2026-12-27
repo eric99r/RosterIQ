@@ -552,6 +552,10 @@ feed returns. Check Yahoo for pending claims, lineup changes, or earlier moves.
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
 
+The [NBA category strategy panel](docs/architecture/nba-category-strategy.md)
+shows position depth and suggests priorities from recent league roster
+evidence. Pick the categories you want to use in add/drop research.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed

@@ -112,6 +112,101 @@ def compare(client, saved, add, drop, **params):
     return response.json()
 
 
+def test_category_strategy_compares_recent_roster_strengths_without_provider_calls(client):
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        for team in range(1, 5):
+            for member in range(1, 3):
+                key = f"player-{team}-{member}"
+                athlete(session, Sport.NBA, "yahoo:nba", key)
+                for game in range(3):
+                    session.add(
+                        NbaLog(
+                            espn_id=key,
+                            game_id=f"game-{game}",
+                            season=2026,
+                            season_type="REG",
+                            gameday=DAY - timedelta(days=game),
+                            team="BOS",
+                            opponent="NYK",
+                            position="PG",
+                            did_not_play=False,
+                            stats={
+                                "points": team * 5,
+                                "turnovers": team,
+                                "field_goals_made": 1 if member == 1 else 6,
+                                "field_goals_attempted": 1 if member == 1 else 10,
+                            },
+                        )
+                    )
+        session.commit()
+    response = client.post(
+        "/api/v1/profiles/roster-imports/apply",
+        json={
+            "schema_version": 1,
+            "scope": "league",
+            "complete": True,
+            "source_as_of": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
+            "account": {"platform": "yahoo", "external_account_id": "synthetic"},
+            "league": {
+                "platform": "yahoo",
+                "sport": "NBA",
+                "external_league_id": "synthetic",
+                "season": 2026,
+                "settings": {
+                    "league_size": 4,
+                    "scoring_format": "categories",
+                    "categories": [
+                        {"key": "PTS", "direction": "higher"},
+                        {"key": "TO", "direction": "lower"},
+                        {"key": "FG%", "direction": "higher"},
+                        {"key": "FT%", "direction": "higher"},
+                    ],
+                },
+            },
+            "managed_external_team_id": "1",
+            "teams": [
+                {
+                    "external_team_id": str(team),
+                    "entries": [
+                        {
+                            "provider_player_id": f"player-{team}-{member}",
+                            "name": f"Player {team}-{member}",
+                            "slot": "PG",
+                            "slot_kind": "starter",
+                            "slot_index": member,
+                            "eligible_positions": ["PG"],
+                        }
+                        for member in range(1, 3)
+                    ],
+                }
+                for team in range(1, 5)
+            ],
+        },
+    )
+    assert response.status_code == 201, response.text
+    saved = response.json()
+    url = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/category-strategy"
+    result = client.get(url, params={"snapshot_id": saved["snapshot_id"]})
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    data = result.json()
+    assert data["status"] == "analyzed"
+    assert data["through_date"] == DAY.isoformat()
+    categories = {row["key"]: row for row in data["categories"]}
+    assert categories["PTS"]["guidance"] == "needs_support"
+    assert categories["PTS"]["league_median"] == 15
+    assert categories["TO"]["guidance"] == "strength"
+    assert categories["TO"]["comparable_teams"] == 3
+    assert categories["FG%"]["team_value"] == pytest.approx(100 * 7 / 11)
+    assert categories["FG%"]["guidance"] == "competitive"
+    assert categories["FT%"]["guidance"] == "insufficient"
+    assert categories["FT%"]["team_value"] is None
+    assert len(data["players"]) == 2
+    assert all(player["games"] == 3 for player in data["players"])
+    assert {player["categories"][2]["attempts"] for player in data["players"]} == {3, 30}
+    assert client.get(url, params={"snapshot_id": uuid4()}).status_code == 409
+
+
 def points_settings(reception, limit=None):
     return {
         "scoring_format": "points",

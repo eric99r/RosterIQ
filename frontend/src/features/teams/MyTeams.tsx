@@ -5,6 +5,7 @@ import { YahooPanel, YahooAttribution } from "./YahooConnection";
 import { EspnPanel } from "./EspnConnection";
 import { LeagueAvailability } from "./LeagueAvailability";
 import HistoricalScoring from "./HistoricalScoring";
+import NbaCategoryStrategy from "./NbaCategoryStrategy";
 import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
 import LeagueTransactions from "./LeagueTransactions";
@@ -537,6 +538,11 @@ function SleeperPanel({
 function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
   const version = roster.settings_version ?? team.league.current_settings;
   const latestVersion = team.league.current_settings.version;
+  const strategyCategories =
+    team.league.sport === "NBA" &&
+    version.settings.scoring_format === "categories"
+      ? (version.settings.categories ?? [])
+      : [];
   return (
     <section className="catalog team-roster" aria-label="Imported roster">
       <div className="section-heading">
@@ -562,11 +568,22 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
         key={team.id}
         managedId={team.id}
         version={version}
+        showPriorities={!strategyCategories.length}
         source={roster.settings_version ? roster.snapshot?.source : undefined}
         newerVersion={
           latestVersion > version.version ? latestVersion : undefined
         }
       />
+      {strategyCategories.length > 0 && (
+        <NbaCategoryStrategy
+          key={`${team.id}-${roster.snapshot?.id ?? version.version}`}
+          managedId={team.id}
+          snapshotId={roster.snapshot?.id}
+          categories={strategyCategories}
+          entries={roster.entries}
+          slots={version.settings.roster_slots}
+        />
+      )}
       {roster.latest_attempt?.status === "failed" && (
         <p role="alert" className="coverage-note">
           {roster.latest_attempt.error_summary ?? "Latest import failed"} ·{" "}

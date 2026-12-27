@@ -133,11 +133,13 @@ export default function SettingsReview({
   source,
   managedId,
   newerVersion,
+  showPriorities = true,
 }: {
   version: Settings;
   source?: SettingsSource;
   managedId: string;
   newerVersion?: number;
+  showPriorities?: boolean;
 }) {
   const { settings, missing_settings: missing } = version;
   const categories = settings.categories ?? [];
@@ -256,7 +258,7 @@ export default function SettingsReview({
           <DetailsList data={settings.transactions?.details} />
         </section>
       </div>
-      {categories.length > 0 && (
+      {showPriorities && categories.length > 0 && (
         <CategoryPriorities
           key={managedId}
           managedId={managedId}
