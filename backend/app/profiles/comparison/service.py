@@ -143,7 +143,7 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
     eligible = context.provider_status == "checked" and availability in ("available", "waivers")
     slot_candidate = incoming if eligible else None
     if context.sport == Sport.NBA:
-        fit, slot_moves = nba_fit(settings, roster, outgoing, slot_candidate)
+        fit, slot_moves = nba_fit(settings, roster.entries, outgoing, slot_candidate)
     else:
         fit, slot_moves = checks.roster_slot(settings, roster, outgoing, slot_candidate), []
     evidence = [

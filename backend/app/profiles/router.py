@@ -13,9 +13,10 @@ from app.profiles import (
     sleeper_sync,
     yahoo_sync,
 )
-from app.profiles.comparison import replacements
+from app.profiles.comparison import replacements, trades
 from app.profiles.comparison import service as comparison_service
 from app.profiles.comparison.schemas import AddDropComparison, ReplacementPage
+from app.profiles.comparison.trade_schemas import TradePage
 from app.profiles.historical import service as scoring_service
 from app.profiles.historical.schemas import HistoricalScoring
 from app.profiles.models import Platform, PlatformAccount
@@ -268,6 +269,19 @@ def replacement_rankings(
         date_from,
         date_to,
     )
+
+
+@router.get("/managed-teams/{managed_id}/trade-suggestions", response_model=TradePage)
+def trade_suggestions(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID,
+    partner_id: UUID | None = None,
+    priority: Annotated[list[str] | None, Query(max_length=30)] = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(trades.suggest, session, managed_id, snapshot_id, partner_id, priority)
 
 
 @router.get("/managed-teams/{managed_id}/roster/snapshots", response_model=Page[SnapshotRead])

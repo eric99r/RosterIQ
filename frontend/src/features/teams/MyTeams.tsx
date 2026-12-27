@@ -8,6 +8,7 @@ import HistoricalScoring from "./HistoricalScoring";
 import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
 import LeagueTransactions from "./LeagueTransactions";
+import TradeSuggestions from "./TradeSuggestions";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -986,6 +987,25 @@ export default function MyTeams() {
                     }
                   />
                 )}
+                {roster.snapshot &&
+                  current.league.sport === "NBA" &&
+                  roster.settings_version?.settings.scoring_format ===
+                    "categories" &&
+                  Boolean(
+                    roster.settings_version.settings.categories?.length,
+                  ) && (
+                    <TradeSuggestions
+                      key={`trades-${current.id}-${roster.snapshot.id}`}
+                      managedId={current.id}
+                      snapshotId={roster.snapshot.id}
+                      platform={current.league.platform}
+                      categoryKeys={
+                        roster.settings_version.settings.categories?.map(
+                          ({ key }) => key,
+                        ) ?? []
+                      }
+                    />
+                  )}
                 {(roster.snapshot?.source === "yahoo" ||
                   roster.snapshot?.source === "espn") && (
                   <LeagueAvailability

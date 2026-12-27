@@ -9,6 +9,7 @@ from app.identities.service import create_asset_for_identity, manually_link, res
 from app.nba.models import NbaAthlete, NbaLog
 from app.nfl.models import NflAthlete, NflGame, NflLog
 from app.players.models import Sport
+from app.profiles.comparison.trades import roster_values
 from app.profiles.research import service as research
 
 DAY = date(2026, 11, 12)
@@ -82,6 +83,126 @@ def snapshot(
     response = client.post("/api/v1/profiles/roster-imports/apply", json=payload)
     assert response.status_code == 201, response.text
     return response.json()
+
+
+def test_trade_roster_values_preserve_shooting_volume_with_partial_coverage():
+    samples = {
+        asset: (3, {"FG%": {"numerator": made, "denominator": attempts, "games_observed": 3}})
+        for asset, made, attempts in (("a", 15, 30), ("b", 2, 2), ("c", 0, 0))
+    }
+    value, contributors = roster_values(["a", "b", "c", None], samples, {"FG%": "percent"})["FG%"]
+    assert value == pytest.approx(100 * 17 / 32)
+    assert contributors == 3
+    assert roster_values(["a", "b", None, None], samples, {"FG%": "percent"}) == {}
+
+
+def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible(client):
+    performances = {
+        1: [(10, 10), (11, 3)],
+        2: [(20, 2), (8, 4)],
+        3: [(12, 7), (12, 7)],
+        4: [(13, 8), (13, 8)],
+        5: [],
+    }
+    teams = []
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        for team, stats in performances.items():
+            entries = []
+            for slot, (points, assists) in zip(("PG", "C"), stats, strict=False):
+                key = f"trade-{team}-{slot}"
+                athlete(session, Sport.NBA, "yahoo:nba", key)
+                entries.append(
+                    {
+                        "provider_player_id": key,
+                        "name": key,
+                        "slot": slot,
+                        "slot_kind": "starter",
+                        "slot_index": 1,
+                        "eligible_positions": [slot],
+                    }
+                )
+                for game in range(3):
+                    session.add(
+                        NbaLog(
+                            espn_id=key,
+                            game_id=f"trade-{game}",
+                            season=2026,
+                            season_type="REG",
+                            gameday=DAY - timedelta(days=game),
+                            team="BOS",
+                            opponent="NYK",
+                            position=slot,
+                            did_not_play=False,
+                            stats={"points": points, "assists": assists},
+                        )
+                    )
+            teams.append(
+                {"external_team_id": str(team), "name": f"Team {team}", "entries": entries}
+            )
+        session.commit()
+    response = client.post(
+        "/api/v1/profiles/roster-imports/apply",
+        json={
+            "schema_version": 1,
+            "scope": "league",
+            "complete": True,
+            "source_as_of": (datetime.now(UTC) - timedelta(minutes=1)).isoformat(),
+            "account": {"platform": "yahoo", "external_account_id": "demo-trade"},
+            "league": {
+                "platform": "yahoo",
+                "sport": "NBA",
+                "external_league_id": "demo-trade",
+                "season": 2026,
+                "settings": {
+                    "league_size": 5,
+                    "scoring_format": "categories",
+                    "categories": [
+                        {"key": "PTS", "direction": "higher"},
+                        {"key": "AST", "direction": "higher"},
+                    ],
+                    "roster_slots": [
+                        {"slot": key, "kind": "starter", "count": 1, "eligible_positions": [key]}
+                        for key in ("PG", "C")
+                    ],
+                },
+            },
+            "managed_external_team_id": "1",
+            "teams": teams,
+        },
+    )
+    assert response.status_code == 201, response.text
+    saved = response.json()
+    root = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/trade-suggestions"
+    query = {"snapshot_id": saved["snapshot_id"], "priority": "PTS"}
+    listed = client.get(root, params=query)
+    assert listed.status_code == 200, listed.text
+    assert listed.headers["cache-control"] == "no-store"
+    partners = {team["name"]: team for team in listed.json()["partners"]}
+    assert set(partners) == {"Team 2", "Team 3", "Team 4", "Team 5"}
+    assert partners["Team 5"]["coverage"] == "unavailable"
+    assert listed.json()["items"] == []
+    response = client.get(root, params={**query, "partner_id": partners["Team 2"]["team_id"]})
+    assert response.status_code == 200, response.text
+    data = response.json()
+    assert data["partner_priorities"] == ["AST"]
+    assert data["partner_priority_source"] == "below_median"
+    assert data["through_date"] == DAY.isoformat()
+    assert data["total"] == 1
+    assert data["blocked"] == 2
+    assert data["one_sided"] == 1
+    trade = data["items"][0]
+    assert trade["manager"]["sends"] == "trade-1-PG"
+    assert trade["manager"]["receives"] == "trade-2-PG"
+    assert trade["manager"]["improved"] == ["PTS"]
+    assert trade["partner"]["improved"] == ["AST"]
+    assert trade["manager"]["categories"][0]["before"] == 10.5
+    assert trade["manager"]["categories"][0]["after"] == 15.5
+    assert trade["manager"]["categories"][0]["after_players"] == 2
+    assert trade["manager"]["slot_moves"][0]["to_slot"] == "PG"
+    assert trade["partner"]["categories"][1]["after"] == 7
+    assert client.get(root, params={**query, "partner_id": uuid4()}).status_code == 404
+    stale = client.get(root, params={**query, "snapshot_id": uuid4()})
+    assert stale.status_code == 409
 
 
 def fake_listing(monkeypatch, status, position):

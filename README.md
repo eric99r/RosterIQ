@@ -567,6 +567,9 @@ identity constraints, settings versioning and the next roster import steps.
 Migration 0011 is additive. Synthetic profile tests cover Yahoo NBA, ESPN NFL,
 Sleeper NFL and multiple accounts.
 
+The [NBA trade suggestions panel](docs/architecture/nba-trade-suggestions.md)
+compares one-for-one proposals with the other teams in a saved NBA league.
+
 ## MVP 2.5 readiness
 
 Public research import history is restricted to the registered public datasets.
