@@ -975,6 +975,15 @@ export default function MyTeams() {
                     team={current}
                     snapshotId={roster.snapshot.id}
                     roster={roster.entries}
+                    categoryKeys={
+                      current.league.sport === "NBA" &&
+                      roster.settings_version?.settings.scoring_format ===
+                        "categories"
+                        ? roster.settings_version.settings.categories?.map(
+                            ({ key }) => key,
+                          )
+                        : undefined
+                    }
                   />
                 )}
                 {(roster.snapshot?.source === "yahoo" ||

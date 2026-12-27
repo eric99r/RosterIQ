@@ -43,6 +43,12 @@ class CategoryImpact(BaseModel):
     roster_change: float | None
 
 
+class SlotMove(BaseModel):
+    player: str
+    from_slot: str | None
+    to_slot: str
+
+
 class AddDropComparison(BaseModel):
     snapshot_id: UUID
     settings_version: int
@@ -57,8 +63,34 @@ class AddDropComparison(BaseModel):
     drop_slot: str | None
     incoming_eligibility: list[str] | None
     checks: list[Check]
+    slot_moves: list[SlotMove] = []
     incoming: Sample | None
     outgoing: Sample | None
     points_total_change: float | None
     points_average_change: float | None
     categories: list[CategoryImpact]
+
+
+class Replacement(BaseModel):
+    asset_id: UUID
+    name: str
+    availability: Literal["available", "waivers"]
+    checks: list[Check]
+    slot_moves: list[SlotMove]
+    games: int
+    from_date: date | None
+    through_date: date | None
+    categories: list[CategoryImpact]
+    improved: list[str]
+    worsened: list[str]
+    unknown: list[str]
+    rank: int | None = None
+
+
+class ReplacementPage(BaseModel):
+    provider_status: str
+    observed_at: datetime | None
+    next_offset: int | None
+    priorities: list[str]
+    outgoing_games: int
+    items: list[Replacement]

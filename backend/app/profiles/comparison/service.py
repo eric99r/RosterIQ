@@ -8,6 +8,7 @@ from app.nfl.models import NflGame
 from app.players.models import Sport
 from app.profiles import roster_service, service
 from app.profiles.comparison import checks
+from app.profiles.comparison.lineup import nba_fit
 from app.profiles.comparison.schemas import AddDropComparison, CategoryImpact, Check, Sample
 from app.profiles.historical import rules
 from app.profiles.historical import service as history
@@ -140,6 +141,11 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
     outgoing = next((item for item in roster.entries if item.canonical_id == drop_id), None)
     complete = context.freshness == "fresh" and context.coverage == "complete_league"
     eligible = context.provider_status == "checked" and availability in ("available", "waivers")
+    slot_candidate = incoming if eligible else None
+    if context.sport == Sport.NBA:
+        fit, slot_moves = nba_fit(settings, roster, outgoing, slot_candidate)
+    else:
+        fit, slot_moves = checks.roster_slot(settings, roster, outgoing, slot_candidate), []
     evidence = [
         Check(
             key="snapshot",
@@ -168,7 +174,7 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
             if outgoing
             else "Drop candidate must be on this team",
         ),
-        checks.roster_slot(settings, roster, outgoing, incoming if eligible else None),
+        fit,
         *checks.transaction_checks(settings, roster.waiver_state, availability),
     ]
     result = {
@@ -185,6 +191,7 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
         "drop_slot": outgoing.slot if outgoing else None,
         "incoming_eligibility": incoming.eligible_positions if incoming else None,
         "checks": evidence,
+        "slot_moves": slot_moves,
         "incoming": None,
         "outgoing": None,
         "points_total_change": None,

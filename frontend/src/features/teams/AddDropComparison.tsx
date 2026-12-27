@@ -9,6 +9,11 @@ import {
   type HandoffEvidence,
 } from "./handoff/manualPlans";
 import { profileRequest } from "./profileApi";
+import ReplacementRankings, {
+  SlotMoves,
+  type Rankings,
+  type SlotMove,
+} from "./ReplacementRankings";
 import type { Managed } from "./teamSelection";
 
 interface Candidates {
@@ -35,6 +40,7 @@ interface Sample {
 }
 
 interface Result extends HandoffEvidence {
+  slot_moves?: SlotMove[];
   season: number;
   league_size: number | null;
   scoring_format: string | null;
@@ -265,9 +271,11 @@ export default function AddDropComparison({
   team,
   snapshotId,
   roster,
+  categoryKeys = [],
 }: {
   team: Managed;
   snapshotId: string;
+  categoryKeys?: string[];
   roster: {
     canonical_id: string | null;
     name: string;
@@ -285,6 +293,7 @@ export default function AddDropComparison({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
+  const [rankings, setRankings] = useState<Rankings | null>(null);
   const [plans, setPlans] = useState(() => readPlans(managedId));
   const [notice, setNotice] = useState("");
   const plan = result
@@ -304,6 +313,7 @@ export default function AddDropComparison({
     setError("");
     setNotice("");
     setResult(null);
+    setRankings(null);
     try {
       const params = new URLSearchParams({
         snapshot_id: snapshotId,
@@ -320,6 +330,50 @@ export default function AddDropComparison({
         err instanceof Error
           ? err.message
           : "Could not load provider candidates.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function rankCandidates() {
+    setBusy(true);
+    setError("");
+    setRankings(null);
+    const params = new URLSearchParams({
+      snapshot_id: snapshotId,
+      drop_id: outgoing,
+      availability_offset: String(offset),
+    });
+    if (from) params.set("date_from", from);
+    if (through) params.set("date_to", through);
+    for (const key of readCategoryPriorities(managedId)) {
+      if (categoryKeys.includes(key)) params.append("priority", key);
+    }
+    try {
+      const ranked = await profileRequest<Rankings>(
+        `${root}/replacement-rankings?${params}`,
+      );
+      setRankings(ranked);
+      if (ranked.provider_status === "checked") {
+        setPage({
+          provider_status: "checked",
+          next_offset: ranked.next_offset,
+          entries: ranked.items.map(({ asset_id, name, availability }) => ({
+            asset_id,
+            name,
+            status: availability,
+            eligible_positions: null,
+          })),
+        });
+        if (!ranked.items.some((item) => item.asset_id === incoming)) {
+          setIncoming("");
+          setResult(null);
+        }
+      }
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not rank candidates.",
       );
     } finally {
       setBusy(false);
@@ -457,6 +511,7 @@ export default function AddDropComparison({
                   onChange={(event) => {
                     setOutgoing(event.target.value);
                     setResult(null);
+                    setRankings(null);
                   }}
                 >
                   <option value="">Choose roster player</option>
@@ -480,6 +535,7 @@ export default function AddDropComparison({
                   onChange={(event) => {
                     setFrom(event.target.value);
                     setResult(null);
+                    setRankings(null);
                   }}
                 />
               </label>
@@ -493,6 +549,7 @@ export default function AddDropComparison({
                   onChange={(event) => {
                     setThrough(event.target.value);
                     setResult(null);
+                    setRankings(null);
                   }}
                 />
               </label>
@@ -503,6 +560,15 @@ export default function AddDropComparison({
               >
                 Compare move
               </button>
+              {categoryKeys.length > 0 && (
+                <button
+                  className="button"
+                  disabled={busy || !outgoing || invalidDate}
+                  onClick={() => void rankCandidates()}
+                >
+                  Rank NBA replacements
+                </button>
+              )}
             </div>
           )}
         </>
@@ -510,12 +576,22 @@ export default function AddDropComparison({
       {invalidDate && (
         <p role="alert">From date must be on or before through date.</p>
       )}
+      {rankings && (
+        <ReplacementRankings
+          result={rankings}
+          onChoose={(id) => {
+            setIncoming(id);
+            setResult(null);
+          }}
+        />
+      )}
       {result && (
         <ComparisonResult
           result={result}
           priorities={readCategoryPriorities(managedId)}
         />
       )}
+      {result?.slot_moves && <SlotMoves moves={result.slot_moves} />}
       <ManualHandoff
         platform={team.league.platform}
         plan={plan}

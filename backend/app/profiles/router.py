@@ -13,8 +13,9 @@ from app.profiles import (
     sleeper_sync,
     yahoo_sync,
 )
+from app.profiles.comparison import replacements
 from app.profiles.comparison import service as comparison_service
-from app.profiles.comparison.schemas import AddDropComparison
+from app.profiles.comparison.schemas import AddDropComparison, ReplacementPage
 from app.profiles.historical import service as scoring_service
 from app.profiles.historical.schemas import HistoricalScoring
 from app.profiles.models import Platform, PlatformAccount
@@ -238,6 +239,32 @@ def add_drop_comparison(
         add_id,
         drop_id,
         availability_offset,
+        date_from,
+        date_to,
+    )
+
+
+@router.get("/managed-teams/{managed_id}/replacement-rankings", response_model=ReplacementPage)
+def replacement_rankings(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID,
+    drop_id: UUID,
+    availability_offset: AvailabilityOffset = 0,
+    priority: Annotated[list[str] | None, Query(max_length=30)] = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        replacements.rank,
+        session,
+        managed_id,
+        snapshot_id,
+        drop_id,
+        availability_offset,
+        priority,
         date_from,
         date_to,
     )
