@@ -420,10 +420,14 @@ def test_nba_roster_percentage_uses_combined_attempts_and_schedule(client, monke
     body = compare(client, saved, ids["incoming"], ids["outgoing"])
     pct, points = body["categories"]
     assert pct["gained"] == 60 and pct["lost"] == 50
+    assert pct["stat"] == "field_goal_pct"
+    assert pct["added_rate"] == {"value": 6, "attempts": 10}
+    assert pct["dropped_rate"] == {"value": 1, "attempts": 2}
     assert pct["roster_before"] == pytest.approx(100 * 81 / 102)
     assert pct["roster_after"] == pytest.approx(100 * 86 / 110)
     assert pct["roster_change"] < 0
     assert points["change"] == 10
+    assert points["added_rate"] == {"value": 12, "attempts": None}
     assert body["incoming"]["schedule"] == [
         {"date": upcoming.isoformat(), "opponent": "NYK", "season_type": "REG"}
     ]

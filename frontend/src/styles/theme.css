@@ -578,3 +578,17 @@ summary {
     padding: 16px;
   }
 }
+.matchup-planner {
+  margin-top: 14px;
+}
+.matchup-planner > details {
+  margin: 10px 0;
+}
+.matchup-inputs input {
+  inline-size: min(100%, 6rem);
+  margin: 3px;
+}
+.matchup-results small {
+  display: block;
+  color: var(--muted);
+}

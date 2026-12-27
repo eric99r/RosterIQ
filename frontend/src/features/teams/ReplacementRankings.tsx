@@ -1,4 +1,5 @@
 import type { Check } from "./handoff/manualPlans";
+import type { Production } from "./matchup/model";
 
 export interface SlotMove {
   player: string;
@@ -27,6 +28,9 @@ export interface Rankings {
     slot_moves: SlotMove[];
     categories: {
       key: string;
+      stat?: string | null;
+      added_rate?: Production | null;
+      dropped_rate?: Production | null;
       unit: "total" | "percent";
       change: number | null;
       roster_change: number | null;
