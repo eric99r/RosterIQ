@@ -57,9 +57,12 @@ the provider's fantasy site for manual review.
 Saved plans show the account label, team, league and season, players,
 vacated slot, eligibility, and snapshot checks. They are stored per managed
 team in the current browser. A repeated save of the same plan keeps a single
-entry. The history identifies plans tied to earlier roster snapshots. A plan
-is marked **Not submitted**. Opening the provider site records no provider
-transaction or outcome.
+entry. The history identifies plans tied to earlier roster snapshots. After
+checking the fantasy app, open the plan and record a completed, pending,
+rejected, or canceled outcome. The plan displays the last status you recorded
+and its timestamp. Choose **No outcome recorded** and **Clear outcome** to
+remove the entry. These self-reported outcomes are stored alongside the plans
+in this browser and can be updated without a provider request.
 
 The read-only history shows provider-reported activity from
 [Sleeper](sleeper-transaction-history.md), [ESPN](espn-transaction-history.md),

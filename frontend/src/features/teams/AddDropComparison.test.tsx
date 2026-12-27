@@ -196,7 +196,7 @@ function providerPage() {
   };
 }
 
-it("revalidates and keeps one unsubmitted plan per selection across reloads", async () => {
+it("revalidates once per save and records a browser-only outcome for the saved plan", async () => {
   const fetcher = vi.fn(async (path: string, options?: RequestInit) => {
     expect(options?.method).toBe("GET");
     return Response.json(
@@ -232,6 +232,22 @@ it("revalidates and keeps one unsubmitted plan per selection across reloads", as
       path.includes("/add-drop-comparison?"),
     ),
   ).toHaveLength(3);
+  const requestCount = fetcher.mock.calls.length;
+  await user.click(screen.getByText("Saved manual plans (1)"));
+  await user.click(screen.getByText(/for .* · No outcome recorded/));
+  await user.selectOptions(
+    screen.getByLabelText("Outcome in fantasy app"),
+    "pending",
+  );
+  await user.click(screen.getByRole("button", { name: "Save outcome" }));
+  expect(screen.getByText(/Pending \(self-reported\)/)).toBeVisible();
+  await user.selectOptions(
+    screen.getByLabelText("Outcome in fantasy app"),
+    "completed",
+  );
+  await user.click(screen.getByRole("button", { name: "Save outcome" }));
+  expect(screen.getByText(/Completed \(self-reported\)/)).toBeVisible();
+  expect(fetcher).toHaveBeenCalledTimes(requestCount);
   first.unmount();
 
   const another = render(
@@ -251,10 +267,13 @@ it("revalidates and keeps one unsubmitted plan per selection across reloads", as
     />,
   );
   await user.click(screen.getByText("Saved manual plans (1)"));
-  await user.click(screen.getByText(/Not submitted/));
+  await user.click(screen.getByText(/Completed \(self-reported\)/));
   expect(
     screen.getByText("Based on an earlier roster snapshot."),
   ).toBeVisible();
+  await user.selectOptions(screen.getByLabelText("Outcome in fantasy app"), "");
+  await user.click(screen.getByRole("button", { name: "Clear outcome" }));
+  expect(screen.getByText(/for .* · No outcome recorded/)).toBeVisible();
 });
 
 it("requires review again if provider status changes during the save check", async () => {
