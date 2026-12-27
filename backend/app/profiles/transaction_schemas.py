@@ -41,11 +41,18 @@ class Transaction(BaseModel):
     budget_transfers: list[BudgetMove]
 
 
-class TransactionPage(BaseModel):
+class TransactionHistory(BaseModel):
     season: int
-    week: int
     observed_at: datetime
     items: list[Transaction]
     total: int
     offset: int
     next_offset: int | None
+
+
+class TransactionPage(TransactionHistory):
+    week: int
+
+
+class RecentTransactions(TransactionHistory):
+    week: None

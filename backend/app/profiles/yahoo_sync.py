@@ -16,7 +16,8 @@ from app.profiles import roster_service, service, yahoo_auth
 from app.profiles.models import FantasyTeam, LeagueSeason, ManagedTeam, Platform
 from app.profiles.roster_schemas import ImportPreview, ImportResult
 from app.profiles.schemas import Input, Season
-from app.providers import yahoo_league
+from app.profiles.transaction_schemas import RecentTransactions
+from app.providers import yahoo_league, yahoo_transactions
 from app.providers.yahoo import YahooError
 
 router = APIRouter(prefix="/yahoo")
@@ -202,3 +203,17 @@ def read_availability(session, managed_id, status, offset):
     guid, get = yahoo_auth.client(session, data.account_id)
     yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
     return yahoo_league.availability(get, data.league_key, status, offset)
+
+
+@router.get("/managed-teams/{managed_id}/transactions", response_model=RecentTransactions)
+def transactions(managed_id: UUID, session: Database, response: Response):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(read_transactions, session, managed_id)
+
+
+def read_transactions(session, managed_id):
+    data = saved_selection(session, managed_id)
+    yahoo_league.require(data.team_key.rsplit(".t.", 1)[0] == data.league_key)
+    guid, get = yahoo_auth.client(session, data.account_id)
+    yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
+    return yahoo_transactions.history(get, data)

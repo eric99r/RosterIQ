@@ -2,7 +2,7 @@ import { useState } from "react";
 import { profileRequest } from "./profileApi";
 import { platformName } from "./teamSelection";
 
-type Provider = "espn" | "sleeper";
+type Provider = "espn" | "sleeper" | "yahoo";
 
 interface PlayerMove {
   provider_player_id: string;
@@ -34,7 +34,7 @@ interface Transaction {
 
 interface HistoryPage {
   season: number;
-  week: number;
+  week: number | null;
   observed_at: string;
   items: Transaction[];
   total: number;
@@ -99,7 +99,7 @@ function HistoryTable({
             <th scope="col">Drop</th>
             {provider === "espn" && <th scope="col">Lineup changes</th>}
             <th scope="col">
-              {provider === "espn" ? "Waiver bid" : "Picks and budget"}
+              {provider === "sleeper" ? "Picks and budget" : "Waiver bid"}
             </th>
             <th scope="col">Provider time</th>
           </tr>
@@ -180,6 +180,7 @@ export default function LeagueTransactions({
   provider: Provider;
 }) {
   const label = platformName[provider];
+  const weekly = provider !== "yahoo";
   const [week, setWeek] = useState("");
   const [page, setPage] = useState<HistoryPage | null>(null);
   const [busy, setBusy] = useState(false);
@@ -190,10 +191,12 @@ export default function LeagueTransactions({
     setPage(null);
     setError("");
     try {
-      const params = new URLSearchParams({ week, offset: String(offset) });
+      const query = weekly
+        ? `?${new URLSearchParams({ week, offset: String(offset) })}`
+        : "";
       setPage(
         await profileRequest<HistoryPage>(
-          `/${provider}/managed-teams/${managedId}/transactions?${params}`,
+          `/${provider}/managed-teams/${managedId}/transactions${query}`,
         ),
       );
     } catch (err) {
@@ -216,34 +219,38 @@ export default function LeagueTransactions({
         <h2>{label} transaction history</h2>
       </div>
       <p className="fine-print">
-        Moves reported by {label} for this roster and week.
+        {weekly
+          ? `Moves reported by ${label} for this roster and week.`
+          : "Recent completed adds, drops, and trades reported by Yahoo for this roster and season."}
       </p>
       <div className="research-filters">
-        <label>
-          Transaction week
-          <select
-            value={week}
-            disabled={busy}
-            onChange={(event) => {
-              setWeek(event.target.value);
-              setPage(null);
-              setError("");
-            }}
-          >
-            <option value="">Choose a week</option>
-            {Array.from({ length: 18 }, (_, index) => index + 1).map(
-              (value) => (
-                <option value={value} key={value}>
-                  Week {value}
-                </option>
-              ),
-            )}
-          </select>
-        </label>
+        {weekly && (
+          <label>
+            Transaction week
+            <select
+              value={week}
+              disabled={busy}
+              onChange={(event) => {
+                setWeek(event.target.value);
+                setPage(null);
+                setError("");
+              }}
+            >
+              <option value="">Choose a week</option>
+              {Array.from({ length: 18 }, (_, index) => index + 1).map(
+                (value) => (
+                  <option value={value} key={value}>
+                    Week {value}
+                  </option>
+                ),
+              )}
+            </select>
+          </label>
+        )}
         <button
           className="button"
           type="button"
-          disabled={!week || busy}
+          disabled={(weekly && !week) || busy}
           onClick={() => void load(0)}
         >
           Load transactions
@@ -254,13 +261,16 @@ export default function LeagueTransactions({
       {page && (
         <>
           <p className="fine-print">
-            {page.season} · Week {page.week} · {page.total} transactions ·
-            Checked {formatTime(page.observed_at)}
+            {page.season} · {page.week !== null && `Week ${page.week} · `}
+            {page.total} transactions · Checked {formatTime(page.observed_at)}
           </p>
           {page.items.length ? (
             <HistoryTable page={page} provider={provider} />
           ) : (
-            <p>{label} returned no transactions for this roster and week.</p>
+            <p>
+              {label} returned no transactions for this roster and{" "}
+              {weekly ? "week" : "season"}.
+            </p>
           )}
           {(page.offset > 0 || page.next_offset !== null) && (
             <div className="team-actions">

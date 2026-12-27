@@ -15,6 +15,7 @@ from app.providers import yahoo
 
 ROOT = "/api/v1/profiles/yahoo"
 FIXTURES = Path(__file__).parent / "fixtures" / "yahoo"
+TRANSACTIONS = "league/460.l.42/transactions;team_key=460.l.42.t.1;count=25"
 
 
 @pytest.fixture
@@ -35,6 +36,7 @@ def provider(monkeypatch):
         "league/460.l.42/teams/roster;date=2025-04-13": "rosters.xml",
         "league/460.l.42/players;status=FA;start=0;count=25": "available.xml",
         "league/460.l.42/players;status=W;start=0;count=25": "available.xml",
+        TRANSACTIONS: "transactions.xml",
     }
     responses = {key: (FIXTURES / name).read_bytes() for key, name in routes.items()}
     grants = []
@@ -56,6 +58,7 @@ def provider(monkeypatch):
                 {"access_token": "new-access", "refresh_token": "new-refresh", "expires_in": 3600}
             ).encode()
         assert request.headers["Authorization"] in ("Bearer fake-access", "Bearer new-access")
+        assert request.get_method() == "GET"
         return responses[request.full_url.removeprefix(yahoo.API_URL)]
 
     monkeypatch.setattr(yahoo, "read", read)
@@ -169,6 +172,55 @@ def test_discovery_snapshot_availability_and_disconnect(client, provider):
     assert client.get(ROOT + "/status").json()["connections"] == []
     assert client.get(url).json()["snapshot"]["id"] == result.json()["snapshot_id"]
     assert client.post(ROOT + f"/managed-teams/{managed}/sync").status_code == 401
+
+
+def test_recent_transactions_are_scoped_to_the_saved_yahoo_team(client, provider):
+    account_id = connected(client)
+    result = client.post(ROOT + "/sync", json=selection(account_id))
+    assert result.status_code == 200, result.text
+    managed = result.json()["managed_team_id"]
+    url = ROOT + f"/managed-teams/{managed}/transactions"
+    response = client.get(url)
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    page = response.json()
+    assert (page["season"], page["week"], page["total"], page["next_offset"]) == (
+        2024,
+        None,
+        2,
+        None,
+    )
+    trade, claim = page["items"]
+    assert trade["kind"] == "trade" and trade["status"] == "complete"
+    assert trade["adds"] == [{"provider_player_id": "104", "name": "Example Trade"}]
+    assert claim["kind"] == "waiver" and claim["waiver_bid"] == 0
+    assert claim["adds"] == [{"provider_player_id": "106", "name": "Example Claim"}]
+    assert claim["drops"] == [{"provider_player_id": "101", "name": None}]
+    assert claim["created_at"] == "2025-04-07T04:26:40Z"
+    assert all(
+        secret not in response.text
+        for secret in ("Private note", "Other Team Player", "fake-access")
+    )
+
+    responses, _ = provider
+    feed = responses[TRANSACTIONS]
+    responses[TRANSACTIONS] = feed.replace(b"<league_key>460.l.42", b"<league_key>460.l.99")
+    assert client.get(url).status_code == 502
+    responses[TRANSACTIONS] = (
+        b'<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">'
+        b"<league><league_key>460.l.42</league_key>"
+        b"<transactions count='0'/></league></fantasy_content>"
+    )
+    empty = client.get(url)
+    assert empty.status_code == 200, empty.text
+    assert empty.json()["items"] == []
+    responses["users;use_login=1/games;game_keys=460/teams"] = responses[
+        "users;use_login=1/games;game_keys=460/teams"
+    ].replace(b".t.1", b".t.7")
+    del responses[TRANSACTIONS]
+    assert client.get(url).status_code == 422
+    assert client.post(ROOT + f"/accounts/{account_id}/disconnect").status_code == 204
+    assert client.get(url).status_code == 401
 
 
 def test_refresh_rotation_and_partial_or_rate_limit_failure(client, provider, monkeypatch):

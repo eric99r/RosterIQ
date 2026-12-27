@@ -545,6 +545,10 @@ and waiver outcomes when available. ESPN also shows recorded lineup slot changes
 An ESPN team saved through public access needs to be connected through its
 managing account to load history.
 
+For a connected Yahoo NBA team, **Load transactions** shows recent completed
+adds, drops, and trades for the saved season. Yahoo limits what its recent
+feed returns. Check Yahoo for pending claims, lineup changes, or earlier moves.
+
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
 

@@ -986,7 +986,8 @@ export default function MyTeams() {
                   />
                 )}
                 {(roster.snapshot?.source === "sleeper" ||
-                  roster.snapshot?.source === "espn") && (
+                  roster.snapshot?.source === "espn" ||
+                  roster.snapshot?.source === "yahoo") && (
                   <LeagueTransactions
                     key={`${current.id}-${roster.snapshot.source}`}
                     managedId={current.id}

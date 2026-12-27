@@ -62,7 +62,8 @@ is marked **Not submitted**. Opening the provider site records no provider
 transaction or outcome.
 
 The read-only history shows provider-reported activity from
-[Sleeper](sleeper-transaction-history.md) and [ESPN](espn-transaction-history.md). Issue
+[Sleeper](sleeper-transaction-history.md), [ESPN](espn-transaction-history.md),
+and [Yahoo](yahoo-sync.md#read-endpoints). Issue
 [#27](https://github.com/eric99r/RosterIQ/issues/27) remains open for authorized
 integration writes and remaining provider history coverage. The
 [provider capability review](https://github.com/eric99r/RosterIQ/pull/59)
