@@ -539,6 +539,9 @@ schedule dates for each player's last observed professional team.
 **Save manual plan** rechecks the move and keeps a browser-local copy. Use the
 provider link to review and complete it in the fantasy app.
 
+Open a saved manual plan to record an outcome after reviewing the move in
+the fantasy app. The plan shows your recorded status and when you saved it.
+
 In **My Teams**, choose a Sleeper or signed-in ESPN team, select an NFL week,
 and click **Load transactions**. The history shows provider-reported moves
 and waiver outcomes when available. ESPN also shows recorded lineup slot changes.
