@@ -531,6 +531,9 @@ Passing `snapshot_id` ensures evidence is tied to the displayed snapshot.
 ## Add/drop comparison (MVP 4)
 
 In **My Teams**, open **Add/drop comparison** and check available players.
+For an NBA categories league, select the player to drop and click **Rank NBA
+replacements**. The list uses the priorities from **League settings** and
+shows each candidate's category impact and required slot changes.
 Choose a free agent or waiver candidate, choose a current starter or bench player,
 and compare historical contributions under the saved league rules. The result
 shows availability and roster checks, sample dates, and any imported upcoming

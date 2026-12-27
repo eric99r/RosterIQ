@@ -37,7 +37,9 @@ def athlete(session, sport, native, key):
     return str(identity.asset_id)
 
 
-def snapshot(client, *, nba, size, settings, slots, ownership="league", stale=False):
+def snapshot(
+    client, *, nba, size, settings, slots, ownership="league", stale=False, eligibility=None
+):
     platform = "yahoo" if nba else "espn"
     team = {
         "external_team_id": "1",
@@ -49,7 +51,7 @@ def snapshot(client, *, nba, size, settings, slots, ownership="league", stale=Fa
                 "slot": slot,
                 "slot_kind": kind,
                 "slot_index": 1,
-                "eligible_positions": [slot],
+                "eligible_positions": (eligibility or {}).get(key, [slot]),
             }
             for key, slot, kind in slots
         ],
@@ -304,3 +306,109 @@ def test_nba_roster_percentage_uses_combined_attempts_and_schedule(client, monke
     assert body["incoming"]["schedule"] == [
         {"date": upcoming.isoformat(), "opponent": "NYK", "season_type": "REG"}
     ]
+
+
+def test_nba_replacement_ranking_changes_with_priorities_and_checks_lineup(client, monkeypatch):
+    calls = []
+
+    def listing(_session, _platform, _managed, offset):
+        calls.append(offset)
+        return [
+            (
+                status,
+                {
+                    "items": [
+                        {"provider_player_id": key, "eligible_positions": [position]}
+                        for key, position in players
+                    ],
+                    "observed_at": datetime.now(UTC),
+                    "next_offset": None,
+                },
+            )
+            for status, players in [
+                ("available", [("guard", "PG"), ("ineligible", "SF"), ("unknown", "PG")]),
+                ("waivers", [("center", "C")]),
+            ]
+        ]
+
+    monkeypatch.setattr(research, "load_provider", listing)
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        ids = {}
+        for key, points, turnovers, made, attempts in (
+            ("outgoing", 12, 4, 5, 10),
+            ("utility_guard", 8, 2, 2, 5),
+            ("center", 8, 1, 4, 5),
+            ("guard", 19, 6, 7, 15),
+            ("ineligible", 30, 0, 12, 14),
+            ("unknown", None, None, None, None),
+        ):
+            ids[key] = athlete(session, Sport.NBA, "yahoo:nba", key)
+            if points is None:
+                continue
+            session.add(
+                NbaLog(
+                    espn_id=key,
+                    game_id="played",
+                    season=2026,
+                    season_type="REG",
+                    gameday=DAY,
+                    team="BOS",
+                    opponent="NYK",
+                    position="C" if key == "center" else "PG",
+                    did_not_play=False,
+                    stats={
+                        "points": points,
+                        "turnovers": turnovers,
+                        "field_goals_made": made,
+                        "field_goals_attempted": attempts,
+                    },
+                )
+            )
+        session.commit()
+    saved = snapshot(
+        client,
+        nba=True,
+        size=10,
+        settings={
+            "scoring_format": "categories",
+            "scoring_modifiers": [],
+            "categories": [
+                {"key": "PTS", "direction": "higher"},
+                {"key": "TO", "direction": "lower"},
+                {"key": "FG%", "direction": "higher"},
+            ],
+            "roster_slots": [
+                {"slot": "PG", "kind": "starter", "count": 1, "eligible_positions": ["PG"]},
+                {"slot": "Util", "kind": "starter", "count": 1, "eligible_positions": ["PG", "C"]},
+            ],
+        },
+        slots=[("outgoing", "PG", "starter"), ("utility_guard", "Util", "starter")],
+        eligibility={"utility_guard": ["PG", "Util"]},
+    )
+    url = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/replacement-rankings"
+    query = {"snapshot_id": saved["snapshot_id"], "drop_id": ids["outgoing"]}
+    result = client.get(url, params={**query, "priority": ["TO", "FG%"]})
+    assert result.status_code == 200, result.text
+    assert result.headers["cache-control"] == "no-store"
+    items = result.json()["items"]
+    center, guard = items[:2]
+    assert center["asset_id"] == ids["center"] and center["rank"] == 1
+    assert center["improved"] == ["TO", "FG%"]
+    assert center["availability"] == "waivers"
+    assert center["categories"][2]["roster_before"] == pytest.approx(100 * 7 / 15)
+    assert center["categories"][2]["roster_after"] == 60
+    expected_moves = [
+        {"player": "Test athlete utility_guard", "from_slot": "Util", "to_slot": "PG"},
+        {"player": "Test athlete center", "from_slot": None, "to_slot": "Util"},
+    ]
+    assert center["slot_moves"] == expected_moves
+    assert guard["worsened"] == ["TO", "FG%"]
+    by_id = {item["asset_id"]: item for item in items}
+    assert by_id[ids["ineligible"]]["rank"] is None
+    assert by_id[ids["ineligible"]]["checks"][0]["state"] == "blocked"
+    assert by_id[ids["unknown"]]["rank"] is None
+    assert by_id[ids["unknown"]]["unknown"] == ["TO", "FG%"]
+    scoring = client.get(url, params={**query, "priority": "PTS"})
+    assert scoring.json()["items"][0]["asset_id"] == ids["guard"]
+    assert calls == [0, 0]
+    assert compare(client, saved, ids["center"], ids["outgoing"])["slot_moves"] == expected_moves

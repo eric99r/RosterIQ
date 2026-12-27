@@ -46,6 +46,81 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("ranks fresh candidates for the chosen drop and selects a cross-position replacement", async () => {
+  localStorage.setItem("rosteriq.categoryPriorities.test-team", '["FG%"]');
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, options?: RequestInit) => {
+      expect(options?.method).toBe("GET");
+      if (path.includes("/research-context"))
+        return Response.json(providerPage());
+      const url = new URL(path, "http://localhost");
+      expect(url.pathname).toContain("/replacement-rankings");
+      expect(url.searchParams.get("drop_id")).toBe("drop");
+      expect(url.searchParams.getAll("priority")).toEqual(["FG%"]);
+      return Response.json({
+        provider_status: "checked",
+        observed_at: null,
+        next_offset: null,
+        priorities: ["FG%"],
+        outgoing_games: 3,
+        items: [
+          {
+            asset_id: "fresh",
+            name: "Available center",
+            availability: "waivers",
+            rank: 1,
+            games: 4,
+            from_date: "2026-11-01",
+            through_date: "2026-11-07",
+            improved: ["FG%"],
+            worsened: [],
+            unknown: [],
+            checks: [],
+            categories: [{ key: "FG%", unit: "percent", roster_change: 0.8 }],
+            slot_moves: [
+              { player: "Example guard", from_slot: "Util", to_slot: "PG" },
+              { player: "Available center", from_slot: null, to_slot: "Util" },
+            ],
+          },
+        ],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <AddDropComparison
+      team={team}
+      snapshotId="test-snapshot"
+      roster={roster}
+      categoryKeys={["FG%"]}
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Check available players" }),
+  );
+  await user.selectOptions(
+    await screen.findByLabelText("Player to drop"),
+    "drop",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Rank NBA replacements" }),
+  );
+  const region = await screen.findByRole("region", {
+    name: "NBA replacement rankings",
+  });
+  await user.click(within(region).getByText(/#1 · Available center · Waivers/));
+  expect(
+    within(region).getByText("Move Example guard from Util to PG"),
+  ).toBeVisible();
+  await user.click(
+    within(region).getByRole("button", {
+      name: "Select Available center for comparison",
+    }),
+  );
+  expect(screen.getByLabelText("Player to add")).toHaveValue("fresh");
+});
+
 it("compares verified candidates with the chosen roster slot and shows personal priorities", async () => {
   localStorage.setItem("rosteriq.categoryPriorities.test-team", '["FG%"]');
   const fetcher = vi.fn(async (path: string) =>
