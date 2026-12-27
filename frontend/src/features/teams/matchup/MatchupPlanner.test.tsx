@@ -15,6 +15,99 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("previews both remaining rosters and preserves manual values where evidence is missing", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, init: RequestInit) => {
+      const url = new URL(path, "http://localhost");
+      expect(url.pathname).toContain("/managed-teams/demo/matchup-baseline");
+      expect(init.method).toBe("GET");
+      const opponents = [
+        { id: "opp", name: "Example opponent", roster_available: true },
+      ];
+      if (!url.searchParams.has("opponent_id")) {
+        return Response.json({
+          status: "choose_opponent",
+          opponents,
+          checks: [],
+        });
+      }
+      expect(url.searchParams.get("opponent_id")).toBe("opp");
+      expect(url.searchParams.get("date_from")).toBe("2026-12-21");
+      expect(url.searchParams.get("date_to")).toBe("2026-12-27");
+      return Response.json({
+        status: "estimated",
+        opponents,
+        checks: [],
+        from_date: "2026-12-22",
+        through_date: "2026-12-27",
+        sample_from: "2026-11-19",
+        sample_through: "2026-12-18",
+        own: {
+          name: "Your team",
+          starts: 8,
+          totals: {
+            points: 40,
+            field_goal_pct: 11,
+            field_goal_pct_attempts: 20,
+          },
+          missing_categories: ["free_throw_pct"],
+        },
+        opponent: {
+          name: "Example opponent",
+          starts: 7,
+          totals: { points: 42 },
+          missing_categories: ["free_throw_pct"],
+        },
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <MatchupPlanner
+      managedId="demo"
+      snapshotId="saved"
+      dropId=""
+      pickups={[]}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Matchup start"), {
+    target: { value: "2026-12-21" },
+  });
+  fireEvent.change(screen.getByLabelText("Matchup end"), {
+    target: { value: "2026-12-27" },
+  });
+  await user.click(screen.getByText("Enter remaining production estimates"));
+  fireEvent.change(screen.getByLabelText("Remaining your team FT% attempts"), {
+    target: { value: "12" },
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Load league opponents" }),
+  );
+  await user.selectOptions(
+    await screen.findByLabelText("Opponent roster"),
+    "opp",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Preview remaining totals" }),
+  );
+  await expect(
+    await screen.findByRole("table", { name: "Estimated remaining totals" }),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Remaining your team PTS")).toHaveValue(null);
+  await user.click(
+    screen.getByRole("button", { name: "Use estimated totals" }),
+  );
+  expect(screen.getByLabelText("Remaining your team PTS")).toHaveValue(40);
+  expect(screen.getByLabelText("Remaining opponent PTS")).toHaveValue(42);
+  expect(screen.getByLabelText("Remaining your team FG% attempts")).toHaveValue(
+    20,
+  );
+  expect(screen.getByLabelText("Remaining your team FT% attempts")).toHaveValue(
+    12,
+  );
+});
+
 it("uses schedule estimates for the selected swap but keeps confirmation manual", async () => {
   vi.stubGlobal(
     "fetch",

@@ -17,8 +17,8 @@ from app.profiles.research import service as research
 PHASES = ("REG", "POST")
 
 
-def available_slot(slots, roster, candidate):
-    """Can the candidate start without reducing the number of other starts?"""
+def assigned_starters(slots, roster):
+    """Maximize eligible starts, preserving priority in roster order."""
     assigned = {}
 
     def assign(player, seen):
@@ -33,7 +33,27 @@ def available_slot(slots, roster, candidate):
 
     for player in roster:
         assign(player, set())
-    return assign(candidate, set())
+    return list(assigned.values())
+
+
+def available_slot(slots, roster, candidate):
+    """Can the candidate start without reducing the number of other starts?"""
+    return any(player is candidate for player in assigned_starters(slots, [*roster, candidate]))
+
+
+def starter_slots(settings):
+    return [
+        slot
+        for slot in settings.roster_slots or []
+        if slot.kind == "starter"
+        for _ in range(slot.count)
+    ]
+
+
+def player_teams(session, season, assets, today):
+    keys = research.statistical_keys(session, Sport.NBA, {key for key in assets if key is not None})
+    codes = latest_teams(session, season, [key for key in keys.values() if key], today)
+    return {asset: codes.get(key) for asset, key in keys.items()}
 
 
 def latest_teams(session, season, keys, today):
@@ -182,12 +202,7 @@ def estimate(
     if start > date_to:
         output.status, output.pickup_starts, output.drop_starts = "estimated", 0, 0
         return output
-    slots = [
-        slot
-        for slot in settings.roster_slots or []
-        if slot.kind == "starter"
-        for _ in range(slot.count)
-    ]
+    slots = starter_slots(settings)
     incumbents = [
         entry for entry in roster.entries if entry.id != outgoing.id and entry.slot_kind in ACTIVE
     ]
@@ -206,9 +221,7 @@ def estimate(
         return output
 
     assets = [entry.canonical_id for entry in (*incumbents, outgoing)] + [incoming.asset_id]
-    keys = research.statistical_keys(session, Sport.NBA, {key for key in assets if key is not None})
-    codes = latest_teams(session, context.season, [key for key in keys.values() if key], today)
-    teams = {asset: codes.get(key) for asset, key in keys.items()}
+    teams = player_teams(session, context.season, assets, today)
     if any(not teams.get(asset) for asset in assets):
         output.checks.append(
             Check(

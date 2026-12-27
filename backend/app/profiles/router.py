@@ -13,8 +13,9 @@ from app.profiles import (
     sleeper_sync,
     yahoo_sync,
 )
-from app.profiles.comparison import replacements, starts, trades
+from app.profiles.comparison import baseline, replacements, starts, trades
 from app.profiles.comparison import service as comparison_service
+from app.profiles.comparison.baseline_schemas import MatchupBaseline
 from app.profiles.comparison.schemas import AddDropComparison, ReplacementPage
 from app.profiles.comparison.start_schemas import StartEstimate
 from app.profiles.comparison.trade_schemas import TradePage
@@ -296,6 +297,32 @@ def start_estimate(
         availability_offset,
         date_from,
         date_to,
+        available_on,
+    )
+
+
+@router.get("/managed-teams/{managed_id}/matchup-baseline", response_model=MatchupBaseline)
+def matchup_baseline(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    snapshot_id: UUID,
+    opponent_id: UUID | None = None,
+    date_from: date | None = None,
+    date_to: date | None = None,
+    drop_id: UUID | None = None,
+    available_on: date | None = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        baseline.estimate,
+        session,
+        managed_id,
+        snapshot_id,
+        opponent_id,
+        date_from,
+        date_to,
+        drop_id,
         available_on,
     )
 

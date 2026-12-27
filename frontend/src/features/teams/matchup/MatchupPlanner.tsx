@@ -14,6 +14,7 @@ import {
 } from "./model";
 import YahooScoreboardImport from "./YahooScoreboardImport";
 import StartEstimatePanel from "./StartEstimatePanel";
+import MatchupBaselinePanel from "./MatchupBaselinePanel";
 
 interface Plan {
   mode: ScoreMode;
@@ -454,6 +455,31 @@ export default function MatchupPlanner({
       </details>
       <details>
         <summary>Enter remaining production estimates</summary>
+        {snapshotId && (
+          <MatchupBaselinePanel
+            key={`${index}/${matchup.start}/${matchup.end}/${dropId}/${starts.effectiveOn ?? ""}`}
+            managedId={managedId}
+            snapshotId={snapshotId}
+            from={matchup.start}
+            through={matchup.end}
+            dropId={dropId}
+            availableOn={starts.effectiveOn}
+            onUse={(estimates) =>
+              update({
+                remaining: [
+                  { ...matchup.remaining[0], ...estimates[0] },
+                  { ...matchup.remaining[1], ...estimates[1] },
+                ],
+                starts: Object.fromEntries(
+                  Object.entries(matchup.starts).map(([id, value]) => [
+                    id,
+                    { ...value, verified: false },
+                  ]),
+                ),
+              })
+            }
+          />
+        )}
         <p className="fine-print">
           Enter the totals you expect from remaining starts. Include the
           outgoing player in your team estimate.
@@ -599,7 +625,7 @@ export default function MatchupPlanner({
           through={matchup.end}
           offset={availabilityOffset}
           waivers={chosen.availability === "waivers"}
-          onUse={(added, dropped) =>
+          onUse={(added, dropped, effectiveOn) =>
             update({
               starts: {
                 ...matchup.starts,
@@ -607,6 +633,7 @@ export default function MatchupPlanner({
                   added: String(added),
                   dropped: String(dropped),
                   verified: false,
+                  effectiveOn,
                 },
               },
             })

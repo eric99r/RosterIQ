@@ -42,7 +42,11 @@ export default function StartEstimatePanel({
   through: string;
   offset: number;
   waivers: boolean;
-  onUse: (added: number, dropped: number) => void;
+  onUse: (
+    added: number,
+    dropped: number,
+    effectiveOn: string | undefined,
+  ) => void;
 }) {
   const [availableOn, setAvailableOn] = useState("");
   const [result, setResult] = useState<Estimate | null>(null);
@@ -170,7 +174,9 @@ export default function StartEstimatePanel({
                 <button
                   type="button"
                   className="button"
-                  onClick={() => onUse(added, dropped)}
+                  onClick={() =>
+                    onUse(added, dropped, result.effective_on ?? undefined)
+                  }
                 >
                   Use estimated starts
                 </button>

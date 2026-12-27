@@ -18,8 +18,21 @@ Separate matchups and scoring selection stay in the current browser for this
 team. Select Yahoo's category or one-win format and apply the provider
 tiebreaker to any tied matchup.
 
-Enter estimated remaining production for both teams, with the outgoing
-player included in the current-roster estimate. Compare this baseline with
+Enter estimated remaining production for both teams, or choose **Estimate
+remaining production** and select the opponent roster that matches your
+scoreboard. RosterIQ uses eligible lineup slots, the imported NBA calendar,
+and recent regular-season production. It counts starters before bench players
+when a date has limited space. A selected drop has last priority from the
+first usable swap date so the baseline agrees with the lost-start estimate.
+
+To estimate player production, use up to 30 days of available game logs
+with at least three played games per included player. A missing stat for
+any scheduled starter leaves that category unresolved. The preview shows
+expected starts, estimated counts, and shooting makes and attempts. Applying
+it fills only categories with evidence and leaves manual values for the rest.
+Same-day games are excluded. Add them manually if they are still playable.
+
+Compare this current-roster baseline with
 a ranked replacement from the current provider page or a manually entered
 swap. Each matchup has its own usable starts for the incoming and outgoing
 players. Confirm those starts after checking position eligibility, games
@@ -51,8 +64,7 @@ unresolved. The planner shows current, keep, and swap outcomes, including
 whether an estimate could swing a category or put a lead at risk.
 
 Use **Add upcoming matchup** to compare the same pickup across multiple
-date windows. Remaining production estimates are entered manually. The
-schedule estimates assume a flexible daily lineup, and the planner does not
+date windows. The schedule estimates assume a flexible daily lineup, and the planner does not
 verify the league's dated lineup or tipoff locks. Live Yahoo verification
 remains tracked in [#68](https://github.com/eric99r/RosterIQ/issues/68).
 
