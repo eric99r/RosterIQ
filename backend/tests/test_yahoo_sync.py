@@ -257,6 +257,13 @@ def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, 
         "turnovers": 0,
     }
     assert body["own"]["reported_rates"] == {"field_goal_pct": 50, "free_throw_pct": 75}
+    roster_list = client.get(
+        f"/api/v1/profiles/managed-teams/{managed}/matchup-baseline",
+        params={"snapshot_id": synced.json()["snapshot_id"]},
+    )
+    assert roster_list.status_code == 200, roster_list.text
+    assert [team["id"] for team in roster_list.json()["opponents"]] == [body["opponent_team_id"]]
+    assert body["opponent_team_id"] is not None
     assert body["opponent"]["totals"]["field_goal_pct_attempts"] == 100
     assert body["opponent"]["totals"]["free_throw_pct_attempts"] == 16
     assert body["category_results"] == {
@@ -281,8 +288,15 @@ def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, 
     assert next_week.status_code == 200, next_week.text
     assert next_week.json()["status"] == "scheduled"
     assert next_week.json()["opponent"]["name"] == "Example opponent"
+    assert next_week.json()["opponent_team_id"] == body["opponent_team_id"]
     assert next_week.json()["own"]["totals"] == {}
     assert next_week.json()["final_result"] is None
+
+    responses["league/460.l.42/scoreboard"] = feed.replace(b"460.l.42.t.2", b"460.l.42.t.9")
+    unmatched = client.get(url)
+    assert unmatched.status_code == 200, unmatched.text
+    assert unmatched.json()["opponent"]["name"] == "Example opponent"
+    assert unmatched.json()["opponent_team_id"] is None
 
     responses["league/460.l.42/scoreboard"] = feed.replace(b"460.l.42.t.2", b"460.l.99.t.2")
     assert client.get(url).status_code == 502

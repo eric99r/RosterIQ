@@ -298,6 +298,10 @@ export default function MatchupPlanner({
   const starts = pickup
     ? (matchup.starts[pickup.asset_id] ?? emptyStarts)
     : emptyStarts;
+  const opponentKey =
+    matchup.yahooOpponentId === null
+      ? "unmatched"
+      : (matchup.yahooOpponentId ?? "manual");
 
   function save(next: Plan) {
     setPlan(next);
@@ -318,7 +322,9 @@ export default function MatchupPlanner({
         i === index
           ? {
               ...item,
-              ...(datesChanged ? { starts: {} } : {}),
+              ...(datesChanged
+                ? { starts: {}, yahooOpponentId: undefined }
+                : {}),
               ...(datesChanged || changes.score ? { yahoo: undefined } : {}),
               ...changes,
             }
@@ -466,13 +472,14 @@ export default function MatchupPlanner({
         <summary>Enter remaining production estimates</summary>
         {snapshotId && (
           <MatchupBaselinePanel
-            key={`${index}/${matchup.start}/${matchup.end}/${dropId}/${starts.effectiveOn ?? ""}`}
+            key={`${index}/${matchup.start}/${matchup.end}/${dropId}/${starts.effectiveOn ?? ""}/${opponentKey}`}
             managedId={managedId}
             snapshotId={snapshotId}
             from={matchup.start}
             through={matchup.end}
             dropId={dropId}
             availableOn={starts.effectiveOn}
+            yahooOpponentId={matchup.yahooOpponentId}
             onUse={(estimates) =>
               update({
                 remaining: [

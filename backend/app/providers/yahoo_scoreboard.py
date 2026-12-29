@@ -120,7 +120,7 @@ def category_results(matchup, own, opponent):
     return outcomes
 
 
-def scoreboard(get, selection, week):
+def scoreboard(get, selection, week) -> tuple[Scoreboard, str | None]:
     league_key, team_key = selection.league_key, selection.team_key
     suffix = f";week={week}" if week is not None else ""
     root = get(f"league/{league_key}/scoreboard{suffix}")
@@ -159,7 +159,7 @@ def scoreboard(get, selection, week):
         category_results={},
     )
     if not own_matches or len(own_matches[0][1]) < 2:
-        return page
+        return page, None
 
     matchup, teams = own_matches[0]
     opponent = next(key for key in teams if key != team_key)
@@ -176,4 +176,4 @@ def scoreboard(get, selection, week):
     page.category_results = category_results(matchup, team_key, opponent)
     if page.status == "final":
         page.final_result = result(matchup, team_key, opponent)
-    return page
+    return page, opponent

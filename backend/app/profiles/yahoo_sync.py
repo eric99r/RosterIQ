@@ -234,9 +234,18 @@ def scoreboard(
 def read_scoreboard(session, managed_id, week):
     data = saved_selection(session, managed_id)
     yahoo_league.require(data.team_key.rsplit(".t.", 1)[0] == data.league_key)
-    settings = service.get_managed_team(session, managed_id).league.current_settings.settings
+    league = service.get_managed_team(session, managed_id).league
+    settings = league.current_settings.settings
     if not yahoo_scoreboard.standard_categories(settings):
         raise YahooError("Scoreboard import requires saved standard nine-category settings", 422)
     guid, get = yahoo_auth.client(session, data.account_id)
     yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
-    return yahoo_scoreboard.scoreboard(get, data, week)
+    page, opponent_key = yahoo_scoreboard.scoreboard(get, data, week)
+    if opponent_key is not None:
+        page.opponent_team_id = session.scalar(
+            select(FantasyTeam.id).where(
+                FantasyTeam.league_season_id == league.id,
+                FantasyTeam.external_team_id == opponent_key,
+            )
+        )
+    return page

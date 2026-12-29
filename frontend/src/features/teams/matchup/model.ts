@@ -59,6 +59,7 @@ export interface Matchup {
   score: [Inputs, Inputs];
   remaining: [Inputs, Inputs];
   starts: Record<string, Starts>;
+  yahooOpponentId?: string | null;
   yahoo?: YahooObservation;
 }
 

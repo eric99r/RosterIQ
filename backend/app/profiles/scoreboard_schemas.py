@@ -1,5 +1,6 @@
 from datetime import date, datetime
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel
 
@@ -20,5 +21,6 @@ class Scoreboard(BaseModel):
     ends_on: date | None = None
     own: ScoreboardTeam | None = None
     opponent: ScoreboardTeam | None = None
+    opponent_team_id: UUID | None = None
     category_results: dict[str, Literal["win", "loss", "tie"]]
     final_result: Literal["win", "loss", "tie"] | None = None

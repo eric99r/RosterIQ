@@ -19,8 +19,11 @@ team. Select Yahoo's category or one-win format and apply the provider
 tiebreaker to any tied matchup.
 
 Enter estimated remaining production for both teams, or choose **Estimate
-remaining production** and select the opponent roster that matches your
-scoreboard. RosterIQ uses eligible lineup slots, the imported NBA calendar,
+remaining production**. An imported Yahoo scoreboard selects the saved
+opponent roster by team ID, even if its name changes. For a manual matchup,
+choose the opponent from the league's saved teams. Editing scores keeps
+the linked opponent. Editing the matchup dates lets you choose a roster
+again. RosterIQ uses eligible lineup slots, the imported NBA calendar,
 and recent regular-season production. It counts starters before bench players
 when a date has limited space. A selected drop has last priority from the
 first usable swap date so the baseline agrees with the lost-start estimate.
