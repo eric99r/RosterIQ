@@ -8,6 +8,11 @@ and mode and clears remaining-start estimates. The timestamp shows when
 Yahoo was checked. The current scoreboard displays Yahoo's results when
 provided, including a reported final win, loss, or tie.
 
+For a scheduled week before its Eastern start date, choose **Add as upcoming
+matchup** to save a separate plan. Reopening a week you already saved takes
+you to that matchup. When Yahoo shows that the week has yet to begin and
+reports no scoring, the planner starts both scores at zero.
+
 Enter shooting makes and attempts for estimates. If Yahoo sends only a
 display percentage, the planner shows that percentage on the current
 scoreboard. It leaves the projection unresolved until makes and attempts

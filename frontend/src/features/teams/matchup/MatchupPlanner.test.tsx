@@ -466,3 +466,78 @@ it("plans a manual swap without provider access and keeps matchup inputs after r
     ).getByText("10 vs 10"),
   ).toBeVisible();
 });
+
+it("adds an unstarted Yahoo week without replacing the current plan or duplicating it", async () => {
+  const team = { name: "Example team", totals: {}, reported_rates: {} };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string) => {
+      expect(path).toContain("/yahoo/managed-teams/yahoo/scoreboard?week=9");
+      return Response.json({
+        week: 9,
+        mode: "one_win",
+        status: "scheduled",
+        before_start: true,
+        starts_on: "2026-12-28",
+        ends_on: "2027-01-03",
+        observed_at: "2026-12-22T20:00:00Z",
+        own: team,
+        opponent: { ...team, name: "Upcoming opponent" },
+        opponent_team_id: "saved-opponent",
+        category_results: {},
+        final_result: null,
+      });
+    }),
+  );
+  localStorage.setItem(
+    "rosteriq.nbaMatchups.v1.yahoo",
+    JSON.stringify({
+      mode: "categories",
+      matchups: [
+        {
+          ...newMatchup("Current matchup"),
+          start: "2026-12-21",
+          end: "2026-12-27",
+          score: [{ points: "55" }, { points: "60" }],
+          remaining: [{ points: "15" }, { points: "20" }],
+        },
+      ],
+    }),
+  );
+  const user = userEvent.setup();
+  render(<MatchupPlanner managedId="yahoo" dropId="" pickups={[]} yahoo />);
+  const matchup = screen.getByLabelText("Matchup");
+
+  async function previewUpcoming() {
+    await user.click(screen.getByText("Load a Yahoo scoreboard"));
+    fireEvent.change(screen.getByLabelText("Yahoo matchup week"), {
+      target: { value: "9" },
+    });
+    await user.click(
+      screen.getByRole("button", { name: "Preview Yahoo scoreboard" }),
+    );
+  }
+
+  await previewUpcoming();
+  await user.click(
+    await screen.findByRole("button", { name: "Add as upcoming matchup" }),
+  );
+  expect(matchup).toHaveValue("1");
+  expect(screen.getByLabelText("Matchup start")).toHaveValue("2026-12-28");
+  expect(screen.getByLabelText("Scoring")).toHaveValue("categories");
+  expect(screen.getByLabelText("Current your team PTS")).toHaveValue(0);
+  expect(screen.getByLabelText("Current opponent FG% attempts")).toHaveValue(0);
+
+  await user.selectOptions(matchup, "0");
+  expect(screen.getByLabelText("Current your team PTS")).toHaveValue(55);
+  expect(screen.getByLabelText("Remaining opponent PTS")).toHaveValue(20);
+  await previewUpcoming();
+  expect(
+    screen.queryByRole("button", { name: "Add as upcoming matchup" }),
+  ).toBeNull();
+  await user.click(
+    await screen.findByRole("button", { name: "Open saved matchup" }),
+  );
+  expect(matchup).toHaveValue("1");
+  expect(within(matchup).getAllByRole("option")).toHaveLength(2);
+});

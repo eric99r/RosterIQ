@@ -369,15 +369,21 @@ export default function MatchupPlanner({
         <YahooScoreboardImport
           key={index}
           managedId={managedId}
-          onApply={(mode, imported) =>
+          matchups={plan.matchups}
+          selectedIndex={index}
+          onOpen={setIndex}
+          onApply={(mode, imported, append) => {
+            if (append) setIndex(plan.matchups.length);
             save({
               ...plan,
-              mode,
-              matchups: plan.matchups.map((item, i) =>
-                i === index ? imported : item,
-              ),
-            })
-          }
+              mode: append ? plan.mode : mode,
+              matchups: append
+                ? [...plan.matchups, imported]
+                : plan.matchups.map((item, i) =>
+                    i === index ? imported : item,
+                  ),
+            });
+          }}
         />
       )}
       {matchup.yahoo && (
