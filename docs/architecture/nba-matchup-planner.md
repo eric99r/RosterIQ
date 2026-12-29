@@ -66,7 +66,13 @@ unresolved. The planner shows current, keep, and swap outcomes, including
 whether an estimate could swing a category or put a lead at risk.
 
 Use **Add upcoming matchup** to compare the same pickup across multiple
-date windows. Dates follow the NBA calendar in Eastern Time. After migrating
+date windows. Use **Compare with another pickup** to compare two ranked
+players replacing the same drop. Model and confirm each player's usable
+starts separately against the same keep-roster totals. The comparison
+counts category wins as one point and ties as half a point, using only
+categories with results for both pickups. It shows the current matchup
+and combines upcoming estimates when the compared windows do not overlap.
+Dates follow the NBA calendar in Eastern Time. After migrating
 an existing database, refresh NBA data for the season to import tipoff times
 and sync the Yahoo roster to refresh the league's lineup rules. The planner
 uses the saved roster to estimate lineup assignments. Live verification

@@ -8,11 +8,116 @@ import {
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
 import MatchupPlanner from "./MatchupPlanner";
+import { newMatchup, type Pickup } from "./model";
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it("compares a streamer with a longer-term pickup using shared category evidence", async () => {
+  const pickups: Pickup[] = [
+    {
+      asset_id: "stream",
+      name: "Streamer",
+      availability: "available",
+      categories: [],
+    },
+    {
+      asset_id: "long",
+      name: "Long-term pickup",
+      availability: "available",
+      categories: [],
+    },
+  ];
+  for (const [index, pickup] of pickups.entries()) {
+    pickup.categories.push({
+      stat: "points",
+      added_rate: { value: index === 0 ? 14 : 20, attempts: null },
+      dropped_rate: { value: 10, attempts: null },
+    });
+  }
+  const current = {
+    ...newMatchup("Current matchup"),
+    start: "2026-12-21",
+    end: "2026-12-27",
+    score: [{ points: "0" }, { points: "0" }],
+    remaining: [{ points: "20" }, { points: "25" }],
+    starts: {
+      "saved/drop/stream": { added: "2", dropped: "2", verified: true },
+      "saved/drop/long": { added: "1", dropped: "2", verified: true },
+    },
+  };
+  const next = {
+    ...current,
+    label: "Next week",
+    start: "2026-12-28",
+    end: "2027-01-03",
+    starts: {
+      "saved/drop/stream": { added: "1", dropped: "2", verified: true },
+      "saved/drop/long": { added: "2", dropped: "2", verified: true },
+    },
+  };
+  const following = {
+    ...next,
+    label: "Following week",
+    start: "2027-01-04",
+    end: "2027-01-10",
+  };
+  const incomplete = {
+    ...following,
+    label: "Unconfirmed week",
+    start: "2027-01-11",
+    end: "2027-01-17",
+    starts: { "saved/drop/stream": next.starts["saved/drop/stream"] },
+  };
+  localStorage.setItem(
+    "rosteriq.nbaMatchups.v1.demo",
+    JSON.stringify({
+      mode: "categories",
+      matchups: [current, next, following, incomplete],
+    }),
+  );
+
+  const user = userEvent.setup();
+  render(
+    <MatchupPlanner
+      managedId="demo"
+      snapshotId="saved"
+      dropId="drop"
+      pickups={pickups}
+    />,
+  );
+  await user.selectOptions(screen.getByLabelText("Pickup to model"), "stream");
+  await user.selectOptions(
+    screen.getByLabelText("Compare with another pickup"),
+    "long",
+  );
+  const comparison = screen.getByRole("region", {
+    name: "Pickup comparison across matchups",
+  });
+  expect(
+    within(comparison).getByText("Current matchup edge · Streamer by 1"),
+  ).toBeVisible();
+  expect(
+    within(comparison).getByText(
+      "Upcoming matchup edge · Long-term pickup by 2 across 2 of 3 saved upcoming matchups",
+    ),
+  ).toBeVisible();
+  expect(
+    within(comparison).getByText("Streamer by 1 · 1/9 categories"),
+  ).toBeVisible();
+  expect(
+    within(comparison).getByText("Needs shared category estimates"),
+  ).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: "Model Long-term pickup instead" }),
+  );
+  expect(screen.getByLabelText("Pickup to model")).toHaveValue("long");
+  expect(screen.getByLabelText("Compare with another pickup")).toHaveValue(
+    "stream",
+  );
 });
 
 it("previews both remaining rosters and preserves manual values where evidence is missing", async () => {
