@@ -634,6 +634,44 @@ summary {
 .comparison-results {
   scroll-margin-top: 12px;
 }
+.discovery-compare,
+.discovery-player {
+  display: flex;
+  align-items: center;
+}
+.discovery-compare {
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0 20px 14px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.discovery-compare .button,
+.comparison-league .team-actions .button {
+  min-height: 40px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.discovery-player label {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 44px;
+  margin-left: -10px;
+  cursor: pointer;
+}
+.discovery-player input {
+  width: 18px;
+  height: 18px;
+  min-height: 18px;
+  margin: 0;
+  cursor: inherit;
+  accent-color: var(--accent);
+}
+.comparison-league {
+  margin-top: 12px;
+  margin-inline: 20px;
+}
 .comparison-shortcut {
   padding: 0 20px 12px;
 }
@@ -691,6 +729,14 @@ summary {
   .comparison-options .button {
     min-height: 44px;
   }
+  .discovery-player .player-name {
+    min-width: 112px;
+    max-width: 34vw;
+  }
+  .comparison-league {
+    margin-inline: 12px;
+  }
+  .discovery-compare,
   .comparison-shortcut {
     padding-inline: 12px;
   }

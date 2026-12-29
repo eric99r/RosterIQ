@@ -95,7 +95,10 @@ The [trend evaluation protocol](docs/architecture/trend-evaluation.md) shows how
 to capture current public observations and compare trend labels against a later
 holdout.
 
-Open `http://localhost:3000/#compare` for standalone historical comparisons.
+In **Discover**, check two to four players or team defenses and use **Compare**.
+Selections survive searches, pagination and browser Back within the app. Switching
+sports or changing between players and D/ST clears them. You can also open
+`http://localhost:3000/#compare` for standalone historical comparisons.
 Choose two to four canonical athletes, source identities awaiting resolution,
 or NFL D/ST units of the same asset type. Season, phase and optional date bounds
 apply to all selections. The URL stores the stable identity keys and period.
@@ -104,6 +107,13 @@ weighted percentage components, missing-value coverage and source refresh times.
 NBA denominators include explicitly played games. NFL and D/ST denominators use
 recorded games. A source identity with no matching statistical record remains
 visible with unavailable metrics. Conflicting statistical mappings require review.
+
+For a regular-season roster preview, include a player on your team and a possible
+pickup. In Compare, choose **Use my league**, select a matching team and **Check
+provider availability**. A fresh, complete league snapshot and a confirmed free
+agent or waiver candidate on the checked provider page unlock a read-only preview
+using your league settings. Only resolved identities qualify. Sleeper supports
+ownership only. Shared links omit league, roster and preview details.
 
 NFL Trends supports **D/ST** in the existing Position filter. Compare average
 sacks and interceptions over disjoint recorded team-game windows. Rising means

@@ -8,6 +8,7 @@ import Trends from "./features/research/Trends";
 import Discovery, {
   type DiscoveryFilters,
 } from "./features/discovery/Discovery";
+import { comparisonLink } from "./features/discovery/comparisonLink";
 import Comparison from "./features/research/Comparison";
 import MyTeams from "./features/teams/MyTeams";
 
@@ -33,6 +34,12 @@ export default function App() {
         (id === "trends" && (view === "trends-nfl" || view === "trends-nba")),
     ) ?? pages[0];
   const [active, , title] = page;
+  const compareHref =
+    active === "discover" &&
+    discoveryFilters &&
+    discoveryFilters.comparison.length >= 2
+      ? comparisonLink(discoveryFilters)
+      : "#compare";
   useEffect(() => {
     const change = () => {
       setView(currentView());
@@ -87,7 +94,13 @@ export default function App() {
               <a
                 key={id}
                 aria-label={name}
-                href={id === "catalog" ? "#main" : "#" + id}
+                href={
+                  id === "catalog"
+                    ? "#main"
+                    : id === "compare"
+                      ? compareHref
+                      : "#" + id
+                }
                 aria-current={active === id ? "page" : undefined}
               >
                 <Icon name={id === "teams" ? "catalog" : id} />
