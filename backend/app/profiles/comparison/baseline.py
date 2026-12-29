@@ -6,6 +6,7 @@ from math import fsum
 
 from sqlalchemy import select
 
+from app.nba.schedule import EASTERN
 from app.players.models import Sport
 from app.profiles import roster_service, service
 from app.profiles.comparison.baseline_schemas import BaselineTeam, MatchupBaseline, MatchupOpponent
@@ -14,10 +15,11 @@ from app.profiles.comparison.production import recent_samples
 from app.profiles.comparison.schemas import Check
 from app.profiles.comparison.service import production_rate
 from app.profiles.comparison.starts import (
+    SAME_DAY_LOCKS,
     assigned_starters,
+    estimate_calendar,
     player_teams,
     starter_slots,
-    team_calendar,
 )
 from app.profiles.historical.rules import RATES, nba_metric
 from app.profiles.models import FantasyTeam
@@ -144,8 +146,9 @@ def estimate(
     if drop_id is not None and outgoing is None:
         raise service.InvalidProfile("Choose an active or bench drop from this roster")
 
-    today = datetime.now(UTC).date()
-    first = max(date_from, today + timedelta(days=1))
+    now = datetime.now(UTC)
+    today = now.astimezone(EASTERN).date()
+    first = max(date_from, today)
     if first > date_to:
         return review(output, "dates", "There are no eligible future dates in this matchup")
     assets = [entry.canonical_id for entry in (*own, *opponent)]
@@ -154,16 +157,25 @@ def estimate(
     teams = player_teams(session, managed.league.season, assets, today)
     if any(not teams.get(asset) for asset in assets):
         return review(output, "teams", "The professional team is unknown for one or more players")
-    calendar, missing = team_calendar(
-        session, managed.league.season, set(teams.values()), first, date_to
+    today_block = (
+        "Confirm per-game lineup locks before counting today's starts"
+        if locks not in SAME_DAY_LOCKS
+        else None
     )
+    calendar, missing, first, same_day = estimate_calendar(
+        session, managed.league.season, set(teams.values()), first, date_to, now, today_block
+    )
+    if same_day:
+        output.checks.append(same_day)
     if calendar is None:
+        if not missing:
+            return review(output, "dates", "There are no verified dates left in this matchup")
         return review(
             output,
             "calendar",
             f"Imported calendar does not span the matchup for {', '.join(missing)}",
         )
-    move_date = max(first, available_on or first)
+    move_date = max(first, available_on or (today + timedelta(days=1)))
     before = {day: playing for day, playing in calendar.items() if day < move_date}
     after = {day: playing for day, playing in calendar.items() if day >= move_date}
     # Match the start-estimate rule after the hypothetical move date. The drop

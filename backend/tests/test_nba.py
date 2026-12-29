@@ -1,6 +1,7 @@
 import csv
 import io
 from contextlib import contextmanager
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -285,6 +286,9 @@ def test_incomplete_snapshot_retains_previous_success(client, factory, monkeypat
 def test_schedule_and_player_corrections_preserve_identity(client, factory, monkeypatch):
     rows = observations()
     schedule = list(csv.DictReader(io.StringIO(service.fetch_schedule(2026).decode())))
+    for game in schedule:
+        game.update(time_valid="false", start_date="")
+    schedule[0].update(time_valid="true", start_date="2026-10-21T00:30Z")
     monkeypatch.setattr(service, "fetch", lambda season: snapshot(rows))
     monkeypatch.setattr(service, "fetch_schedule", lambda season: snapshot(schedule))
     service._refresh(factory, 2026)
@@ -300,6 +304,10 @@ def test_schedule_and_player_corrections_preserve_identity(client, factory, monk
     with factory() as session:
         assert session.get(NbaAthlete, "001").identity_id == identity
         assert session.get(NbaGame, "g1").status == "cancelled"
+        assert session.get(NbaGame, "g1").starts_at.replace(tzinfo=UTC) == datetime(
+            2026, 10, 21, 0, 30, tzinfo=UTC
+        )
+        assert session.get(NbaGame, "g2").starts_at is None
         assert session.scalar(select(func.count()).select_from(NbaGame)) == 3
         assert session.scalar(select(func.count()).select_from(NbaLog)) == 2
     result = client.get("/api/v1/nba/players/001/games").json()
@@ -319,6 +327,14 @@ def test_schedule_statuses_and_conflicting_completion():
         "status_type_completed": "true",
     }
     assert normalize_schedule(snapshot([row]), 2026)[0]["status"] == "cancelled"
+    for flag, tipoff in (
+        ("false", "2026-10-21T00:30Z"),
+        ("true", "2026-10-20T20:30"),
+        ("true", "2026-10-21T20:30Z"),
+        ("true", "invalid"),
+    ):
+        untimed = dict(row, time_valid=flag, start_date=tipoff)
+        assert normalize_schedule(snapshot([untimed]), 2026)[0]["starts_at"] is None
     placeholder = dict(
         row,
         home_abbreviation="TBD",

@@ -158,6 +158,7 @@ def test_discovery_snapshot_availability_and_disconnect(client, provider):
     assert roster["ownership_coverage"] == "complete_league"
     settings = roster["settings_version"]["settings"]
     assert settings["scoring_format"] == "categories"
+    assert settings["lineup_locks"]["mode"] == "game_start"
     assert settings["waivers"]["mode"] == "rolling"
     assert settings["categories"][1]["direction"] == "lower"
     assert settings["transactions"]["weekly_add_limit"]["maximum"] == 4

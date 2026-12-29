@@ -100,9 +100,9 @@ export default function MatchupBaselinePanel({
     >
       <h4>Estimate remaining production</h4>
       <p className="fine-print">
-        Choose the saved roster that matches your opponent. Estimates use future
-        dates and eligible starts, with current starters given priority. Add any
-        usable same-day production to the totals yourself.
+        Choose the saved roster that matches your opponent. Estimates give
+        current starters priority. Today's starts require verified tipoff times
+        and lineup rules.
       </p>
       {!page && (
         <button

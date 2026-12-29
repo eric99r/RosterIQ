@@ -172,7 +172,8 @@ def rule_settings(league):
         "scoring_weights": weights or None if scoring == "points" else None,
         "roster_slots": roster_slots,
         "lineup_locks": {
-            "details": details(("roster_type", "weekly_deadline", "allow_add_to_dl_extra_pos"))
+            "mode": {"date": "game_start", "week": "weekly"}.get(value(settings, "roster_type")),
+            "details": details(("roster_type", "weekly_deadline", "allow_add_to_dl_extra_pos")),
         },
         "waivers": {
             "mode": "faab"
