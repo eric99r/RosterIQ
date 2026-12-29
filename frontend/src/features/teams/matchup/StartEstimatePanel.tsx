@@ -89,8 +89,9 @@ export default function StartEstimatePanel({
     <details className="explanation">
       <summary>Estimate usable starts</summary>
       <p className="fine-print">
-        Uses the imported NBA schedule and eligible roster slots. Review the
-        estimate against your fantasy lineup before confirming it.
+        Uses the imported NBA schedule and eligible roster slots. Enter the
+        first usable date to count today's games if the pickup can start today.
+        Confirm the estimate against your fantasy lineup.
       </p>
       <div className="research-filters">
         <label>

@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import func, or_, select
 
 from app.nba.models import NbaGame, NbaLog
+from app.nba.schedule import EASTERN
 from app.players.models import Sport
 from app.profiles import roster_service, service
 from app.profiles.comparison.checks import transaction_checks
@@ -15,6 +16,7 @@ from app.profiles.comparison.start_schemas import StartDay, StartEstimate
 from app.profiles.research import service as research
 
 PHASES = ("REG", "POST")
+SAME_DAY_LOCKS = ("game_start", "none")
 
 
 def assigned_starters(slots, roster):
@@ -106,6 +108,50 @@ def team_calendar(session, season, codes, start, end):
     return by_day, []
 
 
+def same_day_games(session, season, codes, today, now):
+    games = session.execute(
+        select(NbaGame.status, NbaGame.starts_at, NbaGame.home_team, NbaGame.away_team).where(
+            NbaGame.season == season,
+            NbaGame.season_type.in_(PHASES),
+            NbaGame.gameday == today,
+            or_(NbaGame.home_team.in_(codes), NbaGame.away_team.in_(codes)),
+        )
+    ).all()
+    if not games:
+        return None, "No relevant games are recorded for today in the imported NBA calendar"
+    playing = set()
+    for status, tipoff, home, away in games:
+        if status in ("cancelled", "postponed"):
+            continue
+        if status in ("final", "in_progress"):
+            return None, "A relevant game has already started. Check today's lineup in your league"
+        if status != "scheduled" or tipoff is None:
+            return None, "Today's relevant games need verified status and tipoff times"
+        # SQLite returns the stored UTC value without its offset.
+        if (tipoff if tipoff.tzinfo else tipoff.replace(tzinfo=UTC)) <= now:
+            return None, "A relevant game has reached tipoff. Check today's lineup in your league"
+        playing.update((home, away))
+    return playing, None
+
+
+def estimate_calendar(session, season, codes, start, end, now, today_block):
+    today = now.astimezone(EASTERN).date()
+    same_day = None
+    playing_today = None
+    if start == today:
+        if today_block is None:
+            playing_today, today_block = same_day_games(session, season, codes, today, now)
+        if today_block:
+            same_day = Check(key="same_day", state="review", detail=today_block)
+            start += timedelta(days=1)
+    if start > end:
+        return None, [], start, same_day
+    calendar, missing = team_calendar(session, season, codes, start, end)
+    if calendar is not None and playing_today is not None:
+        calendar[today] = playing_today
+    return calendar, missing, start, same_day
+
+
 def start_state(player, team, playing, slots, incumbents):
     if team not in playing:
         return "off"
@@ -189,16 +235,10 @@ def estimate(
         )
         return output
 
-    today = datetime.now(UTC).date()
-    start = max(date_from, today + timedelta(days=1), available_on or date_from)
+    now = datetime.now(UTC)
+    today = now.astimezone(EASTERN).date()
+    start = max(date_from, today, available_on or date_from)
     output.effective_on = start
-    output.checks.append(
-        Check(
-            key="same_day",
-            state="review",
-            detail="Same-day games are excluded because tipoff times are unavailable",
-        )
-    )
     if start > date_to:
         output.status, output.pickup_starts, output.drop_starts = "estimated", 0, 0
         return output
@@ -231,15 +271,25 @@ def estimate(
             )
         )
         return output
-    calendar, missing = team_calendar(session, context.season, set(teams.values()), start, date_to)
+    today_block = None
+    if locks not in SAME_DAY_LOCKS:
+        today_block = "Confirm per-game lineup locks before counting today's starts"
+    elif available_on is None:
+        today_block = "Enter the first usable date to confirm the pickup can start today"
+    calendar, missing, output.effective_on, same_day = estimate_calendar(
+        session, context.season, set(teams.values()), start, date_to, now, today_block
+    )
+    if same_day:
+        output.checks.append(same_day)
     if calendar is None:
-        output.checks.append(
-            Check(
-                key="calendar",
-                state="review",
-                detail=f"Imported calendar does not span the matchup for {', '.join(missing)}",
+        if missing:
+            output.checks.append(
+                Check(
+                    key="calendar",
+                    state="review",
+                    detail=f"Imported calendar does not span the matchup for {', '.join(missing)}",
+                )
             )
-        )
         return output
 
     output.pickup_team = teams[incoming.asset_id]

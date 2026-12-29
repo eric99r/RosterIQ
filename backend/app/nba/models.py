@@ -40,6 +40,7 @@ class NbaGame(Base):
     season: Mapped[int] = mapped_column(index=True)
     season_type: Mapped[str] = mapped_column(String(4))
     gameday: Mapped[date]
+    starts_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     home_team: Mapped[str] = mapped_column(String(10))
     away_team: Mapped[str] = mapped_column(String(10))
     status: Mapped[str] = mapped_column(String(20))

@@ -30,7 +30,10 @@ with at least three played games per included player. A missing stat for
 any scheduled starter leaves that category unresolved. The preview shows
 expected starts, estimated counts, and shooting makes and attempts. Applying
 it fills only categories with evidence and leaves manual values for the rest.
-Same-day games are excluded. Add them manually if they are still playable.
+The estimate includes today's games before the first relevant tipoff when
+the saved league rules confirm per-game locks or no locks. If a relevant
+game has started or its timing is unknown, review today's actual lineup
+and enter any remaining production for today manually.
 
 Compare this current-roster baseline with
 a ranked replacement from the current provider page or a manually entered
@@ -43,11 +46,10 @@ For a ranked pickup, **Estimate usable starts** checks the saved NBA
 calendar and the starter slots available on each date. A player counts
 when there is an eligible assignment without benching an otherwise usable
 teammate. The estimate uses the last observed professional team for each
-player. It excludes same-day games because the calendar lacks tipoff times,
-and it omits games already started. For a waiver candidate, enter the first
-date the player can start if the claim clears. Both the pickup and drop
-counts begin on that date, so earlier starts by the outgoing player stay
-in the baseline.
+player. Enter the first usable date to include today's starts if the move
+can take effect today. For a waiver candidate, enter the first date the
+player can start if the claim clears. Both the pickup and drop counts begin
+on that date, so earlier starts by the outgoing player stay in the baseline.
 
 The estimate rechecks provider availability, lineup eligibility and known
 acquisition limits. Weekly or unsupported locks, missing identities, and
@@ -64,9 +66,11 @@ unresolved. The planner shows current, keep, and swap outcomes, including
 whether an estimate could swing a category or put a lead at risk.
 
 Use **Add upcoming matchup** to compare the same pickup across multiple
-date windows. The schedule estimates assume a flexible daily lineup, and the planner does not
-verify the league's dated lineup or tipoff locks. Live Yahoo verification
-remains tracked in [#68](https://github.com/eric99r/RosterIQ/issues/68).
+date windows. Dates follow the NBA calendar in Eastern Time. After migrating
+an existing database, refresh NBA data for the season to import tipoff times
+and sync the Yahoo roster to refresh the league's lineup rules. The planner
+uses the saved roster to estimate lineup assignments. Live verification
+of Yahoo's dated lineups remains tracked in [#68](https://github.com/eric99r/RosterIQ/issues/68).
 
 Yahoo authorizes the saved team's scoreboard with the existing account
 connection. The API requests the documented league scoreboard, verifies the

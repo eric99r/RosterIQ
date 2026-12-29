@@ -7,8 +7,10 @@ from app.db import get_session
 from app.identities.schemas import IdentityInput
 from app.identities.service import create_asset_for_identity, manually_link, resolve_identity
 from app.nba.models import NbaAthlete, NbaGame, NbaLog
+from app.nba.schedule import EASTERN
 from app.nfl.models import NflAthlete, NflGame, NflLog
 from app.players.models import Sport
+from app.profiles.comparison import baseline, starts
 from app.profiles.comparison.trades import roster_values
 from app.profiles.research import service as research
 
@@ -205,8 +207,22 @@ def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible
     assert stale.status_code == 409
 
 
-def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client):
-    today = datetime.now(UTC).date()
+@pytest.fixture
+def before_tipoff(monkeypatch):
+    now = datetime(2026, 12, 28, 0, 30, tzinfo=UTC)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(starts, "datetime", FixedClock)
+    monkeypatch.setattr(baseline, "datetime", FixedClock)
+    return now
+
+
+def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client, before_tipoff):
+    today = before_tipoff.astimezone(EASTERN).date()
     own, opponent, ids = [], [], {}
     with next(client.app.dependency_overrides[get_session]()) as session:
         for key, team, points, made, attempts, slot, rows in (
@@ -252,6 +268,7 @@ def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client)
                         season=2026,
                         season_type="REG",
                         gameday=today + timedelta(days=day),
+                        starts_at=before_tipoff + timedelta(days=day, hours=1),
                         home_team=home,
                         away_team=away,
                         status="scheduled",
@@ -276,7 +293,7 @@ def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client)
                 "settings": {
                     "league_size": 3,
                     "scoring_format": "categories",
-                    "lineup_locks": {"mode": "daily"},
+                    "lineup_locks": {"mode": "game_start"},
                     "categories": [
                         {"key": "PTS", "direction": "higher"},
                         {"key": "FG%", "direction": "higher"},
@@ -312,22 +329,29 @@ def test_matchup_baseline_preserves_starter_priority_until_the_swap_date(client)
     )
     keep = client.get(url, params=query)
     assert keep.status_code == 200, keep.text
-    assert keep.json()["own"]["totals"]["points"] == 20
+    assert keep.json()["own"]["totals"]["points"] == 30
     result = client.get(
         url, params={**query, "drop_id": ids["drop"], "available_on": today + timedelta(days=2)}
     )
     assert result.status_code == 200, result.text
     data = result.json()
     assert data["status"] == "estimated"
-    assert data["from_date"] == (today + timedelta(days=1)).isoformat()
-    assert data["own"]["starts"] == data["opponent"]["starts"] == 2
+    assert data["from_date"] == today.isoformat()
+    assert data["own"]["starts"] == data["opponent"]["starts"] == 3
     assert data["own"]["totals"] == {
-        "points": 30,
-        "field_goal_pct": 4,
-        "field_goal_pct_attempts": 9,
+        "points": 40,
+        "field_goal_pct": 6,
+        "field_goal_pct_attempts": 13,
     }
-    assert data["opponent"]["totals"]["field_goal_pct_attempts"] == 12
+    assert data["opponent"]["totals"]["field_goal_pct_attempts"] == 18
     assert data["own"]["missing_categories"] == ["free_throw_pct"]
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        session.get(NbaGame, "baseline-0-ORL").starts_at = before_tipoff
+        session.commit()
+    partial = client.get(url, params=query).json()
+    assert partial["from_date"] == (today + timedelta(days=1)).isoformat()
+    assert partial["own"]["totals"]["points"] == 20
+    assert any(check["key"] == "same_day" for check in partial["checks"])
     assert client.get(url, params={**query, "opponent_id": uuid4()}).status_code == 404
     incomplete = client.get(url, params={**query, "date_to": today + timedelta(days=3)})
     assert incomplete.json()["status"] == "needs_evidence"
@@ -560,9 +584,11 @@ def test_nba_roster_percentage_uses_combined_attempts_and_schedule(client, monke
     ]
 
 
-def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, monkeypatch):
+def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(
+    client, monkeypatch, before_tipoff
+):
     fake_listing(monkeypatch, "waivers", "C")
-    today = datetime.now(UTC).date()
+    today = before_tipoff.astimezone(EASTERN).date()
     with next(client.app.dependency_overrides[get_session]()) as session:
         ids = {}
         for key, team, position in (
@@ -590,6 +616,7 @@ def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, mo
             (
                 (0, "BOS", "NYK"),
                 (0, "ORL", "CLE"),
+                (0, "MIA", "PHI"),
                 (1, "BOS", "NYK"),
                 (2, "BOS", "ORL"),
                 (2, "CLE", "ATL"),
@@ -604,6 +631,7 @@ def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, mo
                     season=2026,
                     season_type="REG",
                     gameday=today + timedelta(days=day),
+                    starts_at=before_tipoff + timedelta(days=day, hours=-1 if home == "MIA" else 1),
                     home_team=home,
                     away_team=away,
                     status="scheduled",
@@ -618,7 +646,7 @@ def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, mo
         settings={
             "scoring_format": "categories",
             "categories": [{"key": "PTS", "direction": "higher"}],
-            "lineup_locks": {"mode": "daily"},
+            "lineup_locks": {"mode": "game_start"},
             "roster_slots": [
                 {"slot": "PG", "kind": "starter", "count": 1, "eligible_positions": ["PG"]},
                 {"slot": "C", "kind": "starter", "count": 1, "eligible_positions": ["C"]},
@@ -649,11 +677,24 @@ def test_nba_start_estimates_consider_date_capacity_and_waiver_timing(client, mo
     data = result.json()
     assert (data["status"], data["pickup_starts"], data["drop_starts"]) == ("estimated", 1, 1)
     assert [(day["pickup"], day["drop"]) for day in data["days"]] == [
+        ("full", "full"),
         ("off", "full"),
         ("full", "fits"),
         ("fits", "off"),
     ]
-    assert all(day["date"] != today.isoformat() for day in data["days"])
+    assert data["days"][0]["date"] == today.isoformat()
+    same_day = {**query, "date_to": today, "available_on": today}
+    assert client.get(url, params=same_day).json()["status"] == "estimated"
+    fake_listing(monkeypatch, "available", "C")
+    unconfirmed = client.get(url, params={**query, "date_to": today}).json()
+    assert unconfirmed["status"] == "needs_evidence"
+    assert unconfirmed["pickup_starts"] is None
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        session.get(NbaGame, "calendar-1").starts_at = None
+        session.commit()
+    untimed = client.get(url, params=same_day).json()
+    assert untimed["status"] == "needs_evidence"
+    assert untimed["pickup_starts"] is None
     delayed = client.get(url, params={**query, "available_on": today + timedelta(days=3)})
     assert delayed.json()["pickup_starts"] == 1
     assert delayed.json()["drop_starts"] == 0
