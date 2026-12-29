@@ -744,6 +744,12 @@ export default function MyTeams() {
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
   const current = teams?.find((team) => team.id === active);
+  const categoryKeys =
+    current?.league.sport === "NBA" &&
+    roster?.settings_version?.settings.scoring_format === "categories"
+      ? (roster.settings_version.settings.categories?.map(({ key }) => key) ??
+        [])
+      : [];
   useEffect(() => {
     if (yahooResult) {
       const url = new URL(window.location.href);
@@ -961,6 +967,21 @@ export default function MyTeams() {
               </p>
             ) : roster?.managed_team_id === current.id ? (
               <>
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => {
+                      const planner = document.getElementById(
+                        "nba-matchup-planner",
+                      );
+                      planner?.focus({ preventScroll: true });
+                      planner?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    Go to matchup planner
+                  </button>
+                )}
                 <RosterPanel team={current} roster={roster} />
                 {roster.snapshot && (
                   <HistoricalScoring
@@ -976,36 +997,18 @@ export default function MyTeams() {
                     team={current}
                     snapshotId={roster.snapshot.id}
                     roster={roster.entries}
-                    categoryKeys={
-                      current.league.sport === "NBA" &&
-                      roster.settings_version?.settings.scoring_format ===
-                        "categories"
-                        ? roster.settings_version.settings.categories?.map(
-                            ({ key }) => key,
-                          )
-                        : undefined
-                    }
+                    categoryKeys={categoryKeys}
                   />
                 )}
-                {roster.snapshot &&
-                  current.league.sport === "NBA" &&
-                  roster.settings_version?.settings.scoring_format ===
-                    "categories" &&
-                  Boolean(
-                    roster.settings_version.settings.categories?.length,
-                  ) && (
-                    <TradeSuggestions
-                      key={`trades-${current.id}-${roster.snapshot.id}`}
-                      managedId={current.id}
-                      snapshotId={roster.snapshot.id}
-                      platform={current.league.platform}
-                      categoryKeys={
-                        roster.settings_version.settings.categories?.map(
-                          ({ key }) => key,
-                        ) ?? []
-                      }
-                    />
-                  )}
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <TradeSuggestions
+                    key={`trades-${current.id}-${roster.snapshot.id}`}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    platform={current.league.platform}
+                    categoryKeys={categoryKeys}
+                  />
+                )}
                 {(roster.snapshot?.source === "yahoo" ||
                   roster.snapshot?.source === "espn") && (
                   <LeagueAvailability
