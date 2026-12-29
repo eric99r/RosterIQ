@@ -1,6 +1,12 @@
 import { useState } from "react";
 import { profileRequest } from "../profileApi";
-import type { Inputs, Matchup, ScoreMode, YahooObservation } from "./model";
+import {
+  zeroTotals,
+  type Inputs,
+  type Matchup,
+  type ScoreMode,
+  type YahooObservation,
+} from "./model";
 
 interface Team {
   name: string;
@@ -12,6 +18,7 @@ interface Scoreboard {
   week: number;
   mode: ScoreMode;
   status: "scheduled" | "in_progress" | "final" | "unknown" | "no_matchup";
+  before_start?: boolean;
   starts_on: string | null;
   ends_on: string | null;
   own: Team | null;
@@ -30,10 +37,16 @@ function inputs(totals: Team["totals"]): Inputs {
 
 export default function YahooScoreboardImport({
   managedId,
+  matchups,
+  selectedIndex,
   onApply,
+  onOpen,
 }: {
   managedId: string;
-  onApply: (mode: ScoreMode, matchup: Matchup) => void;
+  matchups: Matchup[];
+  selectedIndex: number;
+  onApply: (mode: ScoreMode, matchup: Matchup, append: boolean) => void;
+  onOpen: (index: number) => void;
 }) {
   const [week, setWeek] = useState("");
   const [preview, setPreview] = useState<Scoreboard | null>(null);
@@ -42,6 +55,26 @@ export default function YahooScoreboardImport({
   const validWeek =
     week === "" ||
     (Number.isInteger(Number(week)) && Number(week) >= 1 && Number(week) <= 60);
+  const existingIndex = preview
+    ? matchups.findIndex(
+        (matchup) =>
+          matchup.yahoo?.week === preview.week ||
+          (matchup.start === preview.starts_on &&
+            matchup.end === preview.ends_on),
+      )
+    : -1;
+  const savedElsewhere = existingIndex >= 0 && existingIndex !== selectedIndex;
+  const canAppend = preview?.before_start && existingIndex < 0;
+  const startAtZero =
+    preview?.before_start &&
+    preview.own &&
+    preview.opponent &&
+    Object.keys(preview.category_results).length === 0 &&
+    [preview.own, preview.opponent].every(({ totals, reported_rates }) =>
+      [...Object.values(totals), ...Object.values(reported_rates)].every(
+        (value) => value === 0,
+      ),
+    );
 
   async function load() {
     setBusy(true);
@@ -65,7 +98,7 @@ export default function YahooScoreboardImport({
     }
   }
 
-  function apply() {
+  function apply(append: boolean) {
     if (
       !preview?.own ||
       !preview.opponent ||
@@ -73,11 +106,13 @@ export default function YahooScoreboardImport({
       !preview.ends_on
     )
       return;
-    onApply(preview.mode, {
+    const matchup: Matchup = {
       label: `Week ${preview.week} vs ${preview.opponent.name}`,
       start: preview.starts_on,
       end: preview.ends_on,
-      score: [inputs(preview.own.totals), inputs(preview.opponent.totals)],
+      score: startAtZero
+        ? [zeroTotals(), zeroTotals()]
+        : [inputs(preview.own.totals), inputs(preview.opponent.totals)],
       remaining: [{}, {}],
       starts: {},
       yahooOpponentId: preview.opponent_team_id ?? null,
@@ -91,7 +126,8 @@ export default function YahooScoreboardImport({
         category_results: preview.category_results,
         final_result: preview.final_result,
       },
-    });
+    };
+    onApply(preview.mode, matchup, append);
     setPreview(null);
   }
 
@@ -136,13 +172,42 @@ export default function YahooScoreboardImport({
             Week {preview.week} · {preview.own.name} vs {preview.opponent.name}
           </p>
           <p className="fine-print">
-            {preview.starts_on} through {preview.ends_on} · Applying this
-            scoreboard replaces the selected matchup’s inputs and clears
-            remaining-start estimates.
+            {preview.starts_on} through {preview.ends_on}
+            {startAtZero && " · Both scores start at zero"}
           </p>
-          <button type="button" className="button" onClick={apply}>
-            Use Yahoo scoreboard
-          </button>
+          {savedElsewhere ? (
+            <button
+              type="button"
+              className="button"
+              onClick={() => onOpen(existingIndex)}
+            >
+              Open saved matchup
+            </button>
+          ) : (
+            <>
+              <div className="research-filters">
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => apply(false)}
+                >
+                  Use Yahoo scoreboard
+                </button>
+                {canAppend && (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => apply(true)}
+                  >
+                    Add as upcoming matchup
+                  </button>
+                )}
+              </div>
+              <p className="fine-print">
+                Using the scoreboard on this matchup replaces its saved inputs.
+              </p>
+            </>
+          )}
         </>
       )}
     </details>

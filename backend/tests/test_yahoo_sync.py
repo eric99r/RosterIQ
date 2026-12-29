@@ -12,7 +12,7 @@ from app.core.config import Settings
 from app.db import get_session
 from app.profiles import yahoo_auth
 from app.profiles.yahoo_models import YahooAuthorization, YahooConnection
-from app.providers import yahoo
+from app.providers import yahoo, yahoo_scoreboard
 
 ROOT = "/api/v1/profiles/yahoo"
 FIXTURES = Path(__file__).parent / "fixtures" / "yahoo"
@@ -228,7 +228,9 @@ def test_recent_transactions_are_scoped_to_the_saved_yahoo_team(client, provider
     assert client.get(url).status_code == 401
 
 
-def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, provider):
+def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(
+    client, provider, monkeypatch
+):
     account_id = connected(client)
     responses, _ = provider
     settings_path = "league/460.l.42/settings"
@@ -249,6 +251,7 @@ def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, 
     assert current.headers["cache-control"] == "no-store"
     body = current.json()
     assert (body["week"], body["mode"], body["status"]) == (8, "one_win", "final")
+    assert body["before_start"] is False
     assert (body["starts_on"], body["ends_on"]) == ("2024-12-09", "2024-12-15")
     assert body["own"]["totals"] == {
         "field_goal_pct": 50,
@@ -278,19 +281,34 @@ def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(client, 
     assert client.get(url, params={"week": 9}).status_code == 502
 
     feed = responses["league/460.l.42/scoreboard"]
-    scheduled = feed.replace(b"<week>8</week>", b"<week>9</week>").replace(
-        b"<status>postevent</status>", b"<status>preevent</status>"
+    scheduled = (
+        feed.replace(b"<week>8</week>", b"<week>9</week>")
+        .replace(b"<status>postevent</status>", b"<status>preevent</status>")
+        .replace(b"2024-12-09", b"2024-12-16")
+        .replace(b"2024-12-15", b"2024-12-22")
     )
     responses["league/460.l.42/scoreboard;week=9"] = re.sub(
         rb"<(team_stats|stat_winners)>.*?</\1>", b"", scheduled, flags=re.DOTALL
     )
+
+    now = datetime(2024, 12, 16, 2, tzinfo=UTC)
+
+    class FixedClock(datetime):
+        @classmethod
+        def now(cls, tz=None):
+            return now.astimezone(tz)
+
+    monkeypatch.setattr(yahoo_scoreboard, "datetime", FixedClock)
     next_week = client.get(url, params={"week": 9})
     assert next_week.status_code == 200, next_week.text
     assert next_week.json()["status"] == "scheduled"
+    assert next_week.json()["before_start"] is True
     assert next_week.json()["opponent"]["name"] == "Example opponent"
     assert next_week.json()["opponent_team_id"] == body["opponent_team_id"]
     assert next_week.json()["own"]["totals"] == {}
     assert next_week.json()["final_result"] is None
+    now = datetime(2024, 12, 16, 5, tzinfo=UTC)
+    assert client.get(url, params={"week": 9}).json()["before_start"] is False
 
     responses["league/460.l.42/scoreboard"] = feed.replace(b"460.l.42.t.2", b"460.l.42.t.9")
     unmatched = client.get(url)

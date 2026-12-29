@@ -3,6 +3,7 @@
 import re
 from datetime import UTC, date, datetime
 
+from app.nba.schedule import EASTERN
 from app.profiles.historical.rules import YAHOO_NBA, nba_metric
 from app.profiles.scoreboard_schemas import Scoreboard, ScoreboardTeam
 from app.providers.yahoo import YahooError
@@ -171,6 +172,9 @@ def scoreboard(get, selection, week) -> tuple[Scoreboard, str | None]:
     require(start <= end)
     page.starts_on, page.ends_on = start, end
     page.status = PHASES.get(value(matchup, "status"), "unknown")
+    page.before_start = (
+        page.status == "scheduled" and start > page.observed_at.astimezone(EASTERN).date()
+    )
     page.own = scoreboard_team(teams[team_key], displayed)
     page.opponent = scoreboard_team(teams[opponent], displayed)
     page.category_results = category_results(matchup, team_key, opponent)

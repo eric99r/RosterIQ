@@ -17,6 +17,7 @@ class Scoreboard(BaseModel):
     observed_at: datetime
     mode: Literal["categories", "one_win"]
     status: Literal["scheduled", "in_progress", "final", "unknown", "no_matchup"]
+    before_start: bool = False
     starts_on: date | None = None
     ends_on: date | None = None
     own: ScoreboardTeam | None = None
