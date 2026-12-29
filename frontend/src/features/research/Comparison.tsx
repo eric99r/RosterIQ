@@ -311,8 +311,23 @@ export default function Comparison() {
             />
           </label>
         </div>
+        {ids.length >= 2 && result && (
+          <div className="comparison-shortcut">
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => {
+                const table = document.getElementById("comparison-results");
+                table?.focus({ preventScroll: true });
+                table?.scrollIntoView({ block: "start" });
+              }}
+            >
+              View comparison ({ids.length})
+            </button>
+          </div>
+        )}
         <div className="table-scroll">
-          <table className="research-table">
+          <table className="research-table comparison-options">
             <caption>Matching selections</caption>
             <thead>
               <tr>
@@ -325,7 +340,13 @@ export default function Comparison() {
             <tbody>
               {candidates?.items.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
+                  <td>
+                    {c.name}
+                    <small className="candidate-detail">
+                      {c.team ?? "Unknown"} · {c.position ?? "Unknown"} ·{" "}
+                      {c.resolution}
+                    </small>
+                  </td>
                   <td>
                     {c.team ?? "Unknown"} / {c.position ?? "Unknown"}
                   </td>
@@ -445,8 +466,17 @@ function ComparisonTable({ result }: { result: Result }) {
         . Coverage shows games with the metric / selected games. Percentages use
         combined makes and attempts. Missing values display as —.
       </p>
-      <div className="table-scroll">
-        <table className="research-table">
+      <div
+        id="comparison-results"
+        className="table-scroll comparison-results"
+        role="region"
+        aria-label="Comparison results"
+        tabIndex={0}
+      >
+        <table
+          className="research-table"
+          style={{ minWidth: `${7 + result.items.length * 6.5}rem` }}
+        >
           <caption>Side-by-side statistics</caption>
           <thead>
             <tr>

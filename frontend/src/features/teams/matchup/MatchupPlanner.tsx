@@ -114,18 +114,26 @@ function StatGrid({
               };
               return (
                 <td key={who}>
-                  <StatInput
-                    label={`${prefix} ${who} ${label}${rate ? " makes" : ""}`}
-                    value={input[key]}
-                    onChange={(value) => change(key, value)}
-                  />
-                  {rate && (
-                    <StatInput
-                      label={`${prefix} ${who} ${label} attempts`}
-                      value={input[`${key}_attempts`]}
-                      onChange={(value) => change(`${key}_attempts`, value)}
-                    />
-                  )}
+                  <div className="matchup-values">
+                    <label>
+                      {rate && <span>Makes</span>}
+                      <StatInput
+                        label={`${prefix} ${who} ${label}${rate ? " makes" : ""}`}
+                        value={input[key]}
+                        onChange={(value) => change(key, value)}
+                      />
+                    </label>
+                    {rate && (
+                      <label>
+                        <span>Attempts</span>
+                        <StatInput
+                          label={`${prefix} ${who} ${label} attempts`}
+                          value={input[`${key}_attempts`]}
+                          onChange={(value) => change(`${key}_attempts`, value)}
+                        />
+                      </label>
+                    )}
+                  </div>
                 </td>
               );
             })}
@@ -358,6 +366,8 @@ export default function MatchupPlanner({
 
   return (
     <section
+      id="nba-matchup-planner"
+      tabIndex={-1}
       className="explanation matchup-planner"
       aria-label="NBA matchup planner"
     >

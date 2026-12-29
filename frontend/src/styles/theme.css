@@ -584,9 +584,163 @@ summary {
 .matchup-planner > details {
   margin: 10px 0;
 }
+.matchup-inputs {
+  table-layout: fixed;
+  white-space: normal;
+}
+.matchup-inputs th:first-child {
+  width: 6.5rem;
+}
+.matchup-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.matchup-values label {
+  display: grid;
+  gap: 3px;
+  flex: 1 1 5rem;
+  max-width: 8rem;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
 .matchup-inputs input {
-  inline-size: min(100%, 6rem);
-  margin: 3px;
+  width: 100%;
+  min-height: 38px;
+  border: 1px solid #425b77;
+  border-radius: 7px;
+  padding: 6px;
+  color: var(--ink);
+  background: var(--surface);
+  font-size: 14px;
+}
+.matchup-planner .fine-print {
+  background: transparent;
+  border: 0;
+}
+.matchup-planner .research-filters label:has(input[type="checkbox"]) {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+}
+.matchup-planner input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  min-height: 20px;
+  flex-shrink: 0;
+}
+.matchup-planner,
+.comparison-results {
+  scroll-margin-top: 12px;
+}
+.comparison-shortcut {
+  padding: 0 20px 12px;
+}
+.candidate-detail {
+  display: none;
+}
+.comparison-results,
+.table-scroll:has(> .leaders, > .discovery-table) {
+  max-height: 72dvh;
+  scroll-padding-top: 5rem;
+}
+.comparison-results thead,
+:is(.leaders, .discovery-table) thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.comparison-results table {
+  table-layout: fixed;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.comparison-results :is(td, th):not(:first-child) {
+  text-align: right;
+}
+.comparison-results th:first-child {
+  width: min(34%, 17rem);
+}
+.leaders th:has(button) {
+  padding-block: 0;
+}
+.leaders th button {
+  min-height: 40px;
+  min-width: 32px;
+  width: 100%;
+}
+.leaders th[aria-sort="none"] button {
+  text-decoration: underline dotted #7286a4;
+  text-underline-offset: 4px;
+}
+@media (max-width: 680px) {
+  summary,
+  .page-heading .trend-entry {
+    min-height: 40px;
+    padding-block: 10px;
+  }
+  .settings-priorities label {
+    min-height: 40px;
+  }
+  .settings-priorities input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+  .leaders th button,
+  .comparison-options .button {
+    min-height: 44px;
+  }
+  .comparison-shortcut {
+    padding-inline: 12px;
+  }
+  .comparison-options :is(th, td):is(:nth-child(2), :nth-child(3)) {
+    display: none;
+  }
+  .comparison-options td:first-child {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding-left: 12px;
+  }
+  .comparison-options :is(td, th):last-child {
+    text-align: right;
+    width: 1%;
+    padding-right: 12px;
+  }
+  .candidate-detail {
+    display: block;
+    color: var(--muted);
+    margin-top: 3px;
+  }
+  .comparison-results :is(th, td) {
+    padding: 8px 6px;
+  }
+  .comparison-results th:first-child {
+    width: 6.5rem;
+  }
+  .matchup-planner .research-filters {
+    padding-inline: 0;
+  }
+  .matchup-planner > .research-filters > :is(label, button) {
+    grid-column: 1 / -1;
+  }
+  .matchup-planner caption {
+    white-space: normal;
+    padding-inline: 4px;
+  }
+  .matchup-inputs :is(th, td) {
+    padding: 6px 4px;
+  }
+  .matchup-inputs th:first-child {
+    width: 4.6rem;
+  }
+  .matchup-values label {
+    max-width: none;
+  }
+  .matchup-inputs input {
+    min-height: 42px;
+    font-size: 16px;
+  }
 }
 .matchup-results small {
   display: block;

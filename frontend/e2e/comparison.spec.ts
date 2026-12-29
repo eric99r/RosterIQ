@@ -42,6 +42,23 @@ test("compare imported defenses and reopen the shared URL", async ({
     table.getByRole("rowheader", { name: "sacks", exact: true }),
   ).toBeVisible();
   expect(page.url()).toBe(link);
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.getByRole("button", { name: "View comparison (2)" }).click();
+  const results = page.getByRole("region", { name: "Comparison results" });
+  await expect(results).toBeFocused();
+  const columns = await results.evaluate((container) => {
+    const headers = Array.from(container.querySelectorAll("thead th"));
+    return headers.map((header) => header.getBoundingClientRect().width);
+  });
+  expect(columns).toHaveLength(3);
+  expect(columns[0]).toBeLessThanOrEqual(110);
+  expect(Math.min(...columns.slice(1))).toBeGreaterThanOrEqual(90);
+  await results.evaluate((container) => {
+    container.scrollTop = container.scrollHeight;
+  });
+  await expect(
+    table.getByRole("columnheader", { name: "Metric" }),
+  ).toBeInViewport();
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
