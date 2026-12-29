@@ -13,6 +13,7 @@ import {
   type ScoreMode,
 } from "./model";
 import YahooScoreboardImport from "./YahooScoreboardImport";
+import YahooLineupPanel from "./YahooLineupPanel";
 import StartEstimatePanel from "./StartEstimatePanel";
 import MatchupBaselinePanel from "./MatchupBaselinePanel";
 import PickupComparison from "./PickupComparison";
@@ -635,6 +636,14 @@ export default function MatchupPlanner({
           {pickup.availability === "manual" ? "your entered" : "observed"}{" "}
           per-game production and assume the pickup goes through.
         </p>
+      )}
+      {yahoo && (
+        <YahooLineupPanel
+          key={`${index}/${matchup.start}/${matchup.end}`}
+          managedId={managedId}
+          from={matchup.start}
+          through={matchup.end}
+        />
       )}
       {pickup && chosen && snapshotId && dropId && (
         <StartEstimatePanel
