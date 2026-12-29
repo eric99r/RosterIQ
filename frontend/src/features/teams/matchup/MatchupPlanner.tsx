@@ -15,6 +15,7 @@ import {
 import YahooScoreboardImport from "./YahooScoreboardImport";
 import StartEstimatePanel from "./StartEstimatePanel";
 import MatchupBaselinePanel from "./MatchupBaselinePanel";
+import PickupComparison from "./PickupComparison";
 
 interface Plan {
   mode: ScoreMode;
@@ -274,18 +275,26 @@ export default function MatchupPlanner({
   const [plan, setPlan] = useState(() => readPlan(storageKey));
   const [index, setIndex] = useState(0);
   const [candidate, setCandidate] = useState("");
+  const [alternative, setAlternative] = useState("");
   const [saveError, setSaveError] = useState(false);
   const matchup = plan.matchups[index];
   const chosen = pickups.find((pickup) => pickup.asset_id === candidate);
+  const alternatives = pickups.filter(
+    (item) => item.asset_id !== chosen?.asset_id,
+  );
+  const other = alternatives.find((item) => item.asset_id === alternative);
+  const scopedPickup = (item: Pickup) => ({
+    ...item,
+    asset_id: `${snapshotId ?? ""}/${dropId}/${item.asset_id}`,
+  });
   const pickup =
     candidate === "manual"
       ? manualPickup(plan.manualName, plan.manualRates)
       : chosen
-        ? {
-            ...chosen,
-            asset_id: `${snapshotId ?? ""}/${dropId}/${chosen.asset_id}`,
-          }
+        ? scopedPickup(chosen)
         : undefined;
+  const comparison =
+    chosen && other && dropId ? scopedPickup(other) : undefined;
   const starts = pickup
     ? (matchup.starts[pickup.asset_id] ?? emptyStarts)
     : emptyStarts;
@@ -641,7 +650,44 @@ export default function MatchupPlanner({
         />
       )}
       <Results matchup={matchup} pickup={pickup} mode={plan.mode} />
-      {pickup && plan.matchups.length > 1 && (
+      {chosen && dropId && alternatives.length > 0 && (
+        <div className="research-filters">
+          <label>
+            Compare with another pickup
+            <select
+              value={other?.asset_id ?? ""}
+              onChange={(event) => setAlternative(event.target.value)}
+            >
+              <option value="">Choose a pickup</option>
+              {alternatives.map((item) => (
+                <option key={item.asset_id} value={item.asset_id}>
+                  {item.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {comparison && (
+            <button
+              className="button"
+              type="button"
+              onClick={() => {
+                setCandidate(alternative);
+                setAlternative(chosen.asset_id);
+              }}
+            >
+              Model {comparison.name} instead
+            </button>
+          )}
+        </div>
+      )}
+      {pickup && comparison && (
+        <PickupComparison
+          matchups={plan.matchups}
+          first={pickup}
+          second={comparison}
+        />
+      )}
+      {pickup && !comparison && plan.matchups.length > 1 && (
         <div className="table-scroll">
           <table className="research-table">
             <caption>Same pickup across saved matchups</caption>

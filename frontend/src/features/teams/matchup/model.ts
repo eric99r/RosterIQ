@@ -184,17 +184,22 @@ function replace(
   };
 }
 
-export function evaluateMatchup(matchup: Matchup, pickup: Pickup | undefined) {
+export function confirmedStarts(matchup: Matchup, pickup: Pickup | undefined) {
   const starts = pickup ? matchup.starts[pickup.asset_id] : undefined;
   const addStarts = starts?.verified ? playableStarts(starts.added) : null;
   const dropStarts = starts?.verified ? playableStarts(starts.dropped) : null;
   const days =
     (Date.parse(matchup.end) - Date.parse(matchup.start)) / 86_400_000 + 1;
-  const canCompare =
-    addStarts !== null &&
+  return addStarts !== null &&
     dropStarts !== null &&
     addStarts <= days &&
-    dropStarts <= days;
+    dropStarts <= days
+    ? { addStarts, dropStarts }
+    : null;
+}
+
+export function evaluateMatchup(matchup: Matchup, pickup: Pickup | undefined) {
+  const starts = confirmedStarts(matchup, pickup);
   return categories.map((category) => {
     const current = readTotals(matchup.score[0], category);
     const opponent = readTotals(matchup.score[1], category);
@@ -208,11 +213,17 @@ export function evaluateMatchup(matchup: Matchup, pickup: Pickup | undefined) {
     const change = pickup?.categories.find(
       (entry) => entry.stat === category.key,
     );
-    const withPickup = canCompare
+    const withPickup = starts
       ? rate(
           project(
             current,
-            replace(remaining, change, category, addStarts, dropStarts),
+            replace(
+              remaining,
+              change,
+              category,
+              starts.addStarts,
+              starts.dropStarts,
+            ),
             category,
           ),
           category,
@@ -245,4 +256,29 @@ export function record(results: Result[]) {
     (counts, item) => ({ ...counts, [item]: counts[item] + 1 }),
     { win: 0, loss: 0, tie: 0, unknown: 0 },
   );
+}
+
+const categoryPoints = { loss: 0, tie: 0.5, win: 1 };
+
+export function comparePickups(
+  matchup: Matchup,
+  first: Pickup,
+  second: Pickup,
+) {
+  const firstResults = evaluateMatchup(matchup, first);
+  const secondResults = evaluateMatchup(matchup, second);
+  const firstEdges: string[] = [];
+  const secondEdges: string[] = [];
+  let shared = 0;
+  let difference = 0;
+  for (const [index, { category, swap }] of firstResults.entries()) {
+    const other = secondResults[index].swap;
+    if (swap === "unknown" || other === "unknown") continue;
+    shared += 1;
+    const delta = categoryPoints[swap] - categoryPoints[other];
+    difference += delta;
+    if (delta > 0) firstEdges.push(category.label);
+    if (delta < 0) secondEdges.push(category.label);
+  }
+  return { firstEdges, secondEdges, shared, difference };
 }
