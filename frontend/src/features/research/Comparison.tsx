@@ -1,5 +1,8 @@
 import { DateRange } from "../../shared/PlayerFilters";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SelectedMovePreview } from "../teams/AddDropComparison";
+import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
+import { useLeagueResearch } from "./league/useLeagueResearch";
 import {
   advancedEvidence,
   advancedValue,
@@ -37,6 +40,7 @@ interface Summary {
 }
 interface Entry {
   selection: string;
+  resolved_selection: string;
   name: string;
   identity_status: string;
   reason: string | null;
@@ -72,6 +76,7 @@ function initialParams() {
 
 export default function Comparison() {
   const [initial] = useState(initialParams);
+  const focusResults = useRef(initial.get("focus") === "results");
   const [sport, setSport] = useState<Sport>(
     initial.get("sport") === "NBA" ? "NBA" : "NFL",
   );
@@ -184,6 +189,15 @@ export default function Comparison() {
     }
     return () => controller.abort();
   }, [search, season, ids.length, invalid, retry]);
+
+  useEffect(() => {
+    if (!focusResults.current || !result || (!candidates && !searchError))
+      return;
+    focusResults.current = false;
+    const overview = document.getElementById("comparison-overview");
+    overview?.focus({ preventScroll: true });
+    overview?.scrollIntoView({ block: "start" });
+  }, [result, candidates, searchError]);
 
   function changeSport(value: Sport) {
     setSport(value);
@@ -434,13 +448,55 @@ export default function Comparison() {
       ) : ids.length > 0 && !result && !invalid && !statusError ? (
         <p role="status">Loading comparison…</p>
       ) : (
-        result && <ComparisonTable result={result} />
+        result && (
+          <ComparisonTable
+            key={search}
+            result={result}
+            sport={sport}
+            season={Number(season)}
+            phase={phase}
+            from={from}
+            through={through}
+          />
+        )
       )}
     </section>
   );
 }
 
-function ComparisonTable({ result }: { result: Result }) {
+function ComparisonTable({
+  result,
+  sport,
+  season,
+  phase,
+  from,
+  through,
+}: {
+  result: Result;
+  sport: Sport;
+  season: number;
+  phase: string;
+  from: string;
+  through: string;
+}) {
+  const league = useLeagueResearch(sport, season);
+  const { context, team } = league;
+  const selections = result.items.map((row) => {
+    const id = row.resolved_selection.startsWith("athlete:")
+      ? row.resolved_selection.slice("athlete:".length)
+      : null;
+    return { row, badge: league.asset(id) };
+  });
+  const pickups = [];
+  const roster = [];
+  for (const { row, badge } of selections) {
+    if (!badge?.evidence) continue;
+    const choice = { id: badge.evidence.asset_id, name: row.name };
+    if (badge.status === "owned" && badge.evidence.on_my_team)
+      roster.push(choice);
+    if (badge.status === "available" || badge.status === "waivers")
+      pickups.push(choice);
+  }
   const rates = Object.keys(result.items[0]?.summary.rates ?? {});
   const advanced = [
     ...new Set(
@@ -457,10 +513,46 @@ function ComparisonTable({ result }: { result: Result }) {
     ),
   ];
   return (
-    <section className="catalog" aria-label="Historical comparison">
+    <section
+      className="catalog"
+      id="comparison-overview"
+      tabIndex={-1}
+      aria-label="Historical comparison"
+    >
       <div className="catalog-title">
         <h2>Historical comparison</h2>
       </div>
+      {result.items.length >= 2 && (
+        <div className="comparison-league">
+          <LeagueControls league={league} />
+          {context?.provider_status === "unchecked" && phase === "REG" && (
+            <p className="fine-print">
+              Check availability to preview a swap between a roster player and a
+              pickup. Only resolved selections can be matched to your league.
+            </p>
+          )}
+          {team &&
+            context?.snapshot_id &&
+            context.freshness === "fresh" &&
+            context.coverage === "complete_league" &&
+            context.provider_status === "checked" &&
+            (phase === "REG" ? (
+              <SelectedMovePreview
+                managedId={team.id}
+                snapshotId={context.snapshot_id}
+                offset={league.scan?.offset ?? 0}
+                pickups={pickups}
+                roster={roster}
+                from={from}
+                through={through}
+              />
+            ) : (
+              <p className="fine-print">
+                Select regular season to preview a roster move.
+              </p>
+            ))}
+        </div>
+      )}
       <p className="coverage-note">
         Each metric shows total and per-game average across {result.denominator}
         . Coverage shows games with the metric / selected games. Percentages use
@@ -491,6 +583,16 @@ function ComparisonTable({ result }: { result: Result }) {
             </tr>
           </thead>
           <tbody>
+            {context && result.items.length >= 2 && (
+              <tr>
+                <th scope="row">League status</th>
+                {selections.map(({ row, badge }) => (
+                  <td key={row.selection}>
+                    <LeagueBadge badge={badge} />
+                  </td>
+                ))}
+              </tr>
+            )}
             <tr>
               <th scope="row">Games</th>
               {result.items.map((row) => (
@@ -612,8 +714,7 @@ function ComparisonTable({ result }: { result: Result }) {
         </table>
       </div>
       <p className="fine-print">
-        Historical values use the latest corrected source snapshot. Current
-        fantasy league availability and projections are unavailable.
+        Historical values use the latest corrected source snapshot.
       </p>
     </section>
   );

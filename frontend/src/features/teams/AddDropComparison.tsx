@@ -125,9 +125,11 @@ function SampleCard({ side, sample }: { side: string; sample: Sample }) {
 function ComparisonResult({
   result,
   priorities,
+  title = "Historical comparison",
 }: {
   result: Result;
   priorities: string[];
+  title?: string;
 }) {
   const { incoming, outgoing } = result;
   return (
@@ -154,7 +156,7 @@ function ComparisonResult({
       </ul>
       {incoming && outgoing && (
         <>
-          <h3>Historical comparison</h3>
+          <h3>{title}</h3>
           <p className="fine-print">
             Regular-season games in the selected window. Complete any move in
             your fantasy provider.
@@ -265,6 +267,101 @@ function ComparisonResult({
         </>
       )}
     </>
+  );
+}
+
+interface PreviewContext {
+  managedId: string;
+  snapshotId: string;
+  offset: number;
+  from: string;
+  through: string;
+}
+
+function requestPreview(
+  { managedId, snapshotId, offset, from, through }: PreviewContext,
+  incoming: string,
+  outgoing: string,
+) {
+  const params = new URLSearchParams({
+    snapshot_id: snapshotId,
+    add_id: incoming,
+    drop_id: outgoing,
+    availability_offset: String(offset),
+  });
+  if (from) params.set("date_from", from);
+  if (through) params.set("date_to", through);
+  return profileRequest<Result>(
+    `/managed-teams/${managedId}/add-drop-comparison?${params}`,
+  );
+}
+
+type Choice = { id: string; name: string };
+
+export function SelectedMovePreview({
+  pickups,
+  roster,
+  ...context
+}: PreviewContext & { pickups: Choice[]; roster: Choice[] }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [result, setResult] = useState<Result | null>(null);
+
+  async function preview(add: Choice, drop: Choice) {
+    setBusy(true);
+    setError("");
+    setResult(null);
+    try {
+      setResult(await requestPreview(context, add.id, drop.id));
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Could not preview this move.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (!pickups.length || !roster.length) {
+    return (
+      <p className="fine-print">
+        To preview a move, compare someone on your roster with a free agent or
+        waiver candidate on the checked provider page.
+      </p>
+    );
+  }
+  return (
+    <section aria-label="Roster impact">
+      <h3>Preview a roster move</h3>
+      <p className="fine-print">
+        Uses your league settings and selected dates. Your roster stays
+        unchanged.
+      </p>
+      <div className="team-actions">
+        {pickups.flatMap((add) =>
+          roster.map((drop) => (
+            <button
+              className="button"
+              key={add.id + drop.id}
+              disabled={busy}
+              onClick={() => void preview(add, drop)}
+            >
+              Preview adding {add.name} and dropping {drop.name}
+            </button>
+          )),
+        )}
+      </div>
+      {busy && <p role="status">Checking league evidence…</p>}
+      {error && <p role="alert">{error}</p>}
+      {result && (
+        <ComparisonResult
+          result={result}
+          title="Historical roster impact"
+          priorities={readCategoryPriorities(context.managedId)}
+        />
+      )}
+      {result?.slot_moves && <SlotMoves moves={result.slot_moves} />}
+    </section>
   );
 }
 
@@ -386,17 +483,11 @@ export default function AddDropComparison({
     setError("");
     setNotice("");
     if (!save) setResult(null);
-    const params = new URLSearchParams({
-      snapshot_id: snapshotId,
-      add_id: incoming,
-      drop_id: outgoing,
-      availability_offset: String(offset),
-    });
-    if (from) params.set("date_from", from);
-    if (through) params.set("date_to", through);
     try {
-      const refreshed = await profileRequest<Result>(
-        `${root}/add-drop-comparison?${params}`,
+      const refreshed = await requestPreview(
+        { managedId, snapshotId, offset, from, through },
+        incoming,
+        outgoing,
       );
       setResult(refreshed);
       if (save) {

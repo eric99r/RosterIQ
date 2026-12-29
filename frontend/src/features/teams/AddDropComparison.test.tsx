@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import AddDropComparison from "./AddDropComparison";
+import AddDropComparison, { SelectedMovePreview } from "./AddDropComparison";
 import type { Managed } from "./teamSelection";
 
 const team: Managed = {
@@ -245,6 +245,62 @@ const validMove = {
   },
   categories: [],
 };
+
+it("previews a selected pair with roster percentages and clears it on a failed recheck", async () => {
+  localStorage.setItem("rosteriq.categoryPriorities.test-team", '["FG%"]');
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...validMove,
+        categories: [
+          {
+            key: "FG%",
+            direction: "higher",
+            unit: "percent",
+            gained: 60,
+            lost: 50,
+            change: null,
+            roster_before: 48,
+            roster_after: 48.6,
+            roster_change: 0.6,
+          },
+        ],
+        slot_moves: [{ player: "Test center", from_slot: null, to_slot: "C" }],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ detail: "Roster changed" }, { status: 409 }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const user = userEvent.setup();
+  render(
+    <SelectedMovePreview
+      managedId={team.id}
+      snapshotId="demo"
+      offset={0}
+      from=""
+      through="2026-11-12"
+      roster={[{ id: "drop", name: "Test roster center" }]}
+      pickups={[
+        { id: "add", name: "Test center" },
+        { id: "other", name: "Other player" },
+      ]}
+    />,
+  );
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(
+    screen.getByRole("button", { name: /Preview adding Test center/ }),
+  );
+  expect(await screen.findByText("0.6 pp")).toBeVisible();
+  expect(screen.getByText("Personal priority")).toBeVisible();
+  expect(screen.getByText("Place Test center at C")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: /Preview adding Other player/ }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Roster changed");
+  expect(screen.queryByText("0.6 pp")).toBeNull();
+});
 
 async function selectMove() {
   const user = userEvent.setup();
