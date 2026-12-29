@@ -16,6 +16,7 @@ interface Scoreboard {
   ends_on: string | null;
   own: Team | null;
   opponent: Team | null;
+  opponent_team_id?: string | null;
   observed_at: string;
   category_results: YahooObservation["category_results"];
   final_result: YahooObservation["final_result"];
@@ -79,6 +80,7 @@ export default function YahooScoreboardImport({
       score: [inputs(preview.own.totals), inputs(preview.opponent.totals)],
       remaining: [{}, {}],
       starts: {},
+      yahooOpponentId: preview.opponent_team_id ?? null,
       yahoo: {
         week: preview.week,
         observed_at: preview.observed_at,

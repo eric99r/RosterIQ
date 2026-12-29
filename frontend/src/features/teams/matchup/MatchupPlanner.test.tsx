@@ -284,10 +284,35 @@ it("uses schedule estimates for the selected swap but keeps confirmation manual"
   ).not.toBeChecked();
 });
 
-it("previews authorized Yahoo week data and only applies it on confirmation", async () => {
+it("previews Yahoo week data and uses the matched roster even after a score edit", async () => {
   const get = vi.fn(async (path: string, init: RequestInit) => {
-    expect(path).toContain("/yahoo/managed-teams/yahoo/scoreboard?week=8");
     expect(init.method).toBe("GET");
+    const url = new URL(path, "http://localhost");
+    if (url.pathname.endsWith("/matchup-baseline")) {
+      expect(url.searchParams.get("snapshot_id")).toBe("saved");
+      const opponents = [
+        { id: "other", name: "Renamed Team", roster_available: true },
+        { id: "yahoo-opponent", name: "Renamed Team", roster_available: true },
+      ];
+      if (!url.searchParams.has("opponent_id")) {
+        return Response.json({
+          status: "choose_opponent",
+          opponents,
+          checks: [],
+        });
+      }
+      expect(url.searchParams.get("opponent_id")).toBe("yahoo-opponent");
+      expect(url.searchParams.get("date_from")).toBe("2024-12-09");
+      expect(url.searchParams.get("date_to")).toBe("2024-12-15");
+      return Response.json({
+        status: "estimated",
+        opponents,
+        checks: [],
+        own: { name: "My NBA team", starts: 0, totals: { points: 0 } },
+        opponent: { name: "Renamed Team", starts: 0, totals: { points: 0 } },
+      });
+    }
+    expect(path).toContain("/yahoo/managed-teams/yahoo/scoreboard?week=8");
     return Response.json({
       week: 8,
       mode: "one_win",
@@ -310,6 +335,7 @@ it("previews authorized Yahoo week data and only applies it on confirmation", as
         totals: { points: 121, turnovers: 0 },
         reported_rates: { free_throw_pct: 87.5 },
       },
+      opponent_team_id: "yahoo-opponent",
       category_results: {
         points: "win",
         turnovers: "tie",
@@ -320,7 +346,15 @@ it("previews authorized Yahoo week data and only applies it on confirmation", as
   });
   vi.stubGlobal("fetch", get);
   const user = userEvent.setup();
-  render(<MatchupPlanner managedId="yahoo" dropId="" pickups={[]} yahoo />);
+  render(
+    <MatchupPlanner
+      managedId="yahoo"
+      snapshotId="saved"
+      dropId=""
+      pickups={[]}
+      yahoo
+    />,
+  );
   fireEvent.change(screen.getByLabelText("Matchup start"), {
     target: { value: "2024-12-01" },
   });
@@ -361,6 +395,29 @@ it("previews authorized Yahoo week data and only applies it on confirmation", as
   expect(within(scores).getByText("139 vs 121")).toBeVisible();
   expect(screen.queryByText("Yahoo final result win")).toBeNull();
   expect(get).toHaveBeenCalledTimes(1);
+
+  await user.click(screen.getByText("Enter remaining production estimates"));
+  await user.click(
+    screen.getByRole("button", { name: "Load saved Yahoo opponent" }),
+  );
+  expect(
+    await screen.findByText("Matched Yahoo opponent · Renamed Team"),
+  ).toBeVisible();
+  expect(screen.queryByLabelText("Opponent roster")).toBeNull();
+  await user.click(
+    screen.getByRole("button", { name: "Preview remaining totals" }),
+  );
+  expect(
+    await screen.findByRole("table", { name: "Estimated remaining totals" }),
+  ).toBeVisible();
+
+  fireEvent.change(screen.getByLabelText("Matchup end"), {
+    target: { value: "2024-12-16" },
+  });
+  await user.click(
+    screen.getByRole("button", { name: "Load league opponents" }),
+  );
+  expect(await screen.findByLabelText("Opponent roster")).toHaveValue("");
 });
 
 it("plans a manual swap without provider access and keeps matchup inputs after reload", async () => {

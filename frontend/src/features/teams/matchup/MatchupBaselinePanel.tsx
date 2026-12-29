@@ -46,6 +46,7 @@ export default function MatchupBaselinePanel({
   through,
   dropId,
   availableOn,
+  yahooOpponentId,
   onUse,
 }: {
   managedId: string;
@@ -54,13 +55,16 @@ export default function MatchupBaselinePanel({
   through: string;
   dropId: string;
   availableOn?: string;
+  yahooOpponentId?: string | null;
   onUse: (estimates: [Inputs, Inputs]) => void;
 }) {
   const [page, setPage] = useState<Baseline | null>(null);
   const [opponentId, setOpponentId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const selected = page?.opponents.find(({ id }) => id === opponentId);
+  const selected = page?.opponents.find(
+    ({ id }) => id === (yahooOpponentId ?? opponentId),
+  );
 
   async function read(id = "") {
     setBusy(true);
@@ -100,9 +104,8 @@ export default function MatchupBaselinePanel({
     >
       <h4>Estimate remaining production</h4>
       <p className="fine-print">
-        Choose the saved roster that matches your opponent. Estimates give
-        current starters priority. Today's starts require verified tipoff times
-        and lineup rules.
+        Estimates give current starters priority. Today's starts require
+        verified tipoff times and lineup rules.
       </p>
       {!page && (
         <button
@@ -111,35 +114,51 @@ export default function MatchupBaselinePanel({
           disabled={busy}
           onClick={() => void read()}
         >
-          Load league opponents
+          {yahooOpponentId
+            ? "Load saved Yahoo opponent"
+            : "Load league opponents"}
         </button>
       )}
       {page && (
         <div className="research-filters">
-          <label>
-            Opponent roster
-            <select
-              value={opponentId}
-              disabled={busy}
-              onChange={(event) => {
-                setOpponentId(event.target.value);
-                setPage({ ...page, own: null, opponent: null, checks: [] });
-                setError("");
-              }}
-            >
-              <option value="">Choose opponent</option>
-              {page.opponents.map((team) => (
-                <option
-                  value={team.id}
-                  key={team.id}
-                  disabled={!team.roster_available}
-                >
-                  {team.name}
-                  {team.roster_available ? "" : " · No saved roster"}
-                </option>
-              ))}
-            </select>
-          </label>
+          {yahooOpponentId ? (
+            <p>
+              {selected?.roster_available
+                ? `Matched Yahoo opponent · ${selected.name}`
+                : "Sync the league to load the Yahoo opponent's roster."}
+            </p>
+          ) : (
+            <label>
+              Opponent roster
+              <select
+                value={opponentId}
+                disabled={busy}
+                onChange={(event) => {
+                  setOpponentId(event.target.value);
+                  setPage({ ...page, own: null, opponent: null, checks: [] });
+                  setError("");
+                }}
+              >
+                <option value="">Choose opponent</option>
+                {page.opponents.map((team) => (
+                  <option
+                    value={team.id}
+                    key={team.id}
+                    disabled={!team.roster_available}
+                  >
+                    {team.name}
+                    {team.roster_available ? "" : " · No saved roster"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
+          {yahooOpponentId === null && (
+            <p>
+              Choose the scoreboard opponent's roster or sync and reload the
+              scoreboard.
+            </p>
+          )}
           <button
             className="button"
             type="button"
@@ -150,7 +169,9 @@ export default function MatchupBaselinePanel({
               !through ||
               from > through
             }
-            onClick={() => void read(opponentId)}
+            onClick={() => {
+              if (selected?.roster_available) void read(selected.id);
+            }}
           >
             Preview remaining totals
           </button>
