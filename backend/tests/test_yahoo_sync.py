@@ -228,6 +228,55 @@ def test_recent_transactions_are_scoped_to_the_saved_yahoo_team(client, provider
     assert client.get(url).status_code == 401
 
 
+def test_dated_lineup_checks_team_and_date_without_replacing_current_snapshot(client, provider):
+    account_id = connected(client)
+    responses, _ = provider
+    synced = client.post(ROOT + "/sync", json=selection(account_id))
+    assert synced.status_code == 200, synced.text
+    managed = synced.json()["managed_team_id"]
+    path = "team/460.l.42.t.1/roster;date=2025-04-12"
+    roster_feed = (FIXTURES / "rosters.xml").read_bytes()
+    team = re.search(rb"<team>.*?</team>", roster_feed, flags=re.DOTALL).group()
+    root = b'<fantasy_content xmlns="http://fantasysports.yahooapis.com/fantasy/v2/base.rng">'
+    feed = root + team + b"</fantasy_content>"
+    matching = feed.replace(b"2025-04-13", b"2025-04-12")
+    responses[path] = matching
+    url = ROOT + f"/managed-teams/{managed}/lineup"
+    query = {"lineup_date": "2025-04-12"}
+
+    preview = client.get(url, params=query)
+    assert preview.status_code == 200, preview.text
+    assert preview.headers["cache-control"] == "no-store"
+    assert preview.json()["lineup_date"] == query["lineup_date"]
+    assert preview.json()["team_name"] == "Example Team"
+    assert [(entry["slot"], entry["slot_kind"]) for entry in preview.json()["entries"]] == [
+        ("PG", "starter"),
+        ("Util", "starter"),
+        ("IL+", "injured"),
+        ("BN", "bench"),
+    ]
+    assert "fake-access" not in preview.text
+    roster = client.get(f"/api/v1/profiles/managed-teams/{managed}/roster").json()
+    assert roster["snapshot"]["id"] == synced.json()["snapshot_id"]
+    assert roster["snapshot"]["roster_date"] == "2025-04-13"
+
+    responses[path] = feed
+    assert client.get(url, params=query).status_code == 502
+    responses[path] = matching.replace(b"460.l.42.t.1", b"460.l.42.t.2")
+    assert client.get(url, params=query).status_code == 502
+    responses[path] = re.sub(
+        rb"(<selected_position>\s*<coverage_type>date</coverage_type>\s*<date>)2025-04-12",
+        rb"\g<1>2025-04-11",
+        matching,
+        count=1,
+    )
+    assert client.get(url, params=query).status_code == 502
+    assert client.get(url, params={"lineup_date": "2025-10-01"}).status_code == 422
+
+    assert client.post(ROOT + f"/accounts/{account_id}/disconnect").status_code == 204
+    assert client.get(url, params=query).status_code == 401
+
+
 def test_scoreboard_preserves_raw_shots_provider_results_and_exact_week(
     client, provider, monkeypatch
 ):

@@ -65,6 +65,12 @@ calendar gaps leave the start estimate unresolved. Review the displayed
 checks, then use the estimate to fill the editable counts. Confirm the
 starts in the planner after checking the actual lineup and waiver rules.
 
+Open **Check Yahoo lineup by date** to view your connected team's assigned
+starting, bench, and injury slots for a matchup date. The preview shows
+when Yahoo was checked and leaves the saved roster and planner inputs
+untouched. Use the displayed assignments when reviewing your starts, then
+confirm game and lock status in the fantasy app.
+
 The swap subtracts the outgoing player's estimated remaining production
 and adds the incoming player's observed or manually entered per-game
 production times usable starts. Already earned statistics stay intact.

@@ -16,6 +16,64 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+it("loads a Yahoo lineup for the selected date without changing the matchup", async () => {
+  const get = vi.fn(async (path: string, init: RequestInit) => {
+    expect(path).toContain(
+      "/yahoo/managed-teams/demo/lineup?lineup_date=2026-12-23",
+    );
+    expect(init.method).toBe("GET");
+    return Response.json({
+      lineup_date: "2026-12-23",
+      observed_at: "2026-12-22T20:00:00Z",
+      team_name: "Example Team",
+      entries: [
+        {
+          provider_player_id: "1",
+          name: "Example Guard",
+          slot: "PG",
+          slot_kind: "starter",
+        },
+        {
+          provider_player_id: "2",
+          name: "Example Center",
+          slot: "BN",
+          slot_kind: "bench",
+        },
+      ],
+    });
+  });
+  vi.stubGlobal("fetch", get);
+  const user = userEvent.setup();
+  render(<MatchupPlanner managedId="demo" dropId="" pickups={[]} yahoo />);
+  fireEvent.change(screen.getByLabelText("Matchup start"), {
+    target: { value: "2026-12-21" },
+  });
+  fireEvent.change(screen.getByLabelText("Matchup end"), {
+    target: { value: "2026-12-27" },
+  });
+  await user.click(screen.getByText("Check Yahoo lineup by date"));
+  const dateInput = screen.getByLabelText("Yahoo lineup date");
+  expect(dateInput).toHaveValue("2026-12-21");
+  fireEvent.change(dateInput, { target: { value: "2026-12-28" } });
+  const load = screen.getByRole("button", { name: "Load Yahoo lineup" });
+  expect(load).toBeDisabled();
+  fireEvent.change(dateInput, { target: { value: "2026-12-23" } });
+  await user.click(load);
+  const lineup = await screen.findByRole("table", {
+    name: "Example Team · 2026-12-23",
+  });
+  expect(
+    within(lineup).getByRole("row", { name: /Example Guard.*Starting slot/ }),
+  ).toBeVisible();
+  expect(
+    within(lineup).getByRole("row", { name: /Example Center.*Bench/ }),
+  ).toBeVisible();
+  expect(screen.getByLabelText("Matchup start")).toHaveValue("2026-12-21");
+  fireEvent.change(dateInput, { target: { value: "2026-12-24" } });
+  expect(lineup).not.toBeInTheDocument();
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
 it("compares a streamer with a longer-term pickup using shared category evidence", async () => {
   const pickups: Pickup[] = [
     {

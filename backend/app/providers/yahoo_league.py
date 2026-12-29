@@ -6,6 +6,7 @@ from datetime import UTC, date, datetime
 
 from pydantic import ValidationError
 
+from app.profiles.lineup_schemas import DatedLineup, DatedLineupEntry
 from app.profiles.roster_schemas import RosterImport
 from app.providers.yahoo import YahooError
 
@@ -209,14 +210,51 @@ def player_metadata(player, game_key):
     }
 
 
-def normalize_team(team, league_key, roster_date):
+def team_roster(team, league_key, roster_date):
     key = required(team, "team_key")
     require(re.fullmatch(TEAM_KEY, key) and key.rsplit(".t.", 1)[0] == league_key)
     roster = team.find("roster")
     require(roster is not None and value(roster, "coverage_type") == "date")
     date_text = required(roster, "date")
-    observed_date = date.fromisoformat(date_text)
+    try:
+        observed_date = date.fromisoformat(date_text)
+    except ValueError:
+        raise YahooError("Yahoo returned an invalid roster date") from None
     require(roster_date is None or observed_date == roster_date)
+    return key, roster, observed_date
+
+
+def dated_lineup(get, league_key, team_key, lineup_date):
+    root = get(f"team/{team_key}/roster;date={lineup_date.isoformat()}")
+    team = root.find("team")
+    require(team is not None)
+    key, roster, observed_date = team_roster(team, league_key, lineup_date)
+    require(key == team_key)
+    entries = []
+    for player in collection(roster, "players", "player"):
+        metadata = player_metadata(player, league_key.split(".")[0])
+        require(value(player, "selected_position/coverage_type") in (None, "date"))
+        require(value(player, "selected_position/date") in (None, lineup_date.isoformat()))
+        slot = value(player, "selected_position/position")
+        entries.append(
+            DatedLineupEntry(
+                provider_player_id=metadata["provider_player_id"],
+                name=metadata["name"],
+                slot=slot,
+                slot_kind="starter" if slot in SLOT_ELIGIBILITY else KINDS.get(slot, "other"),
+            )
+        )
+    require(len({entry.provider_player_id for entry in entries}) == len(entries))
+    return DatedLineup(
+        lineup_date=observed_date,
+        observed_at=datetime.now(UTC),
+        team_name=required(team, "name"),
+        entries=entries,
+    )
+
+
+def normalize_team(team, league_key, roster_date):
+    key, roster, observed_date = team_roster(team, league_key, roster_date)
     entries = []
     indices = Counter()
     for player in collection(roster, "players", "player"):

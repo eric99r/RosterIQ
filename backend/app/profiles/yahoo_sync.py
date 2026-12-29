@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.dependencies import Database
 from app.players.models import Sport
 from app.profiles import roster_service, service, yahoo_auth
+from app.profiles.lineup_schemas import DatedLineup
 from app.profiles.models import FantasyTeam, LeagueSeason, ManagedTeam, Platform
 from app.profiles.roster_schemas import ImportPreview, ImportResult
 from app.profiles.schemas import Input, Season
@@ -218,6 +219,22 @@ def read_transactions(session, managed_id):
     guid, get = yahoo_auth.client(session, data.account_id)
     yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
     return yahoo_transactions.history(get, data)
+
+
+@router.get("/managed-teams/{managed_id}/lineup", response_model=DatedLineup)
+def lineup(managed_id: UUID, session: Database, response: Response, lineup_date: date):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(read_lineup, session, managed_id, lineup_date)
+
+
+def read_lineup(session, managed_id, lineup_date):
+    data = saved_selection(session, managed_id)
+    yahoo_league.require(data.team_key.rsplit(".t.", 1)[0] == data.league_key)
+    if not date(data.season, 7, 1) <= lineup_date < date(data.season + 1, 7, 1):
+        raise service.InvalidProfile("Choose a lineup date within the saved NBA season")
+    guid, get = yahoo_auth.client(session, data.account_id)
+    yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
+    return yahoo_league.dated_lineup(get, data.league_key, data.team_key, lineup_date)
 
 
 @router.get("/managed-teams/{managed_id}/scoreboard", response_model=Scoreboard)
