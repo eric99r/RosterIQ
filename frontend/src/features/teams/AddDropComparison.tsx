@@ -10,6 +10,7 @@ import {
 } from "./handoff/manualPlans";
 import MatchupPlanner from "./matchup/MatchupPlanner";
 import { profileRequest } from "./profileApi";
+import { rosterFit } from "./rosterFit";
 import ReplacementRankings, {
   SlotMoves,
   type Rankings,
@@ -132,8 +133,22 @@ function ComparisonResult({
   title?: string;
 }) {
   const { incoming, outgoing } = result;
+  const fit =
+    incoming && outgoing
+      ? rosterFit({ ...result, incoming, outgoing }, priorities)
+      : null;
   return (
     <>
+      {fit && (
+        <section className="roster-fit" aria-label="Historical team fit">
+          <small>Historical team fit</small>
+          <strong>{fit.title}</strong>
+          <p>{fit.reason}</p>
+          {result.checks.some((check) => check.state === "review") && (
+            <p>Review the league checks below before making a move.</p>
+          )}
+        </section>
+      )}
       <p className="fine-print">
         {result.season} · Settings v{result.settings_version} ·{" "}
         {result.league_size

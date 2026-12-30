@@ -293,6 +293,9 @@ it("previews a selected pair with roster percentages and clears it on a failed r
     screen.getByRole("button", { name: /Preview adding Test center/ }),
   );
   expect(await screen.findByText("0.6 pp")).toBeVisible();
+  expect(
+    screen.getByRole("region", { name: "Historical team fit" }),
+  ).toHaveTextContent("Better fit for your priorities · Test center");
   expect(screen.getByText("Personal priority")).toBeVisible();
   expect(screen.getByText("Place Test center at C")).toBeVisible();
   await user.click(
@@ -300,6 +303,9 @@ it("previews a selected pair with roster percentages and clears it on a failed r
   );
   expect(await screen.findByRole("alert")).toHaveTextContent("Roster changed");
   expect(screen.queryByText("0.6 pp")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Historical team fit" }),
+  ).toBeNull();
 });
 
 async function selectMove() {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { SelectedMovePreview } from "../teams/AddDropComparison";
 import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
 import { useLeagueResearch } from "./league/useLeagueResearch";
+import { comparisonLeaders, type Basis } from "./comparisonLeaders";
 import {
   advancedEvidence,
   advancedValue,
@@ -76,6 +77,9 @@ function initialParams() {
 
 export default function Comparison() {
   const [initial] = useState(initialParams);
+  const [basis, setBasis] = useState<Basis>(
+    initial.get("basis") === "totals" ? "stats" : "averages",
+  );
   const focusResults = useRef(initial.get("focus") === "results");
   const [sport, setSport] = useState<Sport>(
     initial.get("sport") === "NBA" ? "NBA" : "NFL",
@@ -173,11 +177,15 @@ export default function Comparison() {
   }, [sport, assetType, query, searchOffset, retry]);
 
   useEffect(() => {
+    setCopyMessage("");
+    const suffix = basis === "stats" ? "&basis=totals" : "";
+    window.history.replaceState(null, "", `#compare?${search}${suffix}`);
+  }, [search, basis]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setResult(null);
     setError(false);
-    setCopyMessage("");
-    window.history.replaceState(null, "", `#compare?${search}`);
     if (ids.length && season && !invalid) {
       getJson<Result>(`/api/v1/comparison?${search}`, controller.signal)
         .then((data) => {
@@ -333,7 +341,9 @@ export default function Comparison() {
               onClick={() => {
                 const table = document.getElementById("comparison-results");
                 table?.focus({ preventScroll: true });
-                table?.scrollIntoView({ block: "start" });
+                document
+                  .getElementById("stat-leaders")
+                  ?.scrollIntoView({ block: "start" });
               }}
             >
               View comparison ({ids.length})
@@ -452,6 +462,8 @@ export default function Comparison() {
           <ComparisonTable
             key={search}
             result={result}
+            basis={basis}
+            onBasis={setBasis}
             sport={sport}
             season={Number(season)}
             phase={phase}
@@ -466,6 +478,8 @@ export default function Comparison() {
 
 function ComparisonTable({
   result,
+  basis,
+  onBasis,
   sport,
   season,
   phase,
@@ -473,6 +487,8 @@ function ComparisonTable({
   through,
 }: {
   result: Result;
+  basis: Basis;
+  onBasis: (basis: Basis) => void;
   sport: Sport;
   season: number;
   phase: string;
@@ -498,6 +514,18 @@ function ComparisonTable({
       pickups.push(choice);
   }
   const rates = Object.keys(result.items[0]?.summary.rates ?? {});
+  const { byMetric, byPlayer } = comparisonLeaders(
+    result.items.map((row) => row.summary),
+    basis,
+  );
+  function lead(key: string, index: number) {
+    const best = byMetric.get(key);
+    return best?.includes(index)
+      ? best.length > 1
+        ? "Tied lead"
+        : "Leads"
+      : undefined;
+  }
   const advanced = [
     ...new Set(
       result.items.flatMap((item) =>
@@ -553,9 +581,60 @@ function ComparisonTable({
             ))}
         </div>
       )}
-      <p className="coverage-note">
-        Each metric shows total and per-game average across {result.denominator}
-        . Coverage shows games with the metric / selected games. Percentages use
+      {result.items.length >= 2 && (
+        <section
+          id="stat-leaders"
+          className="comparison-leaders"
+          aria-label="Stat leaders"
+        >
+          <div className="leader-heading">
+            <h3>
+              {sport === "NBA" ? "Nine-category leaders" : "Stat leaders"}
+            </h3>
+            <div role="group" aria-label="Compare by">
+              <button
+                className="button"
+                aria-pressed={basis === "averages"}
+                onClick={() => onBasis("averages")}
+              >
+                Per game
+              </button>
+              <button
+                className="button"
+                aria-pressed={basis === "stats"}
+                onClick={() => onBasis("stats")}
+              >
+                Totals
+              </button>
+            </div>
+          </div>
+          <div aria-live="polite">
+            {byMetric.size ? (
+              result.items.map((row, i) => (
+                <div key={row.selection} className="leader-line">
+                  <strong>{row.name}</strong>
+                  <span>{byPlayer[i].join(" · ") || "No leads"}</span>
+                </div>
+              ))
+            ) : (
+              <p>
+                No clear leads. Stats are tied or missing for one or more
+                selections.
+              </p>
+            )}
+          </div>
+          <p>
+            {sport === "NBA"
+              ? "Fewer turnovers are better."
+              : result.metrics.includes("sacks")
+                ? "Fewer scoreboard points against are better."
+                : "Fewer interceptions thrown and lost fumbles are better."}{" "}
+            Only stats available for everyone can lead.
+          </p>
+        </section>
+      )}
+      <p className="fine-print">
+        Coverage shows games with data / {result.denominator}. Percentages use
         combined makes and attempts. Missing values display as —.
       </p>
       <div
@@ -608,46 +687,46 @@ function ComparisonTable({
                 </td>
               ))}
             </tr>
-            <tr>
-              <th scope="row">Source / refresh</th>
-              {result.items.map((row) => (
-                <td key={row.selection}>
-                  {row.reason ?? row.source_status?.source ?? "Unknown"}
-                  <br />
-                  {row.source_status?.freshness ?? "Unknown"}
-                  <br />
-                  {row.source_status?.last_successful_run?.ended_at
-                    ? new Date(
-                        row.source_status.last_successful_run.ended_at,
-                      ).toLocaleString()
-                    : "Refresh time unknown"}
-                </td>
-              ))}
-            </tr>
             {result.metrics.map((key) => (
               <tr key={key}>
                 <th scope="row">{metricLabel(key)}</th>
-                {result.items.map((row) => (
-                  <td key={row.selection}>
-                    <strong>{number(row.summary.stats[key])}</strong>
-                    <br />
-                    <small>{number(row.summary.averages[key])} / game</small>
-                    <br />
-                    <small>
-                      {row.summary.coverage[key]?.observed ?? 0}/
-                      {row.summary.logs} games
-                    </small>
-                  </td>
-                ))}
+                {result.items.map((row, index) => {
+                  const badge = lead(key, index);
+                  const total = number(row.summary.stats[key]);
+                  const average = number(row.summary.averages[key]) + " / game";
+                  return (
+                    <td
+                      key={row.selection}
+                      className={badge ? "stat-lead" : undefined}
+                    >
+                      {badge && <small className="lead-label">{badge}</small>}
+                      <strong>{basis === "stats" ? total : average}</strong>
+                      <br />
+                      <small>
+                        {basis === "stats" ? average : total + " total"}
+                      </small>
+                      <br />
+                      <small>
+                        {row.summary.coverage[key]?.observed ?? 0}/
+                        {row.summary.logs} games
+                      </small>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
             {rates.map((key) => (
               <tr key={key}>
                 <th scope="row">{metricLabel(key)}</th>
-                {result.items.map((row) => {
+                {result.items.map((row, index) => {
                   const rate = row.summary.rates[key];
+                  const badge = lead(key, index);
                   return (
-                    <td key={row.selection}>
+                    <td
+                      key={row.selection}
+                      className={badge ? "stat-lead" : undefined}
+                    >
+                      {badge && <small className="lead-label">{badge}</small>}
                       {rate?.value == null ? "—" : number(rate.value) + "%"}
                       <br />
                       <small>
@@ -710,6 +789,22 @@ function ComparisonTable({
                 })}
               </tr>
             ))}
+            <tr>
+              <th scope="row">Source / refresh</th>
+              {result.items.map((row) => (
+                <td key={row.selection}>
+                  {row.reason ?? row.source_status?.source ?? "Unknown"}
+                  <br />
+                  {row.source_status?.freshness ?? "Unknown"}
+                  <br />
+                  {row.source_status?.last_successful_run?.ended_at
+                    ? new Date(
+                        row.source_status.last_successful_run.ended_at,
+                      ).toLocaleString()
+                    : "Refresh time unknown"}
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
