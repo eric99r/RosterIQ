@@ -16,10 +16,16 @@ export default function PickupComparison({
   matchups,
   first,
   second,
+  firstDrop,
+  secondDrop,
+  onSwitch,
 }: {
   matchups: Matchup[];
   first: Pickup;
   second: Pickup;
+  firstDrop?: string;
+  secondDrop?: string;
+  onSwitch?: () => void;
 }) {
   const rows = matchups.map((matchup) => ({
     matchup,
@@ -38,10 +44,17 @@ export default function PickupComparison({
   );
   const futureDifference = future.reduce((sum, row) => sum + row.difference, 0);
 
+  function label(pickup: Pickup, drop: string | undefined) {
+    return first.name === second.name && drop
+      ? `${pickup.name} with ${drop} dropped`
+      : pickup.name;
+  }
+
   function edge(difference: number) {
     if (!difference) return "Even";
-    const pickup = difference > 0 ? first : second;
-    return `${pickup.name} by ${Math.abs(difference)}`;
+    const winner =
+      difference > 0 ? label(first, firstDrop) : label(second, secondDrop);
+    return `${winner} by ${Math.abs(difference)}`;
   }
 
   return (
@@ -64,14 +77,25 @@ export default function PickupComparison({
       {current.matchup.end && overlaps && (
         <p>Use non-overlapping dates to combine upcoming matchups.</p>
       )}
+      {onSwitch && (
+        <button type="button" className="button" onClick={onSwitch}>
+          Edit starts for {label(second, secondDrop)}
+        </button>
+      )}
       <div className="table-scroll">
         <table className="research-table">
           <caption>Projected pickup comparison</caption>
           <thead>
             <tr>
               <th scope="col">Matchup</th>
-              <th scope="col">{first.name}</th>
-              <th scope="col">{second.name}</th>
+              <th scope="col">
+                {first.name}
+                {firstDrop && <div>Drop {firstDrop}</div>}
+              </th>
+              <th scope="col">
+                {second.name}
+                {secondDrop && <div>Drop {secondDrop}</div>}
+              </th>
               <th scope="col">Category points edge</th>
             </tr>
           </thead>

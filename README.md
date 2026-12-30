@@ -564,6 +564,9 @@ Choose **Model swap in matchup planner** to carry both players and their
 historical per-game rates into the current matchup and any saved upcoming
 matchups. Set each matchup's scoreboard and remaining production, then
 confirm usable starts to compare keeping your roster with making the swap.
+Model a second waiver swap to compare the two most recently selected pairs.
+Both use the same keep-roster estimates. Confirm usable starts separately for
+each pair and week, then read the category edge across saved matchups.
 
 - Each saved priority gained scores +1 and each lost scores −1. The board
   shows positive scores with verified lineup fit and no known acquisition block.

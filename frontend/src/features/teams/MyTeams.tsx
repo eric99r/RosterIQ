@@ -745,7 +745,7 @@ export default function MyTeams() {
   const [listError, setListError] = useState(false);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
-  const [waiverScenario, setWaiverScenario] = useState<WaiverScenario>();
+  const [waiverScenarios, setWaiverScenarios] = useState<WaiverScenario[]>([]);
   const current = teams?.find((team) => team.id === active);
   const categoryKeys =
     current?.league.sport === "NBA" &&
@@ -784,7 +784,7 @@ export default function MyTeams() {
     const controller = new AbortController();
     setRoster(null);
     setRosterError("");
-    setWaiverScenario(undefined);
+    setWaiverScenarios([]);
     if (activeId)
       getJson<Roster>(
         `${root}/managed-teams/${activeId}/roster`,
@@ -993,7 +993,17 @@ export default function MyTeams() {
                     snapshotId={roster.snapshot.id}
                     categoryKeys={categoryKeys}
                     onPlan={(scenario) => {
-                      setWaiverScenario(scenario);
+                      setWaiverScenarios((previous) => [
+                        scenario,
+                        ...previous
+                          .filter(
+                            (item) =>
+                              item.pickup.asset_id !==
+                                scenario.pickup.asset_id ||
+                              item.dropId !== scenario.dropId,
+                          )
+                          .slice(0, 1),
+                      ]);
                       const planner = document.getElementById(
                         "nba-matchup-planner",
                       );
@@ -1022,7 +1032,7 @@ export default function MyTeams() {
                     snapshotId={roster.snapshot.id}
                     roster={roster.entries}
                     categoryKeys={categoryKeys}
-                    waiverScenario={waiverScenario}
+                    waiverScenarios={waiverScenarios}
                   />
                 )}
                 {roster.snapshot && categoryKeys.length > 0 && (

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   categories,
   emptyStarts,
@@ -273,7 +273,7 @@ export default function MatchupPlanner({
   snapshotId,
   availabilityOffset: rankedOffset = 0,
   yahoo = false,
-  waiverScenario,
+  waiverScenarios = [],
 }: {
   managedId: string;
   pickups: Pickup[];
@@ -281,8 +281,9 @@ export default function MatchupPlanner({
   snapshotId?: string;
   availabilityOffset?: number;
   yahoo?: boolean;
-  waiverScenario?: WaiverScenario;
+  waiverScenarios?: WaiverScenario[];
 }) {
+  const [waiverScenario, previousWaiver] = waiverScenarios;
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
   const [plan, setPlan] = useState(() => readPlan(storageKey));
   const [index, setIndex] = useState(0);
@@ -296,9 +297,22 @@ export default function MatchupPlanner({
       : waiverScenario
         ? "waiver"
         : "";
-  const waiver = candidate === "waiver" ? waiverScenario : undefined;
+  const waiver =
+    candidate === "waiver"
+      ? waiverScenario
+      : candidate === "previous-waiver"
+        ? previousWaiver
+        : undefined;
+  const comparedWaiver =
+    waiver === undefined
+      ? undefined
+      : waiver === waiverScenario
+        ? previousWaiver
+        : waiverScenario;
   const dropId = waiver?.dropId ?? rankedDropId;
+  const baselineDropId = waiver ? "" : dropId;
   const availabilityOffset = waiver?.offset ?? rankedOffset;
+  const pickupStartsInput = useRef<HTMLInputElement>(null);
   function setCandidate(id: string) {
     setSelection({ id, scenario: waiverScenario });
   }
@@ -311,21 +325,25 @@ export default function MatchupPlanner({
     ? []
     : pickups.filter((item) => item.asset_id !== chosen?.asset_id);
   const other = alternatives.find((item) => item.asset_id === alternative);
-  const scopedPickup = (item: Pickup) => ({
+  const scopedPickup = (item: Pickup, outgoingId: string) => ({
     ...item,
-    asset_id: `${snapshotId ?? ""}/${dropId}/${item.asset_id}`,
+    asset_id: `${snapshotId ?? ""}/${outgoingId}/${item.asset_id}`,
   });
   const pickup =
     candidate === "manual"
       ? manualPickup(plan.manualName, plan.manualRates)
       : chosen
-        ? scopedPickup(chosen)
+        ? scopedPickup(chosen, dropId)
         : undefined;
-  const comparison =
-    chosen && other && dropId ? scopedPickup(other) : undefined;
+  const comparison = comparedWaiver
+    ? scopedPickup(comparedWaiver.pickup, comparedWaiver.dropId)
+    : chosen && other && dropId
+      ? scopedPickup(other, dropId)
+      : undefined;
   const starts = pickup
     ? (matchup.starts[pickup.asset_id] ?? emptyStarts)
     : emptyStarts;
+  const baselineDate = baselineDropId ? starts.effectiveOn : undefined;
   const opponentKey =
     matchup.yahooOpponentId === null
       ? "unmatched"
@@ -508,13 +526,13 @@ export default function MatchupPlanner({
         <summary>Enter remaining production estimates</summary>
         {snapshotId && (
           <MatchupBaselinePanel
-            key={`${index}/${matchup.start}/${matchup.end}/${dropId}/${starts.effectiveOn ?? ""}/${opponentKey}`}
+            key={`${index}/${matchup.start}/${matchup.end}/${baselineDropId}/${baselineDate ?? ""}/${opponentKey}`}
             managedId={managedId}
             snapshotId={snapshotId}
             from={matchup.start}
             through={matchup.end}
-            dropId={dropId}
-            availableOn={starts.effectiveOn}
+            dropId={baselineDropId}
+            availableOn={baselineDate}
             yahooOpponentId={matchup.yahooOpponentId}
             onUse={(estimates) =>
               update({
@@ -567,6 +585,12 @@ export default function MatchupPlanner({
                 {waiverScenario.dropName}
               </option>
             )}
+            {previousWaiver && (
+              <option value="previous-waiver">
+                Add {previousWaiver.pickup.name} / Drop{" "}
+                {previousWaiver.dropName}
+              </option>
+            )}
             {pickups.map((item) => (
               <option key={item.asset_id} value={item.asset_id}>
                 {item.name}
@@ -579,6 +603,7 @@ export default function MatchupPlanner({
             <label>
               Usable starts for pickup
               <input
+                ref={pickupStartsInput}
                 type="number"
                 min="0"
                 step="1"
@@ -751,6 +776,18 @@ export default function MatchupPlanner({
           matchups={plan.matchups}
           first={pickup}
           second={comparison}
+          firstDrop={waiver?.dropName}
+          secondDrop={comparedWaiver?.dropName}
+          onSwitch={
+            comparedWaiver
+              ? () => {
+                  setCandidate(
+                    waiver === waiverScenario ? "previous-waiver" : "waiver",
+                  );
+                  pickupStartsInput.current?.focus();
+                }
+              : undefined
+          }
         />
       )}
       {pickup && !comparison && plan.matchups.length > 1 && (

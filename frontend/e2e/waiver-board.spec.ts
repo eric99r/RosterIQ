@@ -100,7 +100,18 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
             priorities: ["REB", "FG%"],
             priority_source: "saved",
             items: [
-              pickup,
+              {
+                ...pickup,
+                drop_id: "other-owned",
+                drop_name: "Taylor Reed",
+                categories: [
+                  {
+                    stat: "rebounds",
+                    added_rate: { value: 5, attempts: null },
+                    dropped_rate: { value: 4, attempts: null },
+                  },
+                ],
+              },
               {
                 ...pickup,
                 add_id: "waiver",
@@ -237,6 +248,44 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
     date_to: "2026-12-27",
   });
   await expect(board.getByText(/Already owned/)).toBeVisible();
+  await board.getByRole("button", { name: "Free agents", exact: true }).click();
+  await board.getByText("Jordan Rivera", { exact: true }).click();
+  await board
+    .getByRole("button", { name: "Model swap in matchup planner" })
+    .click();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue("waiver");
+  await expect(planner.getByLabel("Usable starts for pickup")).toHaveValue("");
+  const comparison = planner.getByRole("table", {
+    name: "Projected pickup comparison",
+  });
+  await expect(
+    comparison.getByRole("columnheader", {
+      name: /Jordan Rivera.*Taylor Reed/,
+    }),
+  ).toBeVisible();
+  await expect(
+    comparison.getByRole("columnheader", {
+      name: /Cameron Brooks.*Avery Cole/,
+    }),
+  ).toBeVisible();
+  await planner.getByLabel("Usable starts for pickup").fill("1");
+  await planner.getByLabel("Usable starts lost with drop").fill("1");
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
+  await expect(
+    comparison.getByRole("row", { name: /Upcoming matchup 1/ }),
+  ).toContainText("Cameron Brooks by 1");
+  await planner
+    .getByRole("button", { name: "Edit starts for Cameron Brooks" })
+    .click();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue(
+    "previous-waiver",
+  );
+  await expect(
+    planner.getByRole("checkbox", { name: /I checked eligible slots/ }),
+  ).toBeChecked();
+  await expect(rebounds.getByRole("cell").last()).toContainText("18");
   expect(
     await board.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
