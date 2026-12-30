@@ -102,3 +102,32 @@ class ReplacementPage(BaseModel):
     priorities: list[str]
     outgoing_games: int
     items: list[Replacement]
+
+
+class WaiverSwap(BaseModel):
+    add_id: UUID
+    add_name: str
+    drop_id: UUID
+    drop_name: str
+    availability: Literal["available", "waivers"]
+    positions: list[str]
+    add_games: int
+    drop_games: int
+    improved: list[str]
+    worsened: list[str]
+    unknown: list[str]
+    slot_moves: list[SlotMove]
+    checks: list[Check]
+
+
+class WaiverPage(BaseModel):
+    status: Literal["checked", "unsupported", "needs_snapshot", "unavailable", "no_games"]
+    observed_at: datetime | None
+    next_offset: int | None
+    from_date: date | None = None
+    through_date: date | None = None
+    needs: list[str] = []
+    priorities: list[str] = []
+    priority_source: Literal["saved", "below_median", "all_categories"] | None = None
+    candidates: int = 0
+    items: list[WaiverSwap] = []

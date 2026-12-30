@@ -64,6 +64,18 @@ def sides_value(outgoing, incoming, roster, samples, units):
     )
 
 
+def league_baselines(active, samples, settings, source):
+    units = {
+        category.key: "percent" if nba_metric(category.key, source) in RATES else "per_game"
+        for category in settings.categories
+    }
+    baselines = {
+        team_id: roster_values([entry.canonical_id for entry in players], samples, units)
+        for team_id, players in active.items()
+    }
+    return units, baselines
+
+
 def partner_needs(partner_id, baselines, settings):
     own = baselines[partner_id]
     needs = []
@@ -258,14 +270,7 @@ def suggest(session, managed_id, snapshot_id, partner_id, priorities):
     if not samples:
         page.status = "no_games"
         return page
-    units = {
-        key: "percent" if nba_metric(key, snapshot.source) in RATES else "per_game"
-        for key in category_keys
-    }
-    baselines = {
-        team_id: roster_values([entry.canonical_id for entry in players], samples, units)
-        for team_id, players in active.items()
-    }
+    units, baselines = league_baselines(active, samples, settings, snapshot.source)
     needs = partner_needs(partner_id, baselines, settings)
     page.partner_priorities = needs or category_keys
     page.partner_priority_source = "below_median" if needs else "all_categories"

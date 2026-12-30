@@ -126,16 +126,22 @@ function SampleCard({ side, sample }: { side: string; sample: Sample }) {
 function ComparisonResult({
   result,
   priorities,
+  board = false,
   title = "Historical comparison",
 }: {
   result: Result;
   priorities: string[];
+  board?: boolean;
   title?: string;
 }) {
   const { incoming, outgoing } = result;
   const fit =
     incoming && outgoing
-      ? rosterFit({ ...result, incoming, outgoing }, priorities)
+      ? rosterFit(
+          { ...result, incoming, outgoing },
+          priorities,
+          board ? "board focus" : undefined,
+        )
       : null;
   return (
     <>
@@ -214,7 +220,8 @@ function ComparisonResult({
               <p className="fine-print">
                 Shooting percentages combine makes and attempts across the
                 current roster, including bench players.
-                {priorities.length > 0 &&
+                {!board &&
+                  priorities.length > 0 &&
                   " Personal priorities are saved in this browser."}
               </p>
               <div className="table-scroll">
@@ -238,7 +245,7 @@ function ComparisonResult({
                           {item.key} · {item.direction ?? "Direction unknown"}
                           {priorities.includes(item.key) && (
                             <small className="league-badge">
-                              Personal priority
+                              {board ? "Board focus" : "Personal priority"}
                             </small>
                           )}
                         </th>
@@ -316,8 +323,13 @@ type Choice = { id: string; name: string };
 export function SelectedMovePreview({
   pickups,
   roster,
+  boardFocus,
   ...context
-}: PreviewContext & { pickups: Choice[]; roster: Choice[] }) {
+}: PreviewContext & {
+  pickups: Choice[];
+  roster: Choice[];
+  boardFocus?: string[];
+}) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<Result | null>(null);
@@ -372,7 +384,8 @@ export function SelectedMovePreview({
         <ComparisonResult
           result={result}
           title="Historical roster impact"
-          priorities={readCategoryPriorities(context.managedId)}
+          board={!!boardFocus}
+          priorities={boardFocus ?? readCategoryPriorities(context.managedId)}
         />
       )}
       {result?.slot_moves && <SlotMoves moves={result.slot_moves} />}

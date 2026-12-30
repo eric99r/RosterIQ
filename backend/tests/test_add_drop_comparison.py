@@ -98,7 +98,8 @@ def test_trade_roster_values_preserve_shooting_volume_with_partial_coverage():
     assert roster_values(["a", "b", None, None], samples, {"FG%": "percent"}) == {}
 
 
-def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible(client):
+@pytest.fixture
+def category_league(client):
     performances = {
         1: [(10, 10), (11, 3)],
         2: [(20, 2), (8, 4)],
@@ -173,7 +174,13 @@ def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible
         },
     )
     assert response.status_code == 201, response.text
-    saved = response.json()
+    return response.json()
+
+
+def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible(
+    client, category_league
+):
+    saved = category_league
     root = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/trade-suggestions"
     query = {"snapshot_id": saved["snapshot_id"], "priority": "PTS"}
     listed = client.get(root, params=query)
@@ -205,6 +212,186 @@ def test_trade_suggestions_compare_both_sides_and_keep_unavailable_teams_visible
     assert client.get(root, params={**query, "partner_id": uuid4()}).status_code == 404
     stale = client.get(root, params={**query, "snapshot_id": uuid4()})
     assert stale.status_code == 409
+
+
+def test_waiver_board_uses_league_needs_or_saved_strategy_and_one_provider_page(
+    client, category_league, monkeypatch
+):
+    calls = []
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        for key, points, assists in (
+            ("balanced", 14, 11),
+            ("scorer", 24, 2),
+            ("passer", 7, 13),
+            ("wrong-slot", 40, 14),
+        ):
+            athlete(session, Sport.NBA, "yahoo:nba", key)
+            for game in range(3):
+                session.add(
+                    NbaLog(
+                        espn_id=key,
+                        game_id=f"wire-{game}",
+                        season=2026,
+                        season_type="REG",
+                        gameday=DAY - timedelta(days=game),
+                        team="BOS",
+                        opponent="NYK",
+                        position="PG",
+                        did_not_play=False,
+                        stats={"points": points, "assists": assists},
+                    )
+                )
+        session.commit()
+
+    def listing(session, platform, managed_id, offset):
+        calls.append(offset)
+        return [
+            (
+                status,
+                {
+                    "items": [
+                        {"provider_player_id": key, "eligible_positions": positions}
+                        for key, positions in candidates
+                    ],
+                    "observed_at": datetime.now(UTC),
+                    "next_offset": offset + 25,
+                },
+            )
+            for status, candidates in [
+                (
+                    "available",
+                    [
+                        ("balanced", ["PG", "C"]),
+                        ("passer", ["PG"]),
+                        ("wrong-slot", ["SF"]),
+                        ("trade-2-PG", ["PG"]),
+                    ],
+                ),
+                ("waivers", [("scorer", ["C"])]),
+            ]
+        ]
+
+    monkeypatch.setattr(research, "load_provider", listing)
+    url = f"/api/v1/profiles/managed-teams/{category_league['managed_team_id']}/waiver-board"
+    params = {"snapshot_id": category_league["snapshot_id"], "availability_offset": 25}
+    response = client.get(url, params=params)
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    data = response.json()
+    assert data["status"] == "checked" and data["next_offset"] == 50
+    assert data["needs"] == ["PTS", "AST"] == data["priorities"]
+    assert data["priority_source"] == "below_median"
+    assert data["candidates"] == 4
+    assert [item["add_name"] for item in data["items"]] == ["Test athlete balanced"]
+    assert data["items"][0]["improved"] == ["PTS", "AST"]
+    assert data["through_date"] == DAY.isoformat()
+    points = client.get(url, params={**params, "priority": "PTS"}).json()
+    assert points["priority_source"] == "saved"
+    assert points["items"][1]["availability"] == "waivers"
+    assert points["items"][1]["drop_name"] == "trade-1-C"
+    assert points["items"][1]["worsened"] == ["AST"]
+    passing = client.get(url, params={**params, "priority": "AST"}).json()
+    assert passing["items"][1]["add_name"] == "Test athlete passer"
+    assert client.get(url, params={**params, "priority": "unknown"}).status_code == 422
+    assert client.get(url, params={**params, "snapshot_id": uuid4()}).status_code == 409
+    assert calls == [25, 25, 25]
+
+
+@pytest.mark.parametrize("disabled", [False, True])
+def test_waiver_board_weights_shooting_and_respects_league_limits(client, monkeypatch, disabled):
+    def listing(*args):
+        return [
+            (
+                "available",
+                {
+                    "items": [{"provider_player_id": "new", "eligible_positions": ["C"]}],
+                    "observed_at": datetime.now(UTC),
+                    "next_offset": None,
+                },
+            )
+        ]
+
+    monkeypatch.setattr(research, "load_provider", listing)
+    with next(client.app.dependency_overrides[get_session]()) as session:
+        # The new center shoots a higher individual percentage but takes too few
+        # shots to offset the guard's lower percentage.
+        for key, made, attempts, turnovers in [
+            ("new", 1, 1, 1),
+            ("old", 8, 10, 3),
+            ("guard", 2, 10, 4),
+        ]:
+            athlete(session, Sport.NBA, "yahoo:nba", key)
+            for game in range(3):
+                session.add(
+                    NbaLog(
+                        espn_id=key,
+                        game_id=f"rate-{game}",
+                        season=2026,
+                        season_type="REG",
+                        gameday=DAY - timedelta(days=game),
+                        team="BOS",
+                        opponent="NYK",
+                        position="PG" if key == "guard" else "C",
+                        did_not_play=False,
+                        stats={
+                            "field_goals_made": made,
+                            "field_goals_attempted": attempts,
+                            "turnovers": turnovers,
+                        },
+                    )
+                )
+        session.commit()
+    saved = snapshot(
+        client,
+        nba=True,
+        size=10,
+        slots=[("old", "C", "starter"), ("guard", "PG", "starter")],
+        settings={
+            "scoring_format": "categories",
+            "scoring_modifiers": [],
+            "transactions": {"details": {"disable_adds": disabled}},
+            "categories": [
+                {"key": "TO", "direction": "lower"},
+                {"key": "FG%", "direction": "higher"},
+            ],
+            "roster_slots": [
+                {"slot": pos, "kind": "starter", "count": 1, "eligible_positions": [pos]}
+                for pos in ("PG", "C")
+            ],
+        },
+    )
+    url = f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/waiver-board"
+    params = {"snapshot_id": saved["snapshot_id"]}
+    data = client.get(url, params=params).json()
+    assert data["priority_source"] == "all_categories"
+    assert data["items"] == []
+    items = client.get(url, params={**params, "priority": "TO"}).json()["items"]
+    if disabled:
+        assert items == []
+    else:
+        assert items[0]["improved"] == ["TO"]
+        assert items[0]["worsened"] == ["FG%"]
+
+
+def test_waiver_board_skips_stale_rosters(client, monkeypatch):
+    saved = snapshot(
+        client,
+        nba=True,
+        size=10,
+        stale=True,
+        slots=[],
+        settings={
+            "scoring_format": "categories",
+            "categories": [{"key": "PTS", "direction": "higher"}],
+        },
+    )
+    monkeypatch.setattr(research, "load_provider", lambda *args: pytest.fail("provider called"))
+    response = client.get(
+        f"/api/v1/profiles/managed-teams/{saved['managed_team_id']}/waiver-board",
+        params={"snapshot_id": saved["snapshot_id"]},
+    )
+    assert response.json()["status"] == "needs_snapshot"
+    assert response.json()["items"] == []
 
 
 @pytest.fixture
