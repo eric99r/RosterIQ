@@ -108,12 +108,27 @@ NBA denominators include explicitly played games. NFL and D/ST denominators use
 recorded games. A source identity with no matching statistical record remains
 visible with unavailable metrics. Conflicting statistical mappings require review.
 
+**Per game** and **Totals** switch the comparison highlights and the first
+number in each counting row. Shared links preserve that choice. The NBA summary
+uses the standard nine categories. NFL highlights distinguish interceptions
+thrown from team takeaways. Lower turnovers, interceptions thrown, fumbles lost
+and scoreboard points allowed lead. A stat must be available for every selection.
+Shared leads are marked when another selection trails at the displayed precision.
+Minutes, attempts and advanced metrics remain context.
+
 For a regular-season roster preview, include a player on your team and a possible
 pickup. In Compare, choose **Use my league**, select a matching team and **Check
 provider availability**. A fresh, complete league snapshot and a confirmed free
 agent or waiver candidate on the checked provider page unlock a read-only preview
 using your league settings. Only resolved identities qualify. Sleeper supports
 ownership only. Shared links omit league, roster and preview details.
+
+**Historical team fit** in Compare and My Teams uses league points per game
+or counts each saved category priority once. With no priorities, it uses all
+configured categories. Counts are normalized per game even when the public
+table shows totals. Shooting impact uses the whole roster's combined makes and
+attempts. Ties, blocked moves and incomplete evidence produce no winner.
+This comparison describes past games and does not predict a matchup or submit a move.
 
 NFL Trends supports **D/ST** in the existing Position filter. Compare average
 sacks and interceptions over disjoint recorded team-game windows. Rising means

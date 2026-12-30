@@ -31,6 +31,21 @@ test("Discover carries NBA selections across searches and back from Compare", as
     overview.getByRole("columnheader", { name: /Sample Forward/ }),
   ).toBeVisible();
   expect(page.url()).not.toContain("focus=");
+  const leaders = page.getByRole("region", { name: "Stat leaders" });
+  await expect(leaders.getByText("PTS", { exact: true })).toBeVisible();
+  const points = overview.getByRole("row", { name: /^points / });
+  await expect(points.getByRole("cell").first()).toContainText("Leads");
+  await expect(points.getByRole("cell").last()).not.toContainText("Leads");
+  await leaders.getByRole("button", { name: "Totals" }).click();
+  await expect(page).toHaveURL(/basis=totals/);
+  await expect(points.locator("strong").first()).toHaveText("164");
+  await leaders.getByRole("button", { name: "Per game" }).click();
+  await expect(points.locator("strong").first()).toHaveText("20.5 / game");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
   await page.goBack();
   await expect(search).toHaveValue("Forward");
   await expect(page.getByLabel("Compare Sample Forward")).toBeChecked();
@@ -214,8 +229,12 @@ test("compare imported defenses and reopen the shared URL", async ({
   await expect(
     table.getByRole("rowheader", { name: "sacks", exact: true }),
   ).toBeVisible();
+  const totals = page.getByRole("button", { name: "Totals", exact: true });
+  await totals.click();
+  await expect(page).toHaveURL(/basis=totals/);
   const link = page.url();
   await page.reload();
+  await expect(totals).toHaveAttribute("aria-pressed", "true");
   await expect(
     table.getByRole("rowheader", { name: "sacks", exact: true }),
   ).toBeVisible();
