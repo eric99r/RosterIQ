@@ -9,6 +9,7 @@ import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
 import LeagueTransactions from "./LeagueTransactions";
 import TradeSuggestions from "./TradeSuggestions";
+import WaiverBoard from "./WaiverBoard";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -981,6 +982,18 @@ export default function MyTeams() {
                   >
                     Go to matchup planner
                   </button>
+                )}
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <WaiverBoard
+                    key={`waivers-${current.id}-${roster.snapshot.id}`}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    categoryKeys={categoryKeys}
+                    ready={
+                      roster.freshness === "fresh" &&
+                      roster.ownership_coverage === "complete_league"
+                    }
+                  />
                 )}
                 <RosterPanel team={current} roster={roster} />
                 {roster.snapshot && (

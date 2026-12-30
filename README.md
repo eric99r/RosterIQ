@@ -553,6 +553,34 @@ It returns evidence keyed by canonical asset and verified game-log identity.
 Passing `availability_offset` requests provider pages in increments of 25.
 Passing `snapshot_id` ensures evidence is tied to the displayed snapshot.
 
+## NBA waiver wire
+
+In **My Teams**, select an NBA category team with a fresh league-wide roster
+and choose **Rank pickups**. RosterIQ checks a provider page of free agents and
+waiver candidates against your starters and bench. Each pickup gets at most
+one suggested drop. Expand **Review** for tradeoffs, slot changes and waiver
+checks, then preview the pair to recheck availability. No move is submitted.
+
+- Each saved priority gained scores +1 and each lost scores −1. The board
+  shows positive scores with verified lineup fit and no known acquisition block.
+  Unknown evidence in a focus category rules out a swap.
+- Without saved priorities, the board targets categories where the roster
+  trails the median of at least three other teams. If there are no confirmed
+  gaps, it uses all configured categories. Team needs also break ties, followed
+  by overall category balance, evidence coverage and fewer lineup changes.
+  Refresh after editing **My category priorities** in **League settings**.
+- The 30-day window ends on the latest rostered regular-season game on or before
+  the snapshot date. Each player needs three played games. League comparisons
+  require observations for at least 75% of each team's starters and bench and
+  use per-game production. Swap percentages use combined roster makes and
+  attempts. Missing roster evidence can prevent a shooting recommendation.
+
+The read-only `GET /api/v1/profiles/managed-teams/{id}/waiver-board` takes
+`snapshot_id`, optional repeated `priority` keys and an `availability_offset`
+in steps of 25. Rankings are local to the checked page. This feature requires
+NBA category scoring and provider availability. Points leagues and NFL teams
+retain their existing comparison tools.
+
 ## Add/drop comparison (MVP 4)
 
 In **My Teams**, open **Add/drop comparison** and check available players.

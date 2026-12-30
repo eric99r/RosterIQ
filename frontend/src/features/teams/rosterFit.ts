@@ -31,7 +31,11 @@ function edge(delta: number | null, direction: Impact["direction"]) {
   return improvement > 0 ? "gain" : "loss";
 }
 
-export function rosterFit(evidence: Evidence, priorities: string[]) {
+export function rosterFit(
+  evidence: Evidence,
+  priorities: string[],
+  priorityLabel = "your priorities",
+) {
   const { incoming, outgoing, categories, scoring_format, checks } = evidence;
   if (checks.some((check) => check.state === "blocked")) return null;
   if (
@@ -95,7 +99,7 @@ export function rosterFit(evidence: Evidence, priorities: string[]) {
     if (outcome === "loss") losses.push(key);
     if (outcome === "unknown") unknown.push(key);
   }
-  const scope = priorities.length ? "your priorities" : "league categories";
+  const scope = priorities.length ? priorityLabel : "league categories";
   const title = unknown.length
     ? "No recommendation"
     : gains.length === losses.length

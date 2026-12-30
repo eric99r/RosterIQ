@@ -12,7 +12,7 @@ WINDOW_DAYS = 30
 MIN_GAMES = 3
 
 
-def recent_samples(session, season, through, asset_ids, settings, source):
+def recent_samples(session, season, through, asset_ids, settings, source, *, anchor_ids=None):
     keys = statistical_keys(session, Sport.NBA, asset_ids)
     occurrences = Counter(keys.values())
     keys = {asset: key for asset, key in keys.items() if key and occurrences[key] == 1}
@@ -22,9 +22,11 @@ def recent_samples(session, season, through, asset_ids, settings, source):
         NbaLog.season_type == "REG",
         NbaLog.did_not_play.is_(False),
     )
-    through = session.scalar(
-        select(func.max(NbaLog.gameday)).where(*filters, NbaLog.gameday <= through)
-    )
+    latest = select(func.max(NbaLog.gameday)).where(*filters, NbaLog.gameday <= through)
+    if anchor_ids is not None:
+        # Paging through free agents must not move the league's observation window.
+        latest = latest.where(NbaLog.espn_id.in_([keys[i] for i in anchor_ids if i in keys]))
+    through = session.scalar(latest)
     if through is None:
         return None, None, {}
     start = through - timedelta(days=WINDOW_DAYS - 1)
