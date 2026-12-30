@@ -284,6 +284,11 @@ def test_waiver_board_uses_league_needs_or_saved_strategy_and_one_provider_page(
     assert data["candidates"] == 4
     assert [item["add_name"] for item in data["items"]] == ["Test athlete balanced"]
     assert data["items"][0]["improved"] == ["PTS", "AST"]
+    assert data["items"][0]["categories"][0] == {
+        "stat": "points",
+        "added_rate": {"value": 14.0, "attempts": None},
+        "dropped_rate": {"value": 11.0, "attempts": None},
+    }
     assert data["through_date"] == DAY.isoformat()
     points = client.get(url, params={**params, "priority": "PTS"}).json()
     assert points["priority_source"] == "saved"

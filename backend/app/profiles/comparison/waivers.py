@@ -12,8 +12,8 @@ from app.profiles.comparison import trades
 from app.profiles.comparison.checks import transaction_checks
 from app.profiles.comparison.lineup import nba_fit
 from app.profiles.comparison.production import recent_samples
-from app.profiles.comparison.schemas import WaiverPage, WaiverSwap
-from app.profiles.comparison.service import roster_rate
+from app.profiles.comparison.schemas import WaiverPage, WaiverProduction, WaiverSwap
+from app.profiles.comparison.service import production_rate, roster_rate
 from app.profiles.research import service as research
 from app.profiles.roster_models import SnapshotTeam
 
@@ -95,6 +95,8 @@ def best_swaps(page, candidates, roster, samples):
             )
             if focus.intersection(unknown):
                 continue
+            gained = samples[incoming.asset_id][1]
+            lost = samples[outgoing.canonical_id][1]
             swap = WaiverSwap(
                 add_id=incoming.asset_id,
                 add_name=incoming.name,
@@ -109,6 +111,14 @@ def best_swaps(page, candidates, roster, samples):
                 unknown=unknown,
                 checks=checks,
                 slot_moves=moves,
+                categories=[
+                    WaiverProduction(
+                        stat=stat["stat"],
+                        added_rate=production_rate(stat),
+                        dropped_rate=production_rate(lost[key]),
+                    )
+                    for key, stat in gained.items()
+                ],
             )
             if net(swap, focus) > 0:
                 choices.append(swap)

@@ -45,6 +45,15 @@ export interface Pickup {
   categories: RateChange[];
 }
 
+export interface WaiverScenario {
+  pickup: Pickup;
+  dropId: string;
+  dropName: string;
+  offset: number;
+  from: string;
+  through: string;
+}
+
 export interface Starts {
   added: string;
   dropped: string;

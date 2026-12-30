@@ -560,6 +560,10 @@ and choose **Rank pickups**. RosterIQ checks a provider page of free agents and
 waiver candidates against your starters and bench. Each pickup gets at most
 one suggested drop. Expand **Review** for tradeoffs, slot changes and waiver
 checks, then preview the pair to recheck availability. No move is submitted.
+Choose **Model swap in matchup planner** to carry both players and their
+historical per-game rates into the current matchup and any saved upcoming
+matchups. Set each matchup's scoreboard and remaining production, then
+confirm usable starts to compare keeping your roster with making the swap.
 
 - Each saved priority gained scores +1 and each lost scores −1. The board
   shows positive scores with verified lineup fit and no known acquisition block.

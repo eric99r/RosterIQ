@@ -74,6 +74,13 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
     unknown: [],
     checks: [],
     slot_moves: [],
+    categories: [
+      {
+        stat: "rebounds",
+        added_rate: { value: 10, attempts: null },
+        dropped_rate: { value: 4, attempts: null },
+      },
+    ],
   };
   const reads: string[] = [];
   await page.route("**/managed-teams/demo/waiver-board?*", (route) => {
@@ -143,6 +150,78 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
   );
   await board.getByText("Cameron Brooks", { exact: true }).click();
   await expect(board.getByText("Claim required")).toBeVisible();
+  await board
+    .getByRole("button", { name: "Model swap in matchup planner" })
+    .click();
+  const planner = page.getByRole("region", { name: "NBA matchup planner" });
+  await expect(planner).toBeFocused();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue("waiver");
+  await expect(
+    planner.getByRole("option", {
+      name: "Add Cameron Brooks / Drop Avery Cole",
+    }),
+  ).toHaveJSProperty("selected", true);
+  await planner.getByRole("button", { name: "Add upcoming matchup" }).click();
+  const across = planner.getByRole("table", {
+    name: "Same pickup across saved matchups",
+  });
+  await expect(
+    across.getByRole("rowheader", { name: "Current matchup" }),
+  ).toBeVisible();
+  await expect(
+    across.getByRole("rowheader", { name: "Upcoming matchup 1" }),
+  ).toBeVisible();
+  await planner.getByLabel("Matchup start").fill("2027-01-04");
+  await planner.getByLabel("Matchup end").fill("2027-01-10");
+  await planner.getByText("Estimate usable starts", { exact: true }).click();
+  await planner
+    .getByLabel("First usable date after waivers")
+    .fill("2027-01-06");
+  await page.route("**/managed-teams/demo/start-estimate?*", (route) =>
+    route.fulfill({
+      json: { status: "needs_evidence", checks: [], days: [] },
+    }),
+  );
+  const estimate = page.waitForRequest(
+    "**/managed-teams/demo/start-estimate?*",
+  );
+  await planner
+    .getByRole("button", { name: "Check schedule and lineup fit" })
+    .click();
+  expect(
+    Object.fromEntries(new URL((await estimate).url()).searchParams),
+  ).toEqual({
+    snapshot_id: "snapshot",
+    add_id: "waiver",
+    drop_id: "owned",
+    availability_offset: "0",
+    date_from: "2027-01-04",
+    date_to: "2027-01-10",
+    available_on: "2027-01-06",
+  });
+  await planner.getByText("Enter current scoreboard", { exact: true }).click();
+  await planner.getByLabel("Current your team REB", { exact: true }).fill("0");
+  await planner.getByLabel("Current opponent REB", { exact: true }).fill("0");
+  await planner
+    .getByText("Enter remaining production estimates", { exact: true })
+    .click();
+  await planner
+    .getByLabel("Remaining your team REB", { exact: true })
+    .fill("12");
+  await planner
+    .getByLabel("Remaining opponent REB", { exact: true })
+    .fill("15");
+  await planner.getByLabel("Usable starts for pickup").fill("1");
+  await planner.getByLabel("Usable starts lost with drop").fill("1");
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
+  const rebounds = planner
+    .getByRole("table", { name: "Category margins and estimated outcomes" })
+    .getByRole("rowheader", { name: "REB", exact: true })
+    .locator("..");
+  await expect(rebounds.getByRole("cell").last()).toContainText("18");
+  await expect(rebounds.getByRole("cell").last()).toContainText("Could swing");
   const preview = page.waitForRequest(
     "**/managed-teams/demo/add-drop-comparison?*",
   );

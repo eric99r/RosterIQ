@@ -7,6 +7,7 @@ const props = {
   managedId: "hoops",
   snapshotId: "first",
   categoryKeys: ["REB", "AST"],
+  onPlan: vi.fn(),
 };
 
 afterEach(() => {
