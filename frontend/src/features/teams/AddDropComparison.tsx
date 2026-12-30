@@ -399,12 +399,12 @@ export default function AddDropComparison({
   snapshotId,
   roster,
   categoryKeys = [],
-  waiverScenario,
+  waiverScenarios,
 }: {
   team: Managed;
   snapshotId: string;
   categoryKeys?: string[];
-  waiverScenario?: WaiverScenario;
+  waiverScenarios?: WaiverScenario[];
   roster: {
     canonical_id: string | null;
     name: string;
@@ -730,7 +730,7 @@ export default function AddDropComparison({
           snapshotId={snapshotId}
           dropId={outgoing}
           availabilityOffset={offset}
-          waiverScenario={waiverScenario}
+          waiverScenarios={waiverScenarios}
           pickups={
             rankings?.items.filter(
               (item) =>

@@ -112,7 +112,8 @@ function Picks({
           Players need three regular-season games in the 30-day window. Counts
           use per-game averages. Shooting uses the roster's combined makes and
           attempts. Check scoring rules and acquisition limits in your league.
-          The preview rechecks availability without changing your team.
+          The preview rechecks availability without changing your team. Model
+          two swaps to compare them across your saved matchups.
         </p>
       </details>
       {board.items.length > 0 && (
