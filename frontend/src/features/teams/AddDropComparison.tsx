@@ -9,6 +9,7 @@ import {
   type HandoffEvidence,
 } from "./handoff/manualPlans";
 import MatchupPlanner from "./matchup/MatchupPlanner";
+import type { WaiverScenario } from "./matchup/model";
 import { profileRequest } from "./profileApi";
 import { rosterFit } from "./rosterFit";
 import ReplacementRankings, {
@@ -398,10 +399,12 @@ export default function AddDropComparison({
   snapshotId,
   roster,
   categoryKeys = [],
+  waiverScenario,
 }: {
   team: Managed;
   snapshotId: string;
   categoryKeys?: string[];
+  waiverScenario?: WaiverScenario;
   roster: {
     canonical_id: string | null;
     name: string;
@@ -727,6 +730,7 @@ export default function AddDropComparison({
           snapshotId={snapshotId}
           dropId={outgoing}
           availabilityOffset={offset}
+          waiverScenario={waiverScenario}
           pickups={
             rankings?.items.filter(
               (item) =>

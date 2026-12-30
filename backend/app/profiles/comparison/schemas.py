@@ -104,6 +104,12 @@ class ReplacementPage(BaseModel):
     items: list[Replacement]
 
 
+class WaiverProduction(BaseModel):
+    stat: str | None
+    added_rate: ProductionRate
+    dropped_rate: ProductionRate
+
+
 class WaiverSwap(BaseModel):
     add_id: UUID
     add_name: str
@@ -118,6 +124,7 @@ class WaiverSwap(BaseModel):
     unknown: list[str]
     slot_moves: list[SlotMove]
     checks: list[Check]
+    categories: list[WaiverProduction]
 
 
 class WaiverPage(BaseModel):

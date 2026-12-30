@@ -11,6 +11,7 @@ import {
   type Matchup,
   type Pickup,
   type ScoreMode,
+  type WaiverScenario,
 } from "./model";
 import YahooScoreboardImport from "./YahooScoreboardImport";
 import YahooLineupPanel from "./YahooLineupPanel";
@@ -268,10 +269,11 @@ function Results({
 export default function MatchupPlanner({
   managedId,
   pickups,
-  dropId,
+  dropId: rankedDropId,
   snapshotId,
-  availabilityOffset = 0,
+  availabilityOffset: rankedOffset = 0,
   yahoo = false,
+  waiverScenario,
 }: {
   managedId: string;
   pickups: Pickup[];
@@ -279,18 +281,35 @@ export default function MatchupPlanner({
   snapshotId?: string;
   availabilityOffset?: number;
   yahoo?: boolean;
+  waiverScenario?: WaiverScenario;
 }) {
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
   const [plan, setPlan] = useState(() => readPlan(storageKey));
   const [index, setIndex] = useState(0);
-  const [candidate, setCandidate] = useState("");
+  const [selection, setSelection] = useState<{
+    id: string;
+    scenario?: WaiverScenario;
+  }>({ id: "" });
+  const candidate =
+    selection.scenario === waiverScenario
+      ? selection.id
+      : waiverScenario
+        ? "waiver"
+        : "";
+  const waiver = candidate === "waiver" ? waiverScenario : undefined;
+  const dropId = waiver?.dropId ?? rankedDropId;
+  const availabilityOffset = waiver?.offset ?? rankedOffset;
+  function setCandidate(id: string) {
+    setSelection({ id, scenario: waiverScenario });
+  }
   const [alternative, setAlternative] = useState("");
   const [saveError, setSaveError] = useState(false);
   const matchup = plan.matchups[index];
-  const chosen = pickups.find((pickup) => pickup.asset_id === candidate);
-  const alternatives = pickups.filter(
-    (item) => item.asset_id !== chosen?.asset_id,
-  );
+  const chosen =
+    waiver?.pickup ?? pickups.find((pickup) => pickup.asset_id === candidate);
+  const alternatives = waiver
+    ? []
+    : pickups.filter((item) => item.asset_id !== chosen?.asset_id);
   const other = alternatives.find((item) => item.asset_id === alternative);
   const scopedPickup = (item: Pickup) => ({
     ...item,
@@ -523,7 +542,7 @@ export default function MatchupPlanner({
           prefix="Remaining"
         />
       </details>
-      {pickups.length === 0 && (
+      {pickups.length === 0 && !waiverScenario && (
         <p className="fine-print">
           Enter a manual swap or rank NBA replacements above to use observed
           player rates.
@@ -534,12 +553,20 @@ export default function MatchupPlanner({
           Pickup to model
           <select
             value={
-              candidate === "manual" ? candidate : (chosen?.asset_id ?? "")
+              candidate === "manual" || waiver
+                ? candidate
+                : (chosen?.asset_id ?? "")
             }
             onChange={(event) => setCandidate(event.target.value)}
           >
             <option value="">Keep current roster</option>
             <option value="manual">Manual add/drop</option>
+            {waiverScenario && (
+              <option value="waiver">
+                Add {waiverScenario.pickup.name} / Drop{" "}
+                {waiverScenario.dropName}
+              </option>
+            )}
             {pickups.map((item) => (
               <option key={item.asset_id} value={item.asset_id}>
                 {item.name}
@@ -654,6 +681,13 @@ export default function MatchupPlanner({
           from={matchup.start}
           through={matchup.end}
         />
+      )}
+      {waiver && (
+        <p className="fine-print">
+          Waiver wire rates from {waiver.from} through {waiver.through}. Confirm
+          usable starts for each matchup to compare the swap with keeping your
+          roster.
+        </p>
       )}
       {pickup && chosen && snapshotId && dropId && (
         <StartEstimatePanel

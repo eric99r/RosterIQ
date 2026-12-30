@@ -2,6 +2,7 @@ import { useState } from "react";
 import { SelectedMovePreview } from "./AddDropComparison";
 import { readCategoryPriorities } from "./categoryPriorities";
 import type { Check } from "./handoff/manualPlans";
+import type { Pickup, WaiverScenario } from "./matchup/model";
 import { profileRequest } from "./profileApi";
 import { SlotMoves, type SlotMove } from "./ReplacementRankings";
 
@@ -37,6 +38,7 @@ interface Board {
     unknown: string[];
     checks: Check[];
     slot_moves: SlotMove[];
+    categories: Pickup["categories"];
   }[];
 }
 
@@ -51,6 +53,7 @@ const names = (keys: string[]) =>
 interface Context {
   managedId: string;
   snapshotId: string;
+  onPlan: (scenario: WaiverScenario) => void;
 }
 
 function Picks({
@@ -58,6 +61,7 @@ function Picks({
   offset,
   managedId,
   snapshotId,
+  onPlan,
 }: Context & {
   board: Board;
   offset: number;
@@ -193,6 +197,27 @@ function Picks({
                 .map((check) => (
                   <p key={check.key}>{check.detail}</p>
                 ))}
+              <button
+                className="button primary"
+                type="button"
+                onClick={() =>
+                  onPlan({
+                    pickup: {
+                      asset_id: item.add_id,
+                      name: item.add_name,
+                      availability: item.availability,
+                      categories: item.categories,
+                    },
+                    dropId: item.drop_id,
+                    dropName: item.drop_name,
+                    offset,
+                    from: board.from_date,
+                    through: board.through_date,
+                  })
+                }
+              >
+                Model swap in matchup planner
+              </button>
               <SelectedMovePreview
                 managedId={managedId}
                 snapshotId={snapshotId}
@@ -221,6 +246,7 @@ export default function WaiverBoard({
   snapshotId,
   categoryKeys,
   ready,
+  onPlan,
 }: Context & {
   categoryKeys: string[];
   ready: boolean;
@@ -290,6 +316,7 @@ export default function WaiverBoard({
               offset={offset}
               managedId={managedId}
               snapshotId={snapshotId}
+              onPlan={onPlan}
             />
             {(offset > 0 || board.next_offset !== null) && (
               <div className="pagination">
