@@ -18,6 +18,7 @@ import YahooLineupPanel from "./YahooLineupPanel";
 import StartEstimatePanel from "./StartEstimatePanel";
 import MatchupBaselinePanel from "./MatchupBaselinePanel";
 import PickupComparison from "./PickupComparison";
+import StartSensitivity from "./StartSensitivity";
 
 interface Plan {
   mode: ScoreMode;
@@ -755,6 +756,13 @@ export default function MatchupPlanner({
         />
       )}
       <Results matchup={matchup} pickup={pickup} mode={plan.mode} />
+      {pickup && (
+        <StartSensitivity
+          key={`${index}/${pickup.asset_id}`}
+          matchup={matchup}
+          pickup={pickup}
+        />
+      )}
       {chosen && dropId && alternatives.length > 0 && (
         <div className="research-filters">
           <label>
