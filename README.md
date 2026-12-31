@@ -567,6 +567,10 @@ confirm usable starts to compare keeping your roster with making the swap.
 Model a second waiver swap to compare the two most recently selected pairs.
 Both use the same keep-roster estimates. Confirm usable starts separately for
 each pair and week, then read the category edge across saved matchups.
+The selected swaps reopen with your matchup plan in the same browser while
+the roster snapshot matches. Syncing a changed roster requires selecting
+current waiver swaps again. **Clear saved waiver swaps** removes the two
+selections and keeps the saved matchups. Recheck availability before making a move.
 
 - Each saved priority gained scores +1 and each lost scores −1. The board
   shows positive scores with verified lineup fit and no known acquisition block.

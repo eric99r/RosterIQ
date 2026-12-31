@@ -11,6 +11,7 @@ import LeagueTransactions from "./LeagueTransactions";
 import TradeSuggestions from "./TradeSuggestions";
 import WaiverBoard from "./WaiverBoard";
 import type { WaiverScenario } from "./matchup/model";
+import { readSavedWaivers, saveWaivers } from "./matchup/savedWaivers";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -746,6 +747,7 @@ export default function MyTeams() {
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
   const [waiverScenarios, setWaiverScenarios] = useState<WaiverScenario[]>([]);
+  const [waiverSaveError, setWaiverSaveError] = useState(false);
   const current = teams?.find((team) => team.id === active);
   const categoryKeys =
     current?.league.sport === "NBA" &&
@@ -785,19 +787,34 @@ export default function MyTeams() {
     setRoster(null);
     setRosterError("");
     setWaiverScenarios([]);
+    setWaiverSaveError(false);
     if (activeId)
       getJson<Roster>(
         `${root}/managed-teams/${activeId}/roster`,
         controller.signal,
       )
         .then((data) => {
-          if (!controller.signal.aborted) setRoster(data);
+          if (controller.signal.aborted) return;
+          if (data.snapshot) {
+            setWaiverScenarios(readSavedWaivers(activeId, data.snapshot.id));
+          }
+          setRoster(data);
         })
         .catch(() => {
           if (!controller.signal.aborted) setRosterError(activeId);
         });
     return () => controller.abort();
   }, [activeId, revision]);
+  function updateWaivers(scenarios: WaiverScenario[]) {
+    if (!roster?.snapshot) return;
+    setWaiverScenarios(scenarios);
+    try {
+      saveWaivers(roster.managed_team_id, roster.snapshot.id, scenarios);
+      setWaiverSaveError(false);
+    } catch {
+      setWaiverSaveError(true);
+    }
+  }
   function applied(id: string, keepOpen = false) {
     if (!keepOpen) setPanel(null);
     setActive(id);
@@ -993,9 +1010,9 @@ export default function MyTeams() {
                     snapshotId={roster.snapshot.id}
                     categoryKeys={categoryKeys}
                     onPlan={(scenario) => {
-                      setWaiverScenarios((previous) => [
+                      updateWaivers([
                         scenario,
-                        ...previous
+                        ...waiverScenarios
                           .filter(
                             (item) =>
                               item.pickup.asset_id !==
@@ -1033,6 +1050,8 @@ export default function MyTeams() {
                     roster={roster.entries}
                     categoryKeys={categoryKeys}
                     waiverScenarios={waiverScenarios}
+                    onClearWaivers={() => updateWaivers([])}
+                    waiverSaveError={waiverSaveError}
                   />
                 )}
                 {roster.snapshot && categoryKeys.length > 0 && (
