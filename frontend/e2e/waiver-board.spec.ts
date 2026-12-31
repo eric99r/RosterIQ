@@ -310,11 +310,11 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   await page.reload();
   await expect(planner.getByLabel("Pickup to model")).toHaveValue("");
   await expect(comparison).toHaveCount(0);
-  await expect(
-    planner
-      .getByLabel("Matchup", { exact: true })
-      .getByRole("option", { name: "Upcoming matchup 1" }),
-  ).toHaveCount(1);
+  const matchupPicker = planner.locator("select").filter({
+    has: page.locator("option").filter({ hasText: /^Upcoming matchup 1$/ }),
+  });
+  await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
+  await expect(planner.getByLabel("Matchup start")).toHaveValue("2027-01-04");
 
   snapshotId = "snapshot";
   await page.reload();
@@ -324,9 +324,6 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   await page.reload();
   await expect(planner.getByLabel("Pickup to model")).toHaveValue("");
   await expect(comparison).toHaveCount(0);
-  await expect(
-    planner
-      .getByLabel("Matchup", { exact: true })
-      .getByRole("option", { name: "Upcoming matchup 1" }),
-  ).toHaveCount(1);
+  await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
+  await expect(planner.getByLabel("Matchup start")).toHaveValue("2027-01-04");
 });
