@@ -1,4 +1,11 @@
+import { useState } from "react";
 import { platformName, type Platform } from "../teamSelection";
+import {
+  outcomeLabels,
+  readOutcome,
+  saveOutcome,
+  type OutcomeStatus,
+} from "./manualOutcomes";
 import { planIdentity, type ManualPlan } from "./manualPlans";
 
 const providerLinks: Record<Platform, string> = {
@@ -95,9 +102,11 @@ export function ManualHandoff({
 export function ManualPlanHistory({
   plans,
   snapshotId,
+  teamId,
 }: {
   plans: ManualPlan[];
   snapshotId: string;
+  teamId: string;
 }) {
   if (!plans.length) return null;
   return (
@@ -107,28 +116,103 @@ export function ManualPlanHistory({
         Saved in this browser. Verify each plan in the provider before acting.
       </p>
       {plans.map((plan) => (
-        <details className="explanation" key={planIdentity(plan)}>
-          <summary>
-            {plan.addName} for {plan.dropName} · Not submitted
-          </summary>
-          {plan.snapshotId !== snapshotId && (
-            <p className="coverage-note">
-              Based on an earlier roster snapshot.
-            </p>
-          )}
-          <PlanDetails plan={plan} />
-          {plan.checks.length > 0 && (
-            <ul>
-              {plan.checks.map((check) => (
-                <li key={check.key}>
-                  {check.state === "review" ? "Review" : "Verified"} ·{" "}
-                  {check.detail}
-                </li>
-              ))}
-            </ul>
-          )}
-        </details>
+        <SavedPlan
+          key={planIdentity(plan)}
+          plan={plan}
+          teamId={teamId}
+          earlierSnapshot={plan.snapshotId !== snapshotId}
+        />
       ))}
+    </details>
+  );
+}
+
+function SavedPlan({
+  plan,
+  teamId,
+  earlierSnapshot,
+}: {
+  plan: ManualPlan;
+  teamId: string;
+  earlierSnapshot: boolean;
+}) {
+  const [outcome, setOutcome] = useState(() => readOutcome(teamId, plan));
+  const [selected, setSelected] = useState<OutcomeStatus | "">(
+    outcome?.status ?? "",
+  );
+  const [message, setMessage] = useState("");
+
+  function record() {
+    try {
+      setOutcome(saveOutcome(teamId, plan, selected));
+      setMessage(
+        selected
+          ? "Outcome recorded in this browser."
+          : "Recorded outcome cleared.",
+      );
+    } catch {
+      setMessage("Could not save the outcome in this browser.");
+    }
+  }
+
+  return (
+    <details className="explanation">
+      <summary>
+        {plan.addName} for {plan.dropName} ·{" "}
+        {outcome
+          ? `${outcomeLabels[outcome.status]} (self-reported)`
+          : "No outcome recorded"}
+      </summary>
+      {earlierSnapshot && (
+        <p className="coverage-note">Based on an earlier roster snapshot.</p>
+      )}
+      <PlanDetails plan={plan} />
+      {plan.checks.length > 0 && (
+        <ul>
+          {plan.checks.map((check) => (
+            <li key={check.key}>
+              {check.state === "review" ? "Review" : "Verified"} ·{" "}
+              {check.detail}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="fine-print">
+        Record what you saw in the fantasy app. This is your own record.
+      </p>
+      {outcome && (
+        <p className="fine-print">
+          Recorded {new Date(outcome.recordedAt).toLocaleString()}
+        </p>
+      )}
+      <div className="research-filters">
+        <label>
+          Outcome in fantasy app
+          <select
+            value={selected}
+            onChange={(event) => {
+              setSelected(event.target.value as OutcomeStatus | "");
+              setMessage("");
+            }}
+          >
+            <option value="">No outcome recorded</option>
+            {Object.entries(outcomeLabels).map(([status, label]) => (
+              <option key={status} value={status}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          className="button"
+          type="button"
+          onClick={record}
+          disabled={selected === (outcome?.status ?? "")}
+        >
+          {selected ? "Save outcome" : "Clear outcome"}
+        </button>
+      </div>
+      {message && <p role="status">{message}</p>}
     </details>
   );
 }

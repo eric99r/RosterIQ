@@ -726,7 +726,11 @@ export default function AddDropComparison({
         onSave={() => void compare(true)}
       />
       {result && notice && <p role="status">{notice}</p>}
-      <ManualPlanHistory plans={plans} snapshotId={snapshotId} />
+      <ManualPlanHistory
+        plans={plans}
+        snapshotId={snapshotId}
+        teamId={managedId}
+      />
       {categoryKeys.length > 0 && (
         <MatchupPlanner
           managedId={managedId}
