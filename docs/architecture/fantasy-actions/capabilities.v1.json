@@ -1,0 +1,60 @@
+{
+  "contract_version": 1,
+  "reviewed_on": "2026-12-25",
+  "default": {
+    "interface_evidence": "unreviewed",
+    "submission": "unavailable",
+    "reason": "unreviewed_platform_or_action"
+  },
+  "platforms": {
+    "yahoo": {
+      "sport": "NBA",
+      "read_access": "approved_app_and_user_oauth",
+      "current_connector_scope": "fspt-r",
+      "submission": "unavailable",
+      "reason": "provider_write_grant_unavailable",
+      "handoff": "manual",
+      "actions": {
+        "lineup_change": "documented_write",
+        "waiver_claim": "documented_write",
+        "add": "documented_write",
+        "drop": "documented_write",
+        "add_drop": "documented_write",
+        "trade_proposal": "documented_write",
+        "trade_response": "documented_write"
+      }
+    },
+    "espn": {
+      "sport": "NFL",
+      "read_access": "public_or_signed_in_read_context",
+      "submission": "unavailable",
+      "reason": "authorized_write_interface_unverified",
+      "handoff": "manual",
+      "actions": {
+        "lineup_change": "write_interface_unverified",
+        "waiver_claim": "write_interface_unverified",
+        "add": "write_interface_unverified",
+        "drop": "write_interface_unverified",
+        "add_drop": "write_interface_unverified",
+        "trade_proposal": "write_interface_unverified",
+        "trade_response": "write_interface_unverified"
+      }
+    },
+    "sleeper": {
+      "sport": "NFL",
+      "read_access": "public_read_only_api",
+      "submission": "unavailable",
+      "reason": "public_api_read_only",
+      "handoff": "manual",
+      "actions": {
+        "lineup_change": "read_only_api",
+        "waiver_claim": "read_only_api",
+        "add": "read_only_api",
+        "drop": "read_only_api",
+        "add_drop": "read_only_api",
+        "trade_proposal": "read_only_api",
+        "trade_response": "read_only_api"
+      }
+    }
+  }
+}

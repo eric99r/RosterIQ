@@ -1,0 +1,103 @@
+{
+  "contract_version": 1,
+  "cases": [
+    {
+      "name": "yahoo_lineup_with_read_grant",
+      "platform": "yahoo",
+      "sport": "NBA",
+      "action": "lineup_change",
+      "proposal": {
+        "managed_team_ref": "example-yahoo-team",
+        "season": 2026,
+        "lineup_date": "2026-12-26",
+        "moves": [{"asset_ref": "example-guard", "from": "BN", "to": "PG"}]
+      },
+      "expected": {
+        "interface_evidence": "documented_write",
+        "reason": "provider_write_grant_unavailable",
+        "handoff": "manual",
+        "state": "not_submitted",
+        "external_requests": 0
+      }
+    },
+    {
+      "name": "yahoo_waiver_preserves_zero_bid",
+      "platform": "yahoo",
+      "sport": "NBA",
+      "action": "waiver_claim",
+      "proposal": {
+        "managed_team_ref": "example-yahoo-team",
+        "season": 2026,
+        "add_asset_ref": "example-center",
+        "drop_asset_ref": "example-bench-center",
+        "budget_bid": 0
+      },
+      "expected": {
+        "interface_evidence": "documented_write",
+        "reason": "provider_write_grant_unavailable",
+        "handoff": "manual",
+        "state": "not_submitted",
+        "external_requests": 0
+      }
+    },
+    {
+      "name": "espn_public_profile_add_and_drop",
+      "platform": "espn",
+      "sport": "NFL",
+      "action": "add_drop",
+      "proposal": {
+        "managed_team_ref": "example-espn-team",
+        "season": 2026,
+        "add_asset_ref": "example-receiver",
+        "drop_asset_ref": "example-bench-receiver"
+      },
+      "expected": {
+        "interface_evidence": "write_interface_unverified",
+        "reason": "authorized_write_interface_unverified",
+        "handoff": "manual",
+        "state": "not_submitted",
+        "external_requests": 0
+      }
+    },
+    {
+      "name": "sleeper_waiver_with_unknown_budget",
+      "platform": "sleeper",
+      "sport": "NFL",
+      "action": "waiver_claim",
+      "proposal": {
+        "managed_team_ref": "example-sleeper-team",
+        "season": 2026,
+        "add_asset_ref": "example-back",
+        "remaining_budget": null
+      },
+      "expected": {
+        "interface_evidence": "read_only_api",
+        "reason": "public_api_read_only",
+        "handoff": "manual",
+        "unverified_fields": ["remaining_budget"],
+        "state": "not_submitted",
+        "external_requests": 0
+      }
+    },
+    {
+      "name": "sleeper_trade_is_a_proposal",
+      "platform": "sleeper",
+      "sport": "NFL",
+      "action": "trade_proposal",
+      "proposal": {
+        "managed_team_ref": "example-sleeper-team",
+        "other_team_ref": "example-counterparty",
+        "season": 2026,
+        "give_asset_refs": ["example-quarterback"],
+        "receive_asset_refs": ["example-defensive-unit"]
+      },
+      "expected": {
+        "interface_evidence": "read_only_api",
+        "reason": "public_api_read_only",
+        "handoff": "manual",
+        "state": "not_submitted",
+        "external_requests": 0
+      }
+    }
+  ]
+}

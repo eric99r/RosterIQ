@@ -641,6 +641,14 @@ Sleeper NFL and multiple accounts.
 The [NBA trade suggestions panel](docs/architecture/nba-trade-suggestions.md)
 compares one-for-one proposals with the other teams in a saved NBA league.
 
+## Fantasy actions (MVP 4)
+
+The [provider capability review](docs/architecture/fantasy-action-capabilities.md)
+covers lineup changes, waivers, adds and drops, and trades. The manual handoff
+workflow lets you preview supported decisions in RosterIQ and complete them
+in Yahoo Fantasy, ESPN Fantasy, or Sleeper. The review describes how to qualify a
+future write integration.
+
 ## MVP 2.5 readiness
 
 Public research import history is restricted to the registered public datasets.

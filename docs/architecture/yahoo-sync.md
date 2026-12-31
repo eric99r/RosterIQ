@@ -17,6 +17,11 @@ and any URL or app details requested by Yahoo. Approval is independent of
 creating OAuth credentials in Yahoo Developer Network. OAuth can succeed while
 the Fantasy Sports resource endpoints still deny access.
 
+The current application form states that write access is unavailable. See the
+[fantasy action capability review](fantasy-action-capabilities.md) for the
+manual handoff and the distinction between documented operations and the
+connection's approved scope.
+
 After approval, configure the approved Yahoo client and exact registered
 callback URI using the variables in `.env.example`. Copy them to the ignored
 `.env` at the repository root for Compose. Keep the client secret and encryption
