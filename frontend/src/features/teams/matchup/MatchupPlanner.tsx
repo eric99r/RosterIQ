@@ -274,6 +274,8 @@ export default function MatchupPlanner({
   availabilityOffset: rankedOffset = 0,
   yahoo = false,
   waiverScenarios = [],
+  onClearWaivers,
+  waiverSaveError = false,
 }: {
   managedId: string;
   pickups: Pickup[];
@@ -282,6 +284,8 @@ export default function MatchupPlanner({
   availabilityOffset?: number;
   yahoo?: boolean;
   waiverScenarios?: WaiverScenario[];
+  onClearWaivers?: () => void;
+  waiverSaveError?: boolean;
 }) {
   const [waiverScenario, previousWaiver] = waiverScenarios;
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
@@ -440,6 +444,16 @@ export default function MatchupPlanner({
           {new Date(matchup.yahoo.observed_at).toLocaleString()}. Shooting
           categories need makes and attempts for estimates.
         </p>
+      )}
+      {waiverSaveError && (
+        <p role="alert">This browser could not update saved waiver swaps.</p>
+      )}
+      {waiverScenario && onClearWaivers && (
+        <div className="team-actions">
+          <button className="button" type="button" onClick={onClearWaivers}>
+            Clear saved waiver swaps
+          </button>
+        </div>
       )}
       <div className="research-filters">
         <label>
@@ -711,7 +725,7 @@ export default function MatchupPlanner({
         <p className="fine-print">
           Waiver wire rates from {waiver.from} through {waiver.through}. Confirm
           usable starts for each matchup to compare the swap with keeping your
-          roster.
+          roster. Check current availability before making a move.
         </p>
       )}
       {pickup && chosen && snapshotId && dropId && (

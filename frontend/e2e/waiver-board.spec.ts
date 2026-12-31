@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test("NBA waiver dashboard filters, rechecks a swap and clears the old page on failure", async ({
+test("NBA waiver swaps survive reload and stay tied to the saved roster", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 });
@@ -40,12 +40,13 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
       },
     }),
   );
+  let snapshotId = "snapshot";
   await page.route("**/managed-teams/demo/roster", (route) =>
     route.fulfill({
       json: {
         managed_team_id: "demo",
         snapshot: {
-          id: "snapshot",
+          id: snapshotId,
           scope: "league",
           source: "manual",
           roster_count: 10,
@@ -298,4 +299,34 @@ test("NBA waiver dashboard filters, rechecks a swap and clears the old page on f
   await expect(board.getByText("Cameron Brooks", { exact: true })).toHaveCount(
     0,
   );
+  const priorReads = reads.length;
+  await page.reload();
+  await expect(
+    comparison.getByRole("row", { name: /Upcoming matchup 1/ }),
+  ).toContainText("Cameron Brooks by 1");
+  expect(reads).toHaveLength(priorReads);
+
+  snapshotId = "new-snapshot";
+  await page.reload();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue("");
+  await expect(comparison).toHaveCount(0);
+  await expect(
+    planner
+      .getByLabel("Matchup", { exact: true })
+      .getByRole("option", { name: "Upcoming matchup 1" }),
+  ).toHaveCount(1);
+
+  snapshotId = "snapshot";
+  await page.reload();
+  await planner
+    .getByRole("button", { name: "Clear saved waiver swaps" })
+    .click();
+  await page.reload();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue("");
+  await expect(comparison).toHaveCount(0);
+  await expect(
+    planner
+      .getByLabel("Matchup", { exact: true })
+      .getByRole("option", { name: "Upcoming matchup 1" }),
+  ).toHaveCount(1);
 });
