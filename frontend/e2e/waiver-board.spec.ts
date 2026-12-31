@@ -234,6 +234,40 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
     .locator("..");
   await expect(rebounds.getByRole("cell").last()).toContainText("18");
   await expect(rebounds.getByRole("cell").last()).toContainText("Could swing");
+  await planner
+    .getByText("What if the pickup starts fewer games?", { exact: true })
+    .click();
+  await expect(
+    planner.getByLabel("Pickup starts in this scenario"),
+  ).toHaveValue("0");
+  await expect(
+    planner.getByText("REB · Lead → Trail", { exact: true }),
+  ).toBeVisible();
+  await expect(planner.getByLabel("Usable starts for pickup")).toHaveValue("1");
+  await expect(rebounds.getByRole("cell").last()).toContainText("18");
+  await planner.getByLabel("Usable starts for pickup").fill("2");
+  await expect(
+    planner.getByLabel("Pickup starts in this scenario"),
+  ).toHaveCount(0);
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
+  await planner
+    .getByText("What if the pickup starts fewer games?", { exact: true })
+    .click();
+  await expect(
+    planner.getByLabel("Pickup starts in this scenario"),
+  ).toHaveValue("1");
+  await planner.getByLabel("Pickup starts in this scenario").fill("0");
+  await expect(
+    planner.getByText("REB · Lead → Trail", { exact: true }),
+  ).toBeVisible();
+  await expect(planner.getByLabel("Usable starts for pickup")).toHaveValue("2");
+  await expect(rebounds.getByRole("cell").last()).toContainText("28");
+  await planner.getByLabel("Usable starts for pickup").fill("1");
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
   const preview = page.waitForRequest(
     "**/managed-teams/demo/add-drop-comparison?*",
   );

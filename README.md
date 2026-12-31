@@ -567,6 +567,9 @@ confirm usable starts to compare keeping your roster with making the swap.
 Model a second waiver swap to compare the two most recently selected pairs.
 Both use the same keep-roster estimates. Confirm usable starts separately for
 each pair and week, then read the category edge across saved matchups.
+After confirming starts for a matchup, open **What if the pickup starts fewer
+games?** to see which category outcomes change. The scenario keeps the drop's
+lost starts fixed and preserves the confirmed plan.
 The selected swaps reopen with your matchup plan in the same browser while
 the roster snapshot matches. Syncing a changed roster requires selecting
 current waiver swaps again. **Clear saved waiver swaps** removes the two
