@@ -22,8 +22,9 @@ from app.profiles.comparison.trade_schemas import TradePage
 from app.profiles.historical import service as scoring_service
 from app.profiles.historical.schemas import HistoricalScoring
 from app.profiles.models import Platform, PlatformAccount
+from app.profiles.research import category_strategy
 from app.profiles.research import service as research_service
-from app.profiles.research.schemas import ResearchContext
+from app.profiles.research.schemas import CategoryStrategy, ResearchContext
 from app.profiles.roster_schemas import (
     ImportPreview,
     ImportResult,
@@ -205,6 +206,14 @@ def historical_scoring(
         date_from,
         date_to,
     )
+
+
+@router.get("/managed-teams/{managed_id}/category-strategy", response_model=CategoryStrategy)
+def nba_category_strategy(
+    managed_id: UUID, session: Database, response: Response, snapshot_id: UUID
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(category_strategy.read_strategy, session, managed_id, snapshot_id)
 
 
 @router.get("/managed-teams/{managed_id}/research-context", response_model=ResearchContext)

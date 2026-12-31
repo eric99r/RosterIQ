@@ -76,7 +76,7 @@ export default function ReplacementRankings({
           <p className="fine-print">
             Uses observed games and ranks this provider page by priority
             categories improved minus those worsened. Edit your priorities in
-            League settings.
+            NBA category strategy.
           </p>
           {result.observed_at && (
             <p className="fine-print">

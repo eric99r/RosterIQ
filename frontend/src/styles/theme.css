@@ -39,6 +39,79 @@
   gap: 5px;
   overflow-wrap: anywhere;
 }
+.nba-strategy {
+  display: grid;
+  gap: 12px;
+}
+.nba-strategy h3 {
+  font-size: 1rem;
+}
+.nba-strategy p {
+  margin: 6px 0;
+}
+.nba-strategy-depth,
+.nba-strategy-heading {
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 10px;
+}
+.nba-strategy-depth .team-actions {
+  margin: 8px 0;
+}
+.nba-strategy-depth .button[aria-pressed="true"],
+.nba-strategy-card.is-selected {
+  border-color: var(--accent);
+  background: #143832;
+}
+.nba-strategy-depth .button span,
+.nba-strategy-players span {
+  color: var(--muted);
+  margin-left: 0.3rem;
+}
+.nba-strategy-players {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+}
+.nba-strategy-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.nba-strategy-grid {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 175px), 1fr));
+  gap: 8px;
+}
+.nba-strategy-card {
+  display: grid;
+  align-content: start;
+  gap: 4px;
+  min-height: 66px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 9px 11px;
+  background: var(--surface);
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.nba-strategy-card input {
+  accent-color: var(--accent);
+  vertical-align: middle;
+  margin: 0 3px 0 0;
+}
+.nba-strategy-card span,
+.nba-strategy-card small {
+  color: var(--muted);
+}
 @media (max-width: 680px) {
   .settings-review {
     grid-template-columns: minmax(0, 1fr);

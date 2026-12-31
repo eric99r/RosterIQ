@@ -104,7 +104,7 @@ function Picks({
           verified slot appear. Team needs break ties.
         </p>
         <p>
-          Set priorities in League settings and refresh this board. Without
+          Set pickup priorities in NBA category strategy and refresh this board. Without
           priorities, we target categories where your team trails the median of
           at least three opponents. If no gaps are clear, we use all categories.
         </p>

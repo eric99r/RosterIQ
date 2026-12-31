@@ -529,8 +529,8 @@ import. It displays scoring weights and bonuses, positions and roster slots,
 lineup locks, waiver settings, and weekly and season acquisition limits.
 **Needs verification** identifies settings the import left unresolved.
 
-For category leagues, **My category priorities** saves personal choices for
-that managed team in the current browser. League scoring continues to use the
+For NBA category leagues, **Pickup priorities** in **NBA category strategy**
+saves personal choices for that team in the current browser. League scoring uses the
 saved league settings. Yahoo setup and the manual roster format are documented
 in [Yahoo synchronization](docs/architecture/yahoo-sync.md) and
 [roster imports](docs/architecture/roster-import.md).
@@ -582,7 +582,7 @@ selections and keeps the saved matchups. Recheck availability before making a mo
   trails the median of at least three other teams. If there are no confirmed
   gaps, it uses all configured categories. Team needs also break ties, followed
   by overall category balance, evidence coverage and fewer lineup changes.
-  Refresh after editing **My category priorities** in **League settings**.
+  Refresh after editing **Pickup priorities** in **NBA category strategy**.
 - The 30-day window ends on the latest rostered regular-season game on or before
   the snapshot date. Each player needs three played games. League comparisons
   require observations for at least 75% of each team's starters and bench and
@@ -599,7 +599,7 @@ retain their existing comparison tools.
 
 In **My Teams**, open **Add/drop comparison** and check available players.
 For an NBA categories league, select the player to drop and click **Rank NBA
-replacements**. The list uses the priorities from **League settings** and
+replacements**. The list uses the priorities from **NBA category strategy** and
 shows each candidate's category impact and required slot changes.
 Choose a free agent or waiver candidate, choose a current starter or bench player,
 and compare historical contributions under the saved league rules. The result
@@ -624,6 +624,10 @@ feed returns. Check Yahoo for pending claims, lineup changes, or earlier moves.
 
 The [comparison notes](docs/architecture/add-drop-comparison.md) describe
 coverage, NBA percentage calculations, and the provider handoff.
+
+The [NBA category strategy panel](docs/architecture/nba-category-strategy.md)
+shows position depth and suggests priorities from recent league roster
+evidence. Pick the categories you want to use in add/drop research.
 
 The [NBA matchup planner](docs/architecture/nba-matchup-planner.md) compares
 keeping your roster with a pickup against current and upcoming opponents

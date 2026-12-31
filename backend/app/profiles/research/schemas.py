@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 from uuid import UUID
 
@@ -34,3 +34,35 @@ class ResearchContext(BaseModel):
     provider_observed_at: datetime | None
     next_offset: int | None
     entries: list[LeagueEvidence]
+
+
+class CategoryGuide(BaseModel):
+    key: str
+    unit: Literal["total", "percent"] | None
+    team_value: float | None
+    league_median: float | None
+    contributors: int
+    comparable_teams: int
+    guidance: Literal["strength", "competitive", "needs_support", "insufficient"]
+
+
+class PositionStat(BaseModel):
+    key: str
+    unit: Literal["total", "percent"]
+    value: float | None
+    attempts: float | None
+
+
+class PositionPlayer(BaseModel):
+    entry_id: UUID
+    games: int
+    categories: list[PositionStat]
+
+
+class CategoryStrategy(BaseModel):
+    status: Literal["needs_rosters", "needs_games", "analyzed"]
+    from_date: date | None
+    through_date: date | None
+    roster_players: int
+    categories: list[CategoryGuide]
+    players: list[PositionPlayer]
