@@ -41,9 +41,70 @@ def historical_rows(session, sport, asset_type, key, season, phase, date_from, d
             "gameday": played_on,
             "week": getattr(log, "week", None),
             "opponent": log.opponent,
+            "team": log.team,
         }
         rows.append((game, log.stats))
     return rows, excluded
+
+
+def asset_history(session, asset, season, phase, date_from, date_to):
+    ids = session.scalars(
+        select(ProviderIdentity.id).where(
+            ProviderIdentity.asset_id == asset.id,
+            ProviderIdentity.provenance != "players API",
+        )
+    ).all()
+    keys = statistical_ids(session, asset.sport, asset.asset_type, asset.id, ids)
+    key = unique_statistical_id(keys)
+    rows, excluded = (
+        historical_rows(
+            session,
+            asset.sport,
+            asset.asset_type,
+            key,
+            season,
+            phase,
+            date_from,
+            date_to,
+        )
+        if key is not None
+        else ([], 0)
+    )
+    return rows, excluded, keys
+
+
+def evaluate(rows, settings, asset, source, keys):
+    if settings.scoring_format == "points":
+        result = scoring.points_result(rows, settings, asset.sport, asset.asset_type, source)
+    elif settings.scoring_format in ("categories", "rotisserie"):
+        result = scoring.category_result(rows, settings, asset.sport, source)
+    else:
+        result = {
+            "games": [],
+            "categories": [],
+            "issues": ["Scoring format was not provided"],
+            "complete_games": None,
+            "points_total": None,
+            "points_average": None,
+        }
+    if not rows:
+        if unique_statistical_id(keys) is None:
+            reason = (
+                "Ambiguous statistical identity" if keys else "No verified statistical identity"
+            )
+        else:
+            reason = "No eligible historical games in the selected window"
+        result["issues"].append(reason)
+        status = "unavailable"
+    elif (
+        result["issues"]
+        or (settings.scoring_format == "points" and result["complete_games"] != len(rows))
+        or any(item["games_observed"] != len(rows) for item in result["categories"])
+    ):
+        status = "incomplete"
+    else:
+        status = "available"
+    return {**result, "status": status}
 
 
 def historical_scoring(session, managed_id, asset_id, snapshot_id, phase, date_from, date_to):
@@ -67,64 +128,9 @@ def historical_scoring(session, managed_id, asset_id, snapshot_id, phase, date_f
     if snapshot is None:
         raise ProfileNotFound("Roster snapshot not found")
     version = settings_view(require(session, LeagueSettingsVersion, snapshot.settings_version_id))
-    settings = version.settings
-    ids = session.scalars(
-        select(ProviderIdentity.id).where(
-            ProviderIdentity.asset_id == asset.id,
-            ProviderIdentity.provenance != "players API",
-        )
-    ).all()
-    keys = statistical_ids(session, league.sport, asset.asset_type, asset.id, ids)
-    key = unique_statistical_id(keys)
-    rows, excluded = (
-        historical_rows(
-            session,
-            league.sport,
-            asset.asset_type,
-            key,
-            league.season,
-            phase,
-            date_from,
-            date_to,
-        )
-        if key is not None
-        else ([], 0)
-    )
-    if settings.scoring_format == "points":
-        result = scoring.points_result(
-            rows, settings, league.sport, asset.asset_type, snapshot.source
-        )
-    elif settings.scoring_format in ("categories", "rotisserie"):
-        result = scoring.category_result(rows, settings, league.sport, snapshot.source)
-    else:
-        result = {
-            "games": [],
-            "categories": [],
-            "issues": ["Scoring format was not provided"],
-            "complete_games": None,
-            "points_total": None,
-            "points_average": None,
-        }
-    if not rows:
-        if key is None:
-            reason = (
-                "Ambiguous statistical identity" if keys else "No verified statistical identity"
-            )
-        else:
-            reason = "No eligible historical games in the selected window"
-        result["issues"].append(reason)
-        status = "unavailable"
-    elif (
-        result["issues"]
-        or (settings.scoring_format == "points" and result["complete_games"] != len(rows))
-        or any(item["games_observed"] != len(rows) for item in result["categories"])
-    ):
-        status = "incomplete"
-    else:
-        status = "available"
+    rows, excluded, keys = asset_history(session, asset, league.season, phase, date_from, date_to)
     return {
-        **result,
-        "status": status,
+        **evaluate(rows, version.settings, asset, snapshot.source, keys),
         "managed_team_id": managed.id,
         "snapshot_id": snapshot.id,
         "asset_id": asset.id,
@@ -137,7 +143,7 @@ def historical_scoring(session, managed_id, asset_id, snapshot_id, phase, date_f
         "settings_version_id": version.id,
         "settings_version": version.version,
         "scoring_source": snapshot.source,
-        "scoring_format": settings.scoring_format,
+        "scoring_format": version.settings.scoring_format,
         "games_observed": len(rows),
         "nba_games_excluded": excluded,
     }

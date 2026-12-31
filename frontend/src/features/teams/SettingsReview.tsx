@@ -1,5 +1,9 @@
 import { useState } from "react";
 import {
+  categoryPriorityKey,
+  readCategoryPriorities,
+} from "./categoryPriorities";
+import {
   platformName,
   slotLabel,
   type Settings,
@@ -72,17 +76,6 @@ function ScoringWeights({ weights }: { weights: [string, number | null][] }) {
   );
 }
 
-function readPriorities(key: string): string[] {
-  try {
-    const data: unknown = JSON.parse(localStorage.getItem(key) ?? "[]");
-    return Array.isArray(data)
-      ? data.filter((value): value is string => typeof value === "string")
-      : [];
-  } catch {
-    return [];
-  }
-}
-
 function CategoryPriorities({
   managedId,
   categories,
@@ -90,8 +83,10 @@ function CategoryPriorities({
   managedId: string;
   categories: { key: string }[];
 }) {
-  const key = `rosteriq.categoryPriorities.${managedId}`;
-  const [priorities, setPriorities] = useState(() => readPriorities(key));
+  const key = categoryPriorityKey(managedId);
+  const [priorities, setPriorities] = useState(() =>
+    readCategoryPriorities(managedId),
+  );
   const [error, setError] = useState(false);
   function toggle(category: string, checked: boolean) {
     const allowed = new Set(categories.map((item) => item.key));

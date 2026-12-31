@@ -1,5 +1,9 @@
 import { DateRange } from "../../shared/PlayerFilters";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { SelectedMovePreview } from "../teams/AddDropComparison";
+import { LeagueBadge, LeagueControls } from "./league/LeagueContext";
+import { useLeagueResearch } from "./league/useLeagueResearch";
+import { comparisonLeaders, type Basis } from "./comparisonLeaders";
 import {
   advancedEvidence,
   advancedValue,
@@ -37,6 +41,7 @@ interface Summary {
 }
 interface Entry {
   selection: string;
+  resolved_selection: string;
   name: string;
   identity_status: string;
   reason: string | null;
@@ -72,6 +77,10 @@ function initialParams() {
 
 export default function Comparison() {
   const [initial] = useState(initialParams);
+  const [basis, setBasis] = useState<Basis>(
+    initial.get("basis") === "totals" ? "stats" : "averages",
+  );
+  const focusResults = useRef(initial.get("focus") === "results");
   const [sport, setSport] = useState<Sport>(
     initial.get("sport") === "NBA" ? "NBA" : "NFL",
   );
@@ -168,11 +177,15 @@ export default function Comparison() {
   }, [sport, assetType, query, searchOffset, retry]);
 
   useEffect(() => {
+    setCopyMessage("");
+    const suffix = basis === "stats" ? "&basis=totals" : "";
+    window.history.replaceState(null, "", `#compare?${search}${suffix}`);
+  }, [search, basis]);
+
+  useEffect(() => {
     const controller = new AbortController();
     setResult(null);
     setError(false);
-    setCopyMessage("");
-    window.history.replaceState(null, "", `#compare?${search}`);
     if (ids.length && season && !invalid) {
       getJson<Result>(`/api/v1/comparison?${search}`, controller.signal)
         .then((data) => {
@@ -184,6 +197,15 @@ export default function Comparison() {
     }
     return () => controller.abort();
   }, [search, season, ids.length, invalid, retry]);
+
+  useEffect(() => {
+    if (!focusResults.current || !result || (!candidates && !searchError))
+      return;
+    focusResults.current = false;
+    const overview = document.getElementById("comparison-overview");
+    overview?.focus({ preventScroll: true });
+    overview?.scrollIntoView({ block: "start" });
+  }, [result, candidates, searchError]);
 
   function changeSport(value: Sport) {
     setSport(value);
@@ -311,8 +333,25 @@ export default function Comparison() {
             />
           </label>
         </div>
+        {ids.length >= 2 && result && (
+          <div className="comparison-shortcut">
+            <button
+              type="button"
+              className="button primary"
+              onClick={() => {
+                const table = document.getElementById("comparison-results");
+                table?.focus({ preventScroll: true });
+                document
+                  .getElementById("stat-leaders")
+                  ?.scrollIntoView({ block: "start" });
+              }}
+            >
+              View comparison ({ids.length})
+            </button>
+          </div>
+        )}
         <div className="table-scroll">
-          <table className="research-table">
+          <table className="research-table comparison-options">
             <caption>Matching selections</caption>
             <thead>
               <tr>
@@ -325,7 +364,13 @@ export default function Comparison() {
             <tbody>
               {candidates?.items.map((c) => (
                 <tr key={c.id}>
-                  <td>{c.name}</td>
+                  <td>
+                    {c.name}
+                    <small className="candidate-detail">
+                      {c.team ?? "Unknown"} · {c.position ?? "Unknown"} ·{" "}
+                      {c.resolution}
+                    </small>
+                  </td>
                   <td>
                     {c.team ?? "Unknown"} / {c.position ?? "Unknown"}
                   </td>
@@ -413,14 +458,74 @@ export default function Comparison() {
       ) : ids.length > 0 && !result && !invalid && !statusError ? (
         <p role="status">Loading comparison…</p>
       ) : (
-        result && <ComparisonTable result={result} />
+        result && (
+          <ComparisonTable
+            key={search}
+            result={result}
+            basis={basis}
+            onBasis={setBasis}
+            sport={sport}
+            season={Number(season)}
+            phase={phase}
+            from={from}
+            through={through}
+          />
+        )
       )}
     </section>
   );
 }
 
-function ComparisonTable({ result }: { result: Result }) {
+function ComparisonTable({
+  result,
+  basis,
+  onBasis,
+  sport,
+  season,
+  phase,
+  from,
+  through,
+}: {
+  result: Result;
+  basis: Basis;
+  onBasis: (basis: Basis) => void;
+  sport: Sport;
+  season: number;
+  phase: string;
+  from: string;
+  through: string;
+}) {
+  const league = useLeagueResearch(sport, season);
+  const { context, team } = league;
+  const selections = result.items.map((row) => {
+    const id = row.resolved_selection.startsWith("athlete:")
+      ? row.resolved_selection.slice("athlete:".length)
+      : null;
+    return { row, badge: league.asset(id) };
+  });
+  const pickups = [];
+  const roster = [];
+  for (const { row, badge } of selections) {
+    if (!badge?.evidence) continue;
+    const choice = { id: badge.evidence.asset_id, name: row.name };
+    if (badge.status === "owned" && badge.evidence.on_my_team)
+      roster.push(choice);
+    if (badge.status === "available" || badge.status === "waivers")
+      pickups.push(choice);
+  }
   const rates = Object.keys(result.items[0]?.summary.rates ?? {});
+  const { byMetric, byPlayer } = comparisonLeaders(
+    result.items.map((row) => row.summary),
+    basis,
+  );
+  function lead(key: string, index: number) {
+    const best = byMetric.get(key);
+    return best?.includes(index)
+      ? best.length > 1
+        ? "Tied lead"
+        : "Leads"
+      : undefined;
+  }
   const advanced = [
     ...new Set(
       result.items.flatMap((item) =>
@@ -436,17 +541,113 @@ function ComparisonTable({ result }: { result: Result }) {
     ),
   ];
   return (
-    <section className="catalog" aria-label="Historical comparison">
+    <section
+      className="catalog"
+      id="comparison-overview"
+      tabIndex={-1}
+      aria-label="Historical comparison"
+    >
       <div className="catalog-title">
         <h2>Historical comparison</h2>
       </div>
-      <p className="coverage-note">
-        Each metric shows total and per-game average across {result.denominator}
-        . Coverage shows games with the metric / selected games. Percentages use
+      {result.items.length >= 2 && (
+        <div className="comparison-league">
+          <LeagueControls league={league} />
+          {context?.provider_status === "unchecked" && phase === "REG" && (
+            <p className="fine-print">
+              Check availability to preview a swap between a roster player and a
+              pickup. Only resolved selections can be matched to your league.
+            </p>
+          )}
+          {team &&
+            context?.snapshot_id &&
+            context.freshness === "fresh" &&
+            context.coverage === "complete_league" &&
+            context.provider_status === "checked" &&
+            (phase === "REG" ? (
+              <SelectedMovePreview
+                managedId={team.id}
+                snapshotId={context.snapshot_id}
+                offset={league.scan?.offset ?? 0}
+                pickups={pickups}
+                roster={roster}
+                from={from}
+                through={through}
+              />
+            ) : (
+              <p className="fine-print">
+                Select regular season to preview a roster move.
+              </p>
+            ))}
+        </div>
+      )}
+      {result.items.length >= 2 && (
+        <section
+          id="stat-leaders"
+          className="comparison-leaders"
+          aria-label="Stat leaders"
+        >
+          <div className="leader-heading">
+            <h3>
+              {sport === "NBA" ? "Nine-category leaders" : "Stat leaders"}
+            </h3>
+            <div role="group" aria-label="Compare by">
+              <button
+                className="button"
+                aria-pressed={basis === "averages"}
+                onClick={() => onBasis("averages")}
+              >
+                Per game
+              </button>
+              <button
+                className="button"
+                aria-pressed={basis === "stats"}
+                onClick={() => onBasis("stats")}
+              >
+                Totals
+              </button>
+            </div>
+          </div>
+          <div aria-live="polite">
+            {byMetric.size ? (
+              result.items.map((row, i) => (
+                <div key={row.selection} className="leader-line">
+                  <strong>{row.name}</strong>
+                  <span>{byPlayer[i].join(" · ") || "No leads"}</span>
+                </div>
+              ))
+            ) : (
+              <p>
+                No clear leads. Stats are tied or missing for one or more
+                selections.
+              </p>
+            )}
+          </div>
+          <p>
+            {sport === "NBA"
+              ? "Fewer turnovers are better."
+              : result.metrics.includes("sacks")
+                ? "Fewer scoreboard points against are better."
+                : "Fewer interceptions thrown and lost fumbles are better."}{" "}
+            Only stats available for everyone can lead.
+          </p>
+        </section>
+      )}
+      <p className="fine-print">
+        Coverage shows games with data / {result.denominator}. Percentages use
         combined makes and attempts. Missing values display as —.
       </p>
-      <div className="table-scroll">
-        <table className="research-table">
+      <div
+        id="comparison-results"
+        className="table-scroll comparison-results"
+        role="region"
+        aria-label="Comparison results"
+        tabIndex={0}
+      >
+        <table
+          className="research-table"
+          style={{ minWidth: `${7 + result.items.length * 6.5}rem` }}
+        >
           <caption>Side-by-side statistics</caption>
           <thead>
             <tr>
@@ -461,6 +662,16 @@ function ComparisonTable({ result }: { result: Result }) {
             </tr>
           </thead>
           <tbody>
+            {context && result.items.length >= 2 && (
+              <tr>
+                <th scope="row">League status</th>
+                {selections.map(({ row, badge }) => (
+                  <td key={row.selection}>
+                    <LeagueBadge badge={badge} />
+                  </td>
+                ))}
+              </tr>
+            )}
             <tr>
               <th scope="row">Games</th>
               {result.items.map((row) => (
@@ -476,46 +687,46 @@ function ComparisonTable({ result }: { result: Result }) {
                 </td>
               ))}
             </tr>
-            <tr>
-              <th scope="row">Source / refresh</th>
-              {result.items.map((row) => (
-                <td key={row.selection}>
-                  {row.reason ?? row.source_status?.source ?? "Unknown"}
-                  <br />
-                  {row.source_status?.freshness ?? "Unknown"}
-                  <br />
-                  {row.source_status?.last_successful_run?.ended_at
-                    ? new Date(
-                        row.source_status.last_successful_run.ended_at,
-                      ).toLocaleString()
-                    : "Refresh time unknown"}
-                </td>
-              ))}
-            </tr>
             {result.metrics.map((key) => (
               <tr key={key}>
                 <th scope="row">{metricLabel(key)}</th>
-                {result.items.map((row) => (
-                  <td key={row.selection}>
-                    <strong>{number(row.summary.stats[key])}</strong>
-                    <br />
-                    <small>{number(row.summary.averages[key])} / game</small>
-                    <br />
-                    <small>
-                      {row.summary.coverage[key]?.observed ?? 0}/
-                      {row.summary.logs} games
-                    </small>
-                  </td>
-                ))}
+                {result.items.map((row, index) => {
+                  const badge = lead(key, index);
+                  const total = number(row.summary.stats[key]);
+                  const average = number(row.summary.averages[key]) + " / game";
+                  return (
+                    <td
+                      key={row.selection}
+                      className={badge ? "stat-lead" : undefined}
+                    >
+                      {badge && <small className="lead-label">{badge}</small>}
+                      <strong>{basis === "stats" ? total : average}</strong>
+                      <br />
+                      <small>
+                        {basis === "stats" ? average : total + " total"}
+                      </small>
+                      <br />
+                      <small>
+                        {row.summary.coverage[key]?.observed ?? 0}/
+                        {row.summary.logs} games
+                      </small>
+                    </td>
+                  );
+                })}
               </tr>
             ))}
             {rates.map((key) => (
               <tr key={key}>
                 <th scope="row">{metricLabel(key)}</th>
-                {result.items.map((row) => {
+                {result.items.map((row, index) => {
                   const rate = row.summary.rates[key];
+                  const badge = lead(key, index);
                   return (
-                    <td key={row.selection}>
+                    <td
+                      key={row.selection}
+                      className={badge ? "stat-lead" : undefined}
+                    >
+                      {badge && <small className="lead-label">{badge}</small>}
                       {rate?.value == null ? "—" : number(rate.value) + "%"}
                       <br />
                       <small>
@@ -578,12 +789,27 @@ function ComparisonTable({ result }: { result: Result }) {
                 })}
               </tr>
             ))}
+            <tr>
+              <th scope="row">Source / refresh</th>
+              {result.items.map((row) => (
+                <td key={row.selection}>
+                  {row.reason ?? row.source_status?.source ?? "Unknown"}
+                  <br />
+                  {row.source_status?.freshness ?? "Unknown"}
+                  <br />
+                  {row.source_status?.last_successful_run?.ended_at
+                    ? new Date(
+                        row.source_status.last_successful_run.ended_at,
+                      ).toLocaleString()
+                    : "Refresh time unknown"}
+                </td>
+              ))}
+            </tr>
           </tbody>
         </table>
       </div>
       <p className="fine-print">
-        Historical values use the latest corrected source snapshot. Current
-        fantasy league availability and projections are unavailable.
+        Historical values use the latest corrected source snapshot.
       </p>
     </section>
   );

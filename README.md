@@ -91,7 +91,14 @@ research pages link directly to their sport's trend view. See
 [trend rules and examples](docs/architecture/trends.md), or try the API through
 `http://localhost:8000/docs`.
 
-Open `http://localhost:3000/#compare` for standalone historical comparisons.
+The [trend evaluation protocol](docs/architecture/trend-evaluation.md) shows how
+to capture current public observations and compare trend labels against a later
+holdout.
+
+In **Discover**, check two to four players or team defenses and use **Compare**.
+Selections survive searches, pagination and browser Back within the app. Switching
+sports or changing between players and D/ST clears them. You can also open
+`http://localhost:3000/#compare` for standalone historical comparisons.
 Choose two to four canonical athletes, source identities awaiting resolution,
 or NFL D/ST units of the same asset type. Season, phase and optional date bounds
 apply to all selections. The URL stores the stable identity keys and period.
@@ -100,6 +107,28 @@ weighted percentage components, missing-value coverage and source refresh times.
 NBA denominators include explicitly played games. NFL and D/ST denominators use
 recorded games. A source identity with no matching statistical record remains
 visible with unavailable metrics. Conflicting statistical mappings require review.
+
+**Per game** and **Totals** switch the comparison highlights and the first
+number in each counting row. Shared links preserve that choice. The NBA summary
+uses the standard nine categories. NFL highlights distinguish interceptions
+thrown from team takeaways. Lower turnovers, interceptions thrown, fumbles lost
+and scoreboard points allowed lead. A stat must be available for every selection.
+Shared leads are marked when another selection trails at the displayed precision.
+Minutes, attempts and advanced metrics remain context.
+
+For a regular-season roster preview, include a player on your team and a possible
+pickup. In Compare, choose **Use my league**, select a matching team and **Check
+provider availability**. A fresh, complete league snapshot and a confirmed free
+agent or waiver candidate on the checked provider page unlock a read-only preview
+using your league settings. Only resolved identities qualify. Sleeper supports
+ownership only. Shared links omit league, roster and preview details.
+
+**Historical team fit** in Compare and My Teams uses league points per game
+or counts each saved category priority once. With no priorities, it uses all
+configured categories. Counts are normalized per game even when the public
+table shows totals. Shooting impact uses the whole roster's combined makes and
+attempts. Ties, blocked moves and incomplete evidence produce no winner.
+This comparison describes past games and does not predict a matchup or submit a move.
 
 NFL Trends supports **D/ST** in the existing Position filter. Compare average
 sacks and interceptions over disjoint recorded team-game windows. Rising means
@@ -524,6 +553,79 @@ It returns evidence keyed by canonical asset and verified game-log identity.
 Passing `availability_offset` requests provider pages in increments of 25.
 Passing `snapshot_id` ensures evidence is tied to the displayed snapshot.
 
+## NBA waiver wire
+
+In **My Teams**, select an NBA category team with a fresh league-wide roster
+and choose **Rank pickups**. RosterIQ checks a provider page of free agents and
+waiver candidates against your starters and bench. Each pickup gets at most
+one suggested drop. Expand **Review** for tradeoffs, slot changes and waiver
+checks, then preview the pair to recheck availability. No move is submitted.
+Choose **Model swap in matchup planner** to carry both players and their
+historical per-game rates into the current matchup and any saved upcoming
+matchups. Set each matchup's scoreboard and remaining production, then
+confirm usable starts to compare keeping your roster with making the swap.
+Model a second waiver swap to compare the two most recently selected pairs.
+Both use the same keep-roster estimates. Confirm usable starts separately for
+each pair and week, then read the category edge across saved matchups.
+After confirming starts for a matchup, open **What if the pickup starts fewer
+games?** to see which category outcomes change. The scenario keeps the drop's
+lost starts fixed and preserves the confirmed plan.
+The selected swaps reopen with your matchup plan in the same browser while
+the roster snapshot matches. Syncing a changed roster requires selecting
+current waiver swaps again. **Clear saved waiver swaps** removes the two
+selections and keeps the saved matchups. Recheck availability before making a move.
+
+- Each saved priority gained scores +1 and each lost scores −1. The board
+  shows positive scores with verified lineup fit and no known acquisition block.
+  Unknown evidence in a focus category rules out a swap.
+- Without saved priorities, the board targets categories where the roster
+  trails the median of at least three other teams. If there are no confirmed
+  gaps, it uses all configured categories. Team needs also break ties, followed
+  by overall category balance, evidence coverage and fewer lineup changes.
+  Refresh after editing **My category priorities** in **League settings**.
+- The 30-day window ends on the latest rostered regular-season game on or before
+  the snapshot date. Each player needs three played games. League comparisons
+  require observations for at least 75% of each team's starters and bench and
+  use per-game production. Swap percentages use combined roster makes and
+  attempts. Missing roster evidence can prevent a shooting recommendation.
+
+The read-only `GET /api/v1/profiles/managed-teams/{id}/waiver-board` takes
+`snapshot_id`, optional repeated `priority` keys and an `availability_offset`
+in steps of 25. Rankings are local to the checked page. This feature requires
+NBA category scoring and provider availability. Points leagues and NFL teams
+retain their existing comparison tools.
+
+## Add/drop comparison (MVP 4)
+
+In **My Teams**, open **Add/drop comparison** and check available players.
+For an NBA categories league, select the player to drop and click **Rank NBA
+replacements**. The list uses the priorities from **League settings** and
+shows each candidate's category impact and required slot changes.
+Choose a free agent or waiver candidate, choose a current starter or bench player,
+and compare historical contributions under the saved league rules. The result
+shows availability and roster checks, sample dates, and any imported upcoming
+schedule dates for each player's last observed professional team.
+
+**Save manual plan** rechecks the move and keeps a browser-local copy. Use the
+provider link to review and complete it in the fantasy app.
+
+In **My Teams**, choose a Sleeper or signed-in ESPN team, select an NFL week,
+and click **Load transactions**. The history shows provider-reported moves
+and waiver outcomes when available. ESPN also shows recorded lineup slot changes.
+An ESPN team saved through public access needs to be connected through its
+managing account to load history.
+
+For a connected Yahoo NBA team, **Load transactions** shows recent completed
+adds, drops, and trades for the saved season. Yahoo limits what its recent
+feed returns. Check Yahoo for pending claims, lineup changes, or earlier moves.
+
+The [comparison notes](docs/architecture/add-drop-comparison.md) describe
+coverage, NBA percentage calculations, and the provider handoff.
+
+The [NBA matchup planner](docs/architecture/nba-matchup-planner.md) compares
+keeping your roster with a pickup against current and upcoming opponents
+using manual scoreboards and remaining-start estimates.
+
 ## Fantasy league profiles (MVP 3)
 
 The `/api/v1/profiles` endpoints create accounts, league seasons and managed
@@ -536,12 +638,15 @@ identity constraints, settings versioning and the next roster import steps.
 Migration 0011 is additive. Synthetic profile tests cover Yahoo NBA, ESPN NFL,
 Sleeper NFL and multiple accounts.
 
+The [NBA trade suggestions panel](docs/architecture/nba-trade-suggestions.md)
+compares one-for-one proposals with the other teams in a saved NBA league.
+
 ## Fantasy actions (MVP 4)
 
 The [provider capability review](docs/architecture/fantasy-action-capabilities.md)
-covers lineup changes, waivers, adds and drops, and trades. The first planned
-workflow is to preview decisions in RosterIQ and complete them in Yahoo Fantasy,
-ESPN Fantasy, or Sleeper. The review records what would be needed to qualify a
+covers lineup changes, waivers, adds and drops, and trades. The manual handoff
+workflow lets you preview supported decisions in RosterIQ and complete them
+in Yahoo Fantasy, ESPN Fantasy, or Sleeper. The review describes how to qualify a
 future write integration.
 
 ## MVP 2.5 readiness

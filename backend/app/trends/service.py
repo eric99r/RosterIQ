@@ -12,23 +12,7 @@ from app.nfl.positions import FANTASY_POSITIONS, matches_position
 from app.trends.calculation import DEFENSE_RULE_VERSION, RULE_VERSION, Observation, calculate
 
 
-def list_trends(
-    session,
-    *,
-    sport,
-    season,
-    kind,
-    as_of,
-    policy,
-    q,
-    position,
-    role_label,
-    production_label,
-    sort,
-    direction,
-    limit,
-    offset,
-):
+def observation_groups(session, *, sport, season, kind, as_of, q="", position=""):
     defense = sport == "NFL" and position == "D/ST"
     if defense:
         query = (
@@ -111,6 +95,30 @@ def list_trends(
         groups.setdefault(player, {"name": name, "observations": []})["observations"].append(
             observation
         )
+    return groups, source, dataset, namespace
+
+
+def list_trends(
+    session,
+    *,
+    sport,
+    season,
+    kind,
+    as_of,
+    policy,
+    q,
+    position,
+    role_label,
+    production_label,
+    sort,
+    direction,
+    limit,
+    offset,
+):
+    groups, source, dataset, namespace = observation_groups(
+        session, sport=sport, season=season, kind=kind, as_of=as_of, q=q, position=position
+    )
+    defense = sport == "NFL" and position == "D/ST"
     items = []
     for player, group in groups.items():
         result = calculate(group["observations"], sport, policy)

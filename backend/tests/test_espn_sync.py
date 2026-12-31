@@ -2,7 +2,7 @@ import json
 from copy import deepcopy
 from pathlib import Path
 from urllib.error import HTTPError
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from sqlalchemy import select
@@ -45,6 +45,9 @@ def provider(monkeypatch):
             return payload["fan"]
         if "kona_player_info" in parsed.query:
             return payload["pool"]
+        if "mTransactions2" in parsed.query:
+            assert parse_qs(parsed.query)["scoringPeriodId"] == ["11"]
+            return payload["transactions"]
         if parsed.path.endswith("/900"):
             return payload["league"]
         if parsed.path.endswith("/901"):
@@ -137,6 +140,86 @@ def test_private_configuration_and_ownership(client, provider):
     result = client.post(ROOT + "/sync", json={**SELECTION, "mode": "private", "team_id": "2"})
     assert result.status_code == 422
     assert client.get("/api/v1/profiles/managed-teams").json()["total"] == 0
+
+
+def test_transactions_match_signed_in_team_period_and_eligibility(client, provider):
+    saved = client.post(ROOT + "/sync", json=SELECTION).json()
+    route = ROOT + f"/managed-teams/{saved['managed_team_id']}/transactions"
+    before = len(provider[2])
+    assert client.get(route, params={"week": 11}).status_code == 401
+    assert len(provider[2]) == before
+    private_config(provider)
+    provider[0]["league"]["settings"]["acquisitionSettings"]["isUsingAcquisitionBudget"] = True
+    base = {
+        "scoringPeriodId": 11,
+        "teamId": 1,
+        "status": "EXECUTED",
+        "type": "ROSTER",
+        "processDate": 1700000003000,
+        "proposedDate": 1700000001000,
+        "memberId": "private owner evidence",
+        "items": [
+            {
+                "type": "LINEUP",
+                "playerId": 111,
+                "fromTeamId": 0,
+                "toTeamId": 0,
+                "fromLineupSlotId": 20,
+                "toLineupSlotId": 0,
+            }
+        ],
+    }
+    provider[0]["transactions"] = {
+        "id": 900,
+        "seasonId": 2026,
+        "transactions": [
+            {**base, "id": "lineup"},
+            {
+                **base,
+                "id": "failed-claim",
+                "type": "WAIVER",
+                "status": "FAILED_INVALIDPLAYERSOURCE",
+                "bidAmount": 0,
+                "processDate": 0,
+                "items": [{"type": "ADD", "playerId": 333, "fromTeamId": 0, "toTeamId": 1}],
+            },
+            {
+                **base,
+                "id": "trade",
+                "teamId": 2,
+                "type": "TRADE_ACCEPT",
+                "items": [
+                    {"type": "TRADE", "playerId": 444, "fromTeamId": 2, "toTeamId": 1},
+                    {"type": "TRADE", "playerId": 555, "fromTeamId": 1, "toTeamId": 2},
+                    {"type": "TRADE", "playerId": 999, "fromTeamId": 2, "toTeamId": 3},
+                ],
+            },
+            {**base, "id": "canceled", "type": "WAIVER", "status": "CANCELED", "items": []},
+            {**base, "id": "unrelated", "teamId": 2},
+            {**base, "id": "different-week", "scoringPeriodId": 12},
+            {**base, "id": "unassigned-week", "scoringPeriodId": 0},
+        ],
+    }
+    response = client.get(route, params={"week": 11})
+    assert response.status_code == 200, response.text
+    assert response.headers["cache-control"] == "no-store"
+    assert "private owner evidence" not in response.text
+    assert "synthetic-token" not in response.text and "999" not in response.text
+    rows = {item["transaction_id"]: item for item in response.json()["items"]}
+    assert set(rows) == {"lineup", "failed-claim", "trade", "canceled"}
+    lineup = rows["lineup"]["lineup_moves"]
+    assert [(move["from_slot"], move["to_slot"]) for move in lineup] == [("BN", "QB")]
+    claim = rows["failed-claim"]
+    assert claim["status"] == "failed" and claim["waiver_bid"] == 0
+    assert claim["updated_at"] is None
+    assert [move["provider_player_id"] for move in claim["adds"]] == ["333"]
+    trade = rows["trade"]
+    assert trade["event_label"] == "Trade acceptance"
+    assert [move["provider_player_id"] for move in trade["adds"]] == ["444"]
+    assert [move["provider_player_id"] for move in trade["drops"]] == ["555"]
+    assert rows["canceled"]["status"] == "canceled"
+    provider[0]["transactions"].pop("transactions")
+    assert client.get(route, params={"week": 11}).status_code == 502
 
 
 def test_incomplete_or_rate_limited_sync_retains_snapshot(client, provider, monkeypatch):

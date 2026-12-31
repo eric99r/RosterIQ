@@ -4,7 +4,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Self
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query, Response
 from pydantic import StringConstraints, model_validator
 from sqlalchemy import select
 
@@ -14,7 +14,8 @@ from app.profiles import roster_service, service
 from app.profiles.models import FantasyTeam, LeagueSeason, ManagedTeam, Platform, PlatformAccount
 from app.profiles.roster_schemas import ImportPreview, ImportResult
 from app.profiles.schemas import Input, Season
-from app.providers import sleeper_league
+from app.profiles.transaction_schemas import TransactionPage
+from app.providers import sleeper_league, sleeper_transactions
 
 NumericID = Annotated[str, StringConstraints(pattern=r"^[0-9]{1,30}$")]
 UserKey = Annotated[
@@ -116,13 +117,12 @@ def sync(data: Selection, session: Database):
     return invoke(synchronize, session, data)
 
 
-@router.post("/managed-teams/{managed_id}/sync", response_model=ImportResult)
-def refresh(managed_id: UUID, session: Database):
+def saved_selection(session, managed_id):
     team = invoke(service.get_managed_team, session, managed_id)
     if team.league.platform != Platform.SLEEPER or team.league.sport != Sport.NFL:
         raise HTTPException(422, "Managed team is not a Sleeper NFL team")
     try:
-        selection = Selection(
+        return Selection(
             league_id=team.league.external_league_id,
             season=team.league.season,
             user_id=team.account.external_account_id,
@@ -130,4 +130,28 @@ def refresh(managed_id: UUID, session: Database):
         )
     except ValueError:
         raise HTTPException(422, "Managed team does not have valid Sleeper IDs") from None
-    return invoke(synchronize, session, selection)
+
+
+@router.post("/managed-teams/{managed_id}/sync", response_model=ImportResult)
+def refresh(managed_id: UUID, session: Database):
+    return invoke(synchronize, session, saved_selection(session, managed_id))
+
+
+@router.get("/managed-teams/{managed_id}/transactions", response_model=TransactionPage)
+def transactions(
+    managed_id: UUID,
+    response: Response,
+    session: Database,
+    week: Annotated[int, Query(ge=1, le=18)],
+    limit: Annotated[int, Query(ge=1, le=100)] = 25,
+    offset: Annotated[int, Query(ge=0)] = 0,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(
+        sleeper_transactions.history,
+        session,
+        saved_selection(session, managed_id),
+        week,
+        limit,
+        offset,
+    )
