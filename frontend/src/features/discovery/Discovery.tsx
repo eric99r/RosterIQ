@@ -10,6 +10,7 @@ import {
   type Sport,
 } from "../../shared/api";
 import GameLogExplorer from "../../shared/GameLogExplorer";
+import { comparisonLink } from "./comparisonLink";
 
 interface Source {
   provider: string;
@@ -259,6 +260,7 @@ export interface DiscoveryFilters {
   resolution: string;
   offset: number;
   expanded: boolean;
+  comparison: Pick<Athlete, "id" | "name">[];
 }
 
 export default function Discovery({
@@ -294,6 +296,32 @@ export default function Discovery({
   const [data, setData] = useState<Page | null>(null);
   const [error, setError] = useState(false);
   const [selected, setSelected] = useState<Athlete | null>(null);
+  const [comparison, setComparison] = useState<DiscoveryFilters["comparison"]>(
+    initialFilters?.comparison ?? [],
+  );
+
+  function removeSelection(id: string) {
+    setComparison((items) => items.filter((item) => item.id !== id));
+  }
+
+  function comparisonCheckbox({ id, name }: Athlete) {
+    const checked = comparison.some((item) => item.id === id);
+    return (
+      <label>
+        <input
+          type="checkbox"
+          aria-label={`Compare ${name}`}
+          checked={checked}
+          disabled={!checked && comparison.length >= 4}
+          onChange={() => {
+            if (checked) removeSelection(id);
+            else setComparison([...comparison, { id, name }]);
+          }}
+        />
+      </label>
+    );
+  }
+
   useEffect(() => {
     onFilters?.({
       sport,
@@ -307,6 +335,7 @@ export default function Discovery({
       resolution,
       offset,
       expanded,
+      comparison,
     });
   }, [
     onFilters,
@@ -321,6 +350,7 @@ export default function Discovery({
     resolution,
     offset,
     expanded,
+    comparison,
   ]);
   const params = new URLSearchParams({
     asset_type: assetType,
@@ -347,7 +377,9 @@ export default function Discovery({
     const timer = setTimeout(
       () =>
         getJson<Page>(`/api/v1/discovery/players?${search}`, controller.signal)
-          .then(setData)
+          .then((page) => {
+            if (!controller.signal.aborted) setData(page);
+          })
           .catch(() => {
             if (!controller.signal.aborted) setError(true);
           }),
@@ -363,6 +395,7 @@ export default function Discovery({
     setOffset(0);
   }
   function switchSport(next: Sport) {
+    if (next !== sport || assetType === "TEAM_DEFENSE") setComparison([]);
     setSport(next);
     setAssetType("ATHLETE");
     setPosition(next === "NFL" ? "FANTASY" : "");
@@ -473,9 +506,10 @@ export default function Discovery({
             <select
               value={position}
               onChange={(e) => {
-                setAssetType(
-                  e.target.value === "D/ST" ? "TEAM_DEFENSE" : "ATHLETE",
-                );
+                const type =
+                  e.target.value === "D/ST" ? "TEAM_DEFENSE" : "ATHLETE";
+                if (type !== assetType) setComparison([]);
+                setAssetType(type);
                 change(setPosition, e.target.value);
               }}
             >
@@ -565,6 +599,37 @@ export default function Discovery({
             unavailable.
           </p>
         </details>
+        {(comparison.length > 0 || visibleRows.length > 0) && (
+          <div
+            className="discovery-compare"
+            role="group"
+            aria-label="Comparison selections"
+          >
+            <span aria-live="polite">
+              {comparison.length
+                ? `${comparison.length} of 4 selected`
+                : "Select 2–4 to compare"}
+            </span>
+            {comparison.map(({ id, name }) => (
+              <button
+                key={id}
+                className="button"
+                aria-label={`Remove ${name} from comparison`}
+                onClick={() => removeSelection(id)}
+              >
+                {name} <span aria-hidden="true">×</span>
+              </button>
+            ))}
+            {comparison.length >= 2 && (
+              <a
+                className="button primary"
+                href={comparisonLink({ sport, assetType, comparison })}
+              >
+                <Icon name="compare" /> Compare ({comparison.length})
+              </a>
+            )}
+          </div>
+        )}
         {error ? (
           <div role="alert">
             Could not load player discovery.{" "}
@@ -625,13 +690,16 @@ export default function Discovery({
                     {visibleRows.map((player) => (
                       <tr key={player.id}>
                         <td>
-                          <PlayerButton
-                            name={player.name}
-                            rank={player.rank}
-                            position={player.position}
-                            team={player.team}
-                            onClick={() => setSelected(player)}
-                          />
+                          <div className="discovery-player">
+                            {comparisonCheckbox(player)}
+                            <PlayerButton
+                              name={player.name}
+                              rank={player.rank}
+                              position={player.position}
+                              team={player.team}
+                              onClick={() => setSelected(player)}
+                            />
+                          </div>
                           <LeagueBadge
                             badge={league.asset(player.canonical_id)}
                           />

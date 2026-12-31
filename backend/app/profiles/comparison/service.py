@@ -8,6 +8,7 @@ from app.nfl.models import NflGame
 from app.players.models import Sport
 from app.profiles import roster_service, service
 from app.profiles.comparison import checks
+from app.profiles.comparison.lineup import nba_fit
 from app.profiles.comparison.schemas import AddDropComparison, CategoryImpact, Check, Sample
 from app.profiles.historical import rules
 from app.profiles.historical import service as history
@@ -88,6 +89,19 @@ def roster_rate(base, side):
     return 100 * (base["numerator"] + side["numerator"]) / attempts if attempts else None
 
 
+def production_rate(category):
+    games = category["games_observed"]
+    value, attempts = (
+        (category["numerator"], category["denominator"])
+        if category["unit"] == "percent"
+        else (category["value"], None)
+    )
+    return {
+        "value": value / games if value is not None and games else None,
+        "attempts": attempts / games if attempts is not None and games else None,
+    }
+
+
 def category_impacts(added, removed, remaining, settings, source):
     base = (
         rules.category_result(remaining, settings, Sport.NBA, source)["categories"]
@@ -109,6 +123,7 @@ def category_impacts(added, removed, remaining, settings, source):
         results.append(
             CategoryImpact(
                 key=key,
+                stat=gain["stat"],
                 direction=gain["direction"],
                 unit=gain["unit"],
                 gained=gain["value"],
@@ -117,6 +132,8 @@ def category_impacts(added, removed, remaining, settings, source):
                 roster_before=before,
                 roster_after=after,
                 roster_change=difference(after, before),
+                added_rate=production_rate(gain),
+                dropped_rate=production_rate(loss),
             )
         )
     return results
@@ -140,6 +157,11 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
     outgoing = next((item for item in roster.entries if item.canonical_id == drop_id), None)
     complete = context.freshness == "fresh" and context.coverage == "complete_league"
     eligible = context.provider_status == "checked" and availability in ("available", "waivers")
+    slot_candidate = incoming if eligible else None
+    if context.sport == Sport.NBA:
+        fit, slot_moves = nba_fit(settings, roster.entries, outgoing, slot_candidate)
+    else:
+        fit, slot_moves = checks.roster_slot(settings, roster, outgoing, slot_candidate), []
     evidence = [
         Check(
             key="snapshot",
@@ -168,7 +190,7 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
             if outgoing
             else "Drop candidate must be on this team",
         ),
-        checks.roster_slot(settings, roster, outgoing, incoming if eligible else None),
+        fit,
         *checks.transaction_checks(settings, roster.waiver_state, availability),
     ]
     result = {
@@ -185,6 +207,7 @@ def preview(session, managed_id, snapshot_id, add_id, drop_id, offset, date_from
         "drop_slot": outgoing.slot if outgoing else None,
         "incoming_eligibility": incoming.eligible_positions if incoming else None,
         "checks": evidence,
+        "slot_moves": slot_moves,
         "incoming": None,
         "outgoing": None,
         "points_total_change": None,

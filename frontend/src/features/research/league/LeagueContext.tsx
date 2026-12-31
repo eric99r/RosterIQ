@@ -32,8 +32,8 @@ export function LeagueControls({
   visible,
 }: {
   league: LeagueResearch;
-  count: number;
-  visible: number;
+  count?: number;
+  visible?: number;
 }) {
   const { context, team } = league;
   return (
@@ -60,7 +60,7 @@ export function LeagueControls({
                 ))}
               </select>
             </label>
-            {context && (
+            {context && count !== undefined && (
               <label>
                 League availability on this page
                 <select
@@ -194,7 +194,7 @@ export function LeagueControls({
                   )}
                 </div>
               )}
-              {league.filter && (
+              {league.filter && count !== undefined && (
                 <p className="fine-print" role="status">
                   {visible} of {count} research results on this page match the
                   league filter.
