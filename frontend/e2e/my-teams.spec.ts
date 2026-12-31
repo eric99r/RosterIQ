@@ -121,6 +121,35 @@ test("imports three example rosters and restores the selected team", async ({
     page.getByRole("table", { name: "Roster for Demo Hoops" }),
   ).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole("button", { name: "Go to matchup planner" }).click();
+  const planner = page.getByRole("region", { name: "NBA matchup planner" });
+  await expect(planner).toBeFocused();
+  await planner.getByText("Enter current scoreboard", { exact: true }).click();
+  await planner.getByText("Enter remaining production estimates").click();
+  await planner.getByLabel("Pickup to model").selectOption("manual");
+  await planner.getByText("Enter player estimates per game").click();
+  await planner.getByLabel("Current your team FG% attempts").fill("280");
+  await planner.getByLabel("Current opponent FG% makes").fill("120");
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    const fields = planner.locator('input[aria-label*="FG%"]');
+    await expect(fields).toHaveCount(12);
+    const contained = await fields.evaluateAll((inputs) =>
+      inputs.every((input) => {
+        const cell = input.closest("td")!.getBoundingClientRect();
+        const field = input.getBoundingClientRect();
+        return (
+          field.width > 50 &&
+          field.left >= cell.left &&
+          field.right <= Math.min(cell.right, window.innerWidth)
+        );
+      }),
+    );
+    expect(contained).toBe(true);
+  }
+  await expect(
+    planner.getByLabel("Current your team FG% attempts"),
+  ).toHaveValue("280");
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

@@ -2,11 +2,13 @@
 
 import csv
 import io
-from datetime import date
+from datetime import UTC, date, datetime
 from urllib.request import urlopen
+from zoneinfo import ZoneInfo
 
 MAX_BYTES = 20 * 1024 * 1024
 URL = "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_schedules"
+EASTERN = ZoneInfo("America/New_York")
 
 
 def fetch_schedule(season):
@@ -15,6 +17,19 @@ def fetch_schedule(season):
     if len(raw) > MAX_BYTES:
         raise ValueError("Schedule too large")
     return raw
+
+
+def verified_tipoff(row, gameday):
+    if (row.get("time_valid") or "").strip().lower() != "true":
+        return None
+    try:
+        tipoff = datetime.fromisoformat(row.get("start_date") or "")
+    except ValueError:
+        return None
+    # The source uses Eastern calendar dates, including games after midnight UTC.
+    if tipoff.tzinfo is None or tipoff.astimezone(EASTERN).date() != gameday:
+        return None
+    return tipoff.astimezone(UTC)
 
 
 def normalize_schedule(raw, season):
@@ -68,6 +83,7 @@ def normalize_schedule(raw, season):
                 season=season,
                 season_type="REG" if row["season_type"] == "2" else "POST",
                 gameday=gameday,
+                starts_at=verified_tipoff(row, gameday),
                 home_team=home,
                 away_team=away,
                 status=status,

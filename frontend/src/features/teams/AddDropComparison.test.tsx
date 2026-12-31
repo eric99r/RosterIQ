@@ -1,7 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, expect, it, vi } from "vitest";
-import AddDropComparison from "./AddDropComparison";
+import AddDropComparison, { SelectedMovePreview } from "./AddDropComparison";
 import type { Managed } from "./teamSelection";
 
 const team: Managed = {
@@ -44,6 +44,81 @@ afterEach(() => {
   cleanup();
   localStorage.clear();
   vi.unstubAllGlobals();
+});
+
+it("ranks fresh candidates for the chosen drop and selects a cross-position replacement", async () => {
+  localStorage.setItem("rosteriq.categoryPriorities.test-team", '["FG%"]');
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (path: string, options?: RequestInit) => {
+      expect(options?.method).toBe("GET");
+      if (path.includes("/research-context"))
+        return Response.json(providerPage());
+      const url = new URL(path, "http://localhost");
+      expect(url.pathname).toContain("/replacement-rankings");
+      expect(url.searchParams.get("drop_id")).toBe("drop");
+      expect(url.searchParams.getAll("priority")).toEqual(["FG%"]);
+      return Response.json({
+        provider_status: "checked",
+        observed_at: null,
+        next_offset: null,
+        priorities: ["FG%"],
+        outgoing_games: 3,
+        items: [
+          {
+            asset_id: "fresh",
+            name: "Available center",
+            availability: "waivers",
+            rank: 1,
+            games: 4,
+            from_date: "2026-11-01",
+            through_date: "2026-11-07",
+            improved: ["FG%"],
+            worsened: [],
+            unknown: [],
+            checks: [],
+            categories: [{ key: "FG%", unit: "percent", roster_change: 0.8 }],
+            slot_moves: [
+              { player: "Example guard", from_slot: "Util", to_slot: "PG" },
+              { player: "Available center", from_slot: null, to_slot: "Util" },
+            ],
+          },
+        ],
+      });
+    }),
+  );
+  const user = userEvent.setup();
+  render(
+    <AddDropComparison
+      team={team}
+      snapshotId="test-snapshot"
+      roster={roster}
+      categoryKeys={["FG%"]}
+    />,
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Check available players" }),
+  );
+  await user.selectOptions(
+    await screen.findByLabelText("Player to drop"),
+    "drop",
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Rank NBA replacements" }),
+  );
+  const region = await screen.findByRole("region", {
+    name: "NBA replacement rankings",
+  });
+  await user.click(within(region).getByText(/#1 · Available center · Waivers/));
+  expect(
+    within(region).getByText("Move Example guard from Util to PG"),
+  ).toBeVisible();
+  await user.click(
+    within(region).getByRole("button", {
+      name: "Select Available center for comparison",
+    }),
+  );
+  expect(screen.getByLabelText("Player to add")).toHaveValue("fresh");
 });
 
 it("compares verified candidates with the chosen roster slot and shows personal priorities", async () => {
@@ -170,6 +245,68 @@ const validMove = {
   },
   categories: [],
 };
+
+it("previews a selected pair with roster percentages and clears it on a failed recheck", async () => {
+  localStorage.setItem("rosteriq.categoryPriorities.test-team", '["FG%"]');
+  const fetcher = vi
+    .fn()
+    .mockResolvedValueOnce(
+      Response.json({
+        ...validMove,
+        categories: [
+          {
+            key: "FG%",
+            direction: "higher",
+            unit: "percent",
+            gained: 60,
+            lost: 50,
+            change: null,
+            roster_before: 48,
+            roster_after: 48.6,
+            roster_change: 0.6,
+          },
+        ],
+        slot_moves: [{ player: "Test center", from_slot: null, to_slot: "C" }],
+      }),
+    )
+    .mockResolvedValueOnce(
+      Response.json({ detail: "Roster changed" }, { status: 409 }),
+    );
+  vi.stubGlobal("fetch", fetcher);
+  const user = userEvent.setup();
+  render(
+    <SelectedMovePreview
+      managedId={team.id}
+      snapshotId="demo"
+      offset={0}
+      from=""
+      through="2026-11-12"
+      roster={[{ id: "drop", name: "Test roster center" }]}
+      pickups={[
+        { id: "add", name: "Test center" },
+        { id: "other", name: "Other player" },
+      ]}
+    />,
+  );
+  expect(fetcher).not.toHaveBeenCalled();
+  await user.click(
+    screen.getByRole("button", { name: /Preview adding Test center/ }),
+  );
+  expect(await screen.findByText("0.6 pp")).toBeVisible();
+  expect(
+    screen.getByRole("region", { name: "Historical team fit" }),
+  ).toHaveTextContent("Better fit for your priorities · Test center");
+  expect(screen.getByText("Personal priority")).toBeVisible();
+  expect(screen.getByText("Place Test center at C")).toBeVisible();
+  await user.click(
+    screen.getByRole("button", { name: /Preview adding Other player/ }),
+  );
+  expect(await screen.findByRole("alert")).toHaveTextContent("Roster changed");
+  expect(screen.queryByText("0.6 pp")).toBeNull();
+  expect(
+    screen.queryByRole("region", { name: "Historical team fit" }),
+  ).toBeNull();
+});
 
 async function selectMove() {
   const user = userEvent.setup();

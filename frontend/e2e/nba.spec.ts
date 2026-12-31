@@ -76,6 +76,15 @@ test("NBA research supports imported logs and mobile layout", async ({
   });
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel("Search players")).toBeVisible();
+  if (data.total) {
+    const sortButtons = page.locator("table.leaders thead button");
+    await expect(sortButtons.first()).toBeVisible();
+    expect(
+      await sortButtons.evaluateAll((buttons) =>
+        buttons.every((button) => button.getBoundingClientRect().height >= 44),
+      ),
+    ).toBe(true);
+  }
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= innerWidth,

@@ -13,11 +13,13 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.core.dependencies import Database
 from app.players.models import Sport
 from app.profiles import roster_service, service, yahoo_auth
+from app.profiles.lineup_schemas import DatedLineup
 from app.profiles.models import FantasyTeam, LeagueSeason, ManagedTeam, Platform
 from app.profiles.roster_schemas import ImportPreview, ImportResult
 from app.profiles.schemas import Input, Season
+from app.profiles.scoreboard_schemas import Scoreboard
 from app.profiles.transaction_schemas import RecentTransactions
-from app.providers import yahoo_league, yahoo_transactions
+from app.providers import yahoo_league, yahoo_scoreboard, yahoo_transactions
 from app.providers.yahoo import YahooError
 
 router = APIRouter(prefix="/yahoo")
@@ -217,3 +219,50 @@ def read_transactions(session, managed_id):
     guid, get = yahoo_auth.client(session, data.account_id)
     yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
     return yahoo_transactions.history(get, data)
+
+
+@router.get("/managed-teams/{managed_id}/lineup", response_model=DatedLineup)
+def lineup(managed_id: UUID, session: Database, response: Response, lineup_date: date):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(read_lineup, session, managed_id, lineup_date)
+
+
+def read_lineup(session, managed_id, lineup_date):
+    data = saved_selection(session, managed_id)
+    yahoo_league.require(data.team_key.rsplit(".t.", 1)[0] == data.league_key)
+    if not date(data.season, 7, 1) <= lineup_date < date(data.season + 1, 7, 1):
+        raise service.InvalidProfile("Choose a lineup date within the saved NBA season")
+    guid, get = yahoo_auth.client(session, data.account_id)
+    yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
+    return yahoo_league.dated_lineup(get, data.league_key, data.team_key, lineup_date)
+
+
+@router.get("/managed-teams/{managed_id}/scoreboard", response_model=Scoreboard)
+def scoreboard(
+    managed_id: UUID,
+    session: Database,
+    response: Response,
+    week: Annotated[int | None, Query(ge=1, le=60)] = None,
+):
+    response.headers["Cache-Control"] = "no-store"
+    return invoke(read_scoreboard, session, managed_id, week)
+
+
+def read_scoreboard(session, managed_id, week):
+    data = saved_selection(session, managed_id)
+    yahoo_league.require(data.team_key.rsplit(".t.", 1)[0] == data.league_key)
+    league = service.get_managed_team(session, managed_id).league
+    settings = league.current_settings.settings
+    if not yahoo_scoreboard.standard_categories(settings):
+        raise YahooError("Scoreboard import requires saved standard nine-category settings", 422)
+    guid, get = yahoo_auth.client(session, data.account_id)
+    yahoo_league.managed_team(get, guid, data.league_key, data.team_key, data.season)
+    page, opponent_key = yahoo_scoreboard.scoreboard(get, data, week)
+    if opponent_key is not None:
+        page.opponent_team_id = session.scalar(
+            select(FantasyTeam.id).where(
+                FantasyTeam.league_season_id == league.id,
+                FantasyTeam.external_team_id == opponent_key,
+            )
+        )
+    return page

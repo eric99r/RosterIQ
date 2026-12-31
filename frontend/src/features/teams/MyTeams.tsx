@@ -8,6 +8,10 @@ import HistoricalScoring from "./HistoricalScoring";
 import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
 import LeagueTransactions from "./LeagueTransactions";
+import TradeSuggestions from "./TradeSuggestions";
+import WaiverBoard from "./WaiverBoard";
+import type { WaiverScenario } from "./matchup/model";
+import { readSavedWaivers, saveWaivers } from "./matchup/savedWaivers";
 import { Icon, Position } from "../../shared/SportsUI";
 
 import {
@@ -742,7 +746,15 @@ export default function MyTeams() {
   const [listError, setListError] = useState(false);
   const [roster, setRoster] = useState<Roster | null>(null);
   const [rosterError, setRosterError] = useState("");
+  const [waiverScenarios, setWaiverScenarios] = useState<WaiverScenario[]>([]);
+  const [waiverSaveError, setWaiverSaveError] = useState(false);
   const current = teams?.find((team) => team.id === active);
+  const categoryKeys =
+    current?.league.sport === "NBA" &&
+    roster?.settings_version?.settings.scoring_format === "categories"
+      ? (roster.settings_version.settings.categories?.map(({ key }) => key) ??
+        [])
+      : [];
   useEffect(() => {
     if (yahooResult) {
       const url = new URL(window.location.href);
@@ -774,19 +786,35 @@ export default function MyTeams() {
     const controller = new AbortController();
     setRoster(null);
     setRosterError("");
+    setWaiverScenarios([]);
+    setWaiverSaveError(false);
     if (activeId)
       getJson<Roster>(
         `${root}/managed-teams/${activeId}/roster`,
         controller.signal,
       )
         .then((data) => {
-          if (!controller.signal.aborted) setRoster(data);
+          if (controller.signal.aborted) return;
+          if (data.snapshot) {
+            setWaiverScenarios(readSavedWaivers(activeId, data.snapshot.id));
+          }
+          setRoster(data);
         })
         .catch(() => {
           if (!controller.signal.aborted) setRosterError(activeId);
         });
     return () => controller.abort();
   }, [activeId, revision]);
+  function updateWaivers(scenarios: WaiverScenario[]) {
+    if (!roster?.snapshot) return;
+    setWaiverScenarios(scenarios);
+    try {
+      saveWaivers(roster.managed_team_id, roster.snapshot.id, scenarios);
+      setWaiverSaveError(false);
+    } catch {
+      setWaiverSaveError(true);
+    }
+  }
   function applied(id: string, keepOpen = false) {
     if (!keepOpen) setPanel(null);
     setActive(id);
@@ -960,6 +988,51 @@ export default function MyTeams() {
               </p>
             ) : roster?.managed_team_id === current.id ? (
               <>
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <button
+                    className="button"
+                    type="button"
+                    onClick={() => {
+                      const planner = document.getElementById(
+                        "nba-matchup-planner",
+                      );
+                      planner?.focus({ preventScroll: true });
+                      planner?.scrollIntoView({ block: "start" });
+                    }}
+                  >
+                    Go to matchup planner
+                  </button>
+                )}
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <WaiverBoard
+                    key={`waivers-${current.id}-${roster.snapshot.id}`}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    categoryKeys={categoryKeys}
+                    onPlan={(scenario) => {
+                      updateWaivers([
+                        scenario,
+                        ...waiverScenarios
+                          .filter(
+                            (item) =>
+                              item.pickup.asset_id !==
+                                scenario.pickup.asset_id ||
+                              item.dropId !== scenario.dropId,
+                          )
+                          .slice(0, 1),
+                      ]);
+                      const planner = document.getElementById(
+                        "nba-matchup-planner",
+                      );
+                      planner?.focus({ preventScroll: true });
+                      planner?.scrollIntoView({ block: "start" });
+                    }}
+                    ready={
+                      roster.freshness === "fresh" &&
+                      roster.ownership_coverage === "complete_league"
+                    }
+                  />
+                )}
                 <RosterPanel team={current} roster={roster} />
                 {roster.snapshot && (
                   <HistoricalScoring
@@ -975,6 +1048,19 @@ export default function MyTeams() {
                     team={current}
                     snapshotId={roster.snapshot.id}
                     roster={roster.entries}
+                    categoryKeys={categoryKeys}
+                    waiverScenarios={waiverScenarios}
+                    onClearWaivers={() => updateWaivers([])}
+                    waiverSaveError={waiverSaveError}
+                  />
+                )}
+                {roster.snapshot && categoryKeys.length > 0 && (
+                  <TradeSuggestions
+                    key={`trades-${current.id}-${roster.snapshot.id}`}
+                    managedId={current.id}
+                    snapshotId={roster.snapshot.id}
+                    platform={current.league.platform}
+                    categoryKeys={categoryKeys}
                   />
                 )}
                 {(roster.snapshot?.source === "yahoo" ||
