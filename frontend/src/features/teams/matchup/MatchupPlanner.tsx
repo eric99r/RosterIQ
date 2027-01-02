@@ -19,6 +19,9 @@ import StartEstimatePanel from "./StartEstimatePanel";
 import MatchupBaselinePanel from "./MatchupBaselinePanel";
 import PickupComparison from "./PickupComparison";
 import StartSensitivity from "./StartSensitivity";
+import MatchupWaiverTargets, {
+  type WaiverTargeting,
+} from "./MatchupWaiverTargets";
 
 interface Plan {
   mode: ScoreMode;
@@ -277,6 +280,7 @@ export default function MatchupPlanner({
   waiverScenarios = [],
   onClearWaivers,
   waiverSaveError = false,
+  waiverTargeting,
 }: {
   managedId: string;
   pickups: Pickup[];
@@ -287,6 +291,7 @@ export default function MatchupPlanner({
   waiverScenarios?: WaiverScenario[];
   onClearWaivers?: () => void;
   waiverSaveError?: boolean;
+  waiverTargeting?: WaiverTargeting;
 }) {
   const [waiverScenario, previousWaiver] = waiverScenarios;
   const storageKey = `rosteriq.nbaMatchups.v1.${managedId}`;
@@ -756,6 +761,13 @@ export default function MatchupPlanner({
         />
       )}
       <Results matchup={matchup} pickup={pickup} mode={plan.mode} />
+      {waiverTargeting && (
+        <MatchupWaiverTargets
+          key={`${index}/${matchup.start}/${matchup.end}`}
+          matchup={matchup}
+          targeting={waiverTargeting}
+        />
+      )}
       {pickup && (
         <StartSensitivity
           key={`${index}/${pickup.asset_id}`}

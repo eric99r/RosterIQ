@@ -62,9 +62,11 @@ function Picks({
   managedId,
   snapshotId,
   onPlan,
+  source,
 }: Context & {
   board: Board;
   offset: number;
+  source?: "matchup";
 }) {
   const [filter, setFilter] = useState("all");
   const [all, setAll] = useState(false);
@@ -75,7 +77,11 @@ function Picks({
     <>
       <div className="waiver-summary">
         <div>
-          <span>{labels[board.priority_source]}</span>
+          <span>
+            {source === "matchup"
+              ? "Matchup targets"
+              : labels[board.priority_source]}
+          </span>
           <strong>{names(board.priorities)}</strong>
         </div>
         {board.priority_source !== "below_median" && (
@@ -244,7 +250,7 @@ function Picks({
 }
 
 export interface WaiverBoardHandle {
-  rank: (priorities: string[]) => void;
+  rank: (priorities: string[], source?: "matchup") => void;
 }
 
 export default function WaiverBoard({
@@ -263,13 +269,17 @@ export default function WaiverBoard({
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [requestedPriorities, setRequestedPriorities] = useState<string[]>([]);
+  const [request, setRequest] = useState<{
+    priorities: string[];
+    source?: "matchup";
+  }>({ priorities: [] });
   const boardSection = useRef<HTMLElement>(null);
   const loading = useRef(false);
 
-  async function load(next: number, priorities: string[]) {
+  async function load(next: number, priorities: string[], source?: "matchup") {
     if (loading.current) return;
     loading.current = true;
+    setRequest({ priorities, source });
     setBusy(true);
     setBoard(undefined);
     setError("");
@@ -286,7 +296,6 @@ export default function WaiverBoard({
       );
       setBoard(result);
       setOffset(next);
-      setRequestedPriorities(priorities);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not rank pickups.");
     } finally {
@@ -295,10 +304,10 @@ export default function WaiverBoard({
     }
   }
   useImperativeHandle(ref, () => ({
-    rank(priorities) {
+    rank(priorities, source) {
       boardSection.current?.focus({ preventScroll: true });
       boardSection.current?.scrollIntoView({ block: "start" });
-      if (ready) void load(0, priorities);
+      if (ready) void load(0, priorities, source);
     },
   }));
   return (
@@ -318,13 +327,35 @@ export default function WaiverBoard({
           </p>
         </div>
         {ready && (
-          <button
-            className="button primary"
-            disabled={busy}
-            onClick={() => void load(0, readCategoryPriorities(managedId))}
-          >
-            {busy ? "Ranking…" : board ? "Refresh pickups" : "Rank pickups"}
-          </button>
+          <div className="team-actions">
+            <button
+              className="button primary"
+              disabled={busy}
+              onClick={() => {
+                if (request.source)
+                  void load(0, request.priorities, request.source);
+                else void load(0, readCategoryPriorities(managedId));
+              }}
+            >
+              {busy
+                ? "Ranking…"
+                : request.source
+                  ? "Refresh matchup targets"
+                  : board
+                    ? "Refresh pickups"
+                    : "Rank pickups"}
+            </button>
+            {request.source && (
+              <button
+                type="button"
+                className="button"
+                disabled={busy}
+                onClick={() => void load(0, readCategoryPriorities(managedId))}
+              >
+                Rank from team strategy
+              </button>
+            )}
+          </div>
         )}
       </div>
       {busy && <p role="status">Checking availability and roster fit…</p>}
@@ -341,13 +372,16 @@ export default function WaiverBoard({
               managedId={managedId}
               snapshotId={snapshotId}
               onPlan={onPlan}
+              source={request.source}
             />
             {(offset > 0 || board.next_offset !== null) && (
               <div className="pagination">
                 <button
                   className="button"
                   disabled={!offset}
-                  onClick={() => void load(offset - 25, requestedPriorities)}
+                  onClick={() =>
+                    void load(offset - 25, request.priorities, request.source)
+                  }
                 >
                   Previous
                 </button>
@@ -356,7 +390,11 @@ export default function WaiverBoard({
                   className="button"
                   disabled={board.next_offset === null}
                   onClick={() =>
-                    void load(board.next_offset ?? 0, requestedPriorities)
+                    void load(
+                      board.next_offset ?? 0,
+                      request.priorities,
+                      request.source,
+                    )
                   }
                 >
                   Next

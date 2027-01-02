@@ -15,7 +15,7 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
       categories: [
         { key: "REB", direction: "higher" },
         { key: "FG%", direction: "higher" },
-        { key: "TO", direction: "lower" },
+        { key: "yahoo:19 (TO)", direction: "lower" },
       ],
     },
   };
@@ -98,7 +98,9 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
             through_date: "2026-12-27",
             candidates: 12,
             needs: ["REB", "FG%"],
-            priorities: ["REB", "FG%"],
+            priorities: new URL(route.request().url()).searchParams.getAll(
+              "priority",
+            ),
             priority_source: "saved",
             items: [
               {
@@ -356,6 +358,60 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   });
   await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
   await expect(planner.getByLabel("Matchup start")).toHaveValue("2027-01-04");
+  await planner.getByText("Enter current scoreboard", { exact: true }).click();
+  await planner.getByLabel("Current your team TO", { exact: true }).fill("0");
+  await planner.getByLabel("Current opponent TO", { exact: true }).fill("0");
+  await planner
+    .getByText("Enter remaining production estimates", { exact: true })
+    .click();
+  await planner
+    .getByLabel("Remaining your team TO", { exact: true })
+    .fill("12");
+  await planner.getByLabel("Remaining opponent TO", { exact: true }).fill("10");
+  const targets = planner.getByRole("group", {
+    name: "Find pickups for this matchup",
+  });
+  await expect(
+    targets.getByRole("checkbox", { name: "REB · Trail by 3" }),
+  ).toBeVisible();
+  await expect(targets.getByRole("checkbox", { name: /FG%/ })).toHaveCount(0);
+  const rank = targets.getByRole("button", {
+    name: "Rank pickups for this matchup",
+  });
+  await expect(rank).toBeDisabled();
+  await targets.getByRole("checkbox", { name: "TO · Trail by 2" }).check();
+  const savedBefore = await page.evaluate(() =>
+    localStorage.getItem("rosteriq.categoryPriorities.demo"),
+  );
+  await rank.click();
+  await expect(board).toBeFocused();
+  await expect(
+    board.getByText("Matchup targets", { exact: true }),
+  ).toBeVisible();
+  expect(new URL(reads.at(-1)!).searchParams.getAll("priority")).toEqual([
+    "yahoo:19 (TO)",
+  ]);
+  expect(
+    await page.evaluate(() =>
+      localStorage.getItem("rosteriq.categoryPriorities.demo"),
+    ),
+  ).toBe(savedBefore);
+  await board.getByRole("button", { name: "Refresh matchup targets" }).click();
+  await expect(
+    board.getByText("Matchup targets", { exact: true }),
+  ).toBeVisible();
+  expect(new URL(reads.at(-1)!).searchParams.getAll("priority")).toEqual([
+    "yahoo:19 (TO)",
+  ]);
+  await board.getByRole("button", { name: "Rank from team strategy" }).click();
+  await expect(
+    board.getByText("Saved priorities", { exact: true }),
+  ).toBeVisible();
+  expect(new URL(reads.at(-1)!).searchParams.getAll("priority")).toEqual([
+    "REB",
+    "FG%",
+    "yahoo:19 (TO)",
+  ]);
 
   snapshotId = "snapshot";
   await page.reload();
