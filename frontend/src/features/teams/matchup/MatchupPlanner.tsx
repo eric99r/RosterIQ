@@ -842,6 +842,10 @@ export default function MatchupPlanner({
           second={comparison}
           firstDrop={waiver?.dropName}
           secondDrop={comparedWaiver?.dropName}
+          targetCategories={[
+            ...(waiver?.targetCategories ?? []),
+            ...(comparedWaiver?.targetCategories ?? []),
+          ]}
           onSwitch={
             comparedWaiver
               ? () => {

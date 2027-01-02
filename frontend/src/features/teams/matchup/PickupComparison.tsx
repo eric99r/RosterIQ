@@ -1,4 +1,7 @@
+import { useState } from "react";
+import { leagueCategoryStat } from "./leagueCategoryStat";
 import {
+  categories,
   comparePickups,
   confirmedStarts,
   type Matchup,
@@ -19,6 +22,7 @@ export default function PickupComparison({
   firstDrop,
   secondDrop,
   onSwitch,
+  targetCategories = [],
 }: {
   matchups: Matchup[];
   first: Pickup;
@@ -26,10 +30,19 @@ export default function PickupComparison({
   firstDrop?: string;
   secondDrop?: string;
   onSwitch?: () => void;
+  targetCategories?: string[];
 }) {
+  const [targeted, setTargeted] = useState(false);
+  const targetStats = new Set(targetCategories.map(leagueCategoryStat));
+  const targets = categories.filter(({ key }) => targetStats.has(key));
+  const focus =
+    targeted && targets.length
+      ? new Set(targets.map(({ key }) => key))
+      : undefined;
+  const scopeSize = focus?.size ?? categories.length;
   const rows = matchups.map((matchup) => ({
     matchup,
-    ...comparePickups(matchup, first, second),
+    ...comparePickups(matchup, first, second, focus),
   }));
   const current = rows[0];
   const future = rows
@@ -59,6 +72,36 @@ export default function PickupComparison({
 
   return (
     <section aria-label="Pickup comparison across matchups">
+      {targets.length > 0 && (
+        <div
+          className="team-actions"
+          role="group"
+          aria-label="Categories to compare"
+        >
+          <button
+            type="button"
+            className={focus ? "button" : "button primary"}
+            aria-pressed={!focus}
+            onClick={() => setTargeted(false)}
+          >
+            All categories
+          </button>
+          <button
+            type="button"
+            className={focus ? "button primary" : "button"}
+            aria-pressed={!!focus}
+            onClick={() => setTargeted(true)}
+          >
+            Waiver targets
+          </button>
+        </div>
+      )}
+      {focus && (
+        <p className="fine-print">
+          Comparing both swaps on {targets.map(({ label }) => label).join(", ")}
+          .
+        </p>
+      )}
       <p className="fine-print">
         Use the same keep-roster totals for both pickups and confirm each
         pickup's starts for each matchup. The comparison uses categories
@@ -121,7 +164,7 @@ export default function PickupComparison({
                   </td>
                   <td>
                     {shared
-                      ? `${edge(difference)} · ${shared}/9 categories`
+                      ? `${edge(difference)} · ${shared}/${scopeSize} categories`
                       : "Needs shared category estimates"}
                   </td>
                 </tr>

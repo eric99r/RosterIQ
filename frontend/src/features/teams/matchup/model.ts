@@ -275,6 +275,7 @@ export function comparePickups(
   matchup: Matchup,
   first: Pickup,
   second: Pickup,
+  focus?: ReadonlySet<Stat>,
 ) {
   const firstResults = evaluateMatchup(matchup, first);
   const secondResults = evaluateMatchup(matchup, second);
@@ -283,6 +284,7 @@ export function comparePickups(
   let shared = 0;
   let difference = 0;
   for (const [index, { category, swap }] of firstResults.entries()) {
+    if (focus && !focus.has(category.key)) continue;
     const other = secondResults[index].swap;
     if (swap === "unknown" || other === "unknown") continue;
     shared += 1;

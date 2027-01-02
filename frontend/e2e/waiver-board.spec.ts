@@ -81,6 +81,11 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
         added_rate: { value: 10, attempts: null },
         dropped_rate: { value: 4, attempts: null },
       },
+      {
+        stat: "turnovers",
+        added_rate: { value: 4, attempts: null },
+        dropped_rate: { value: 2, attempts: null },
+      },
     ],
   };
   const reads: string[] = [];
@@ -434,8 +439,29 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
     "FG%",
     "yahoo:19 (TO)",
   ]);
+  await board.getByText("Cameron Brooks", { exact: true }).click();
+  await board
+    .getByRole("button", { name: "Model swap in matchup planner" })
+    .click();
+  const upcomingEdge = comparison.getByRole("row", {
+    name: /Upcoming matchup 1/,
+  });
+  const scope = planner.getByRole("group", { name: "Categories to compare" });
+  await scope.getByRole("button", { name: "Waiver targets" }).click();
+  await expect(upcomingEdge).toContainText("Needs shared category estimates");
+  await planner.getByLabel("Usable starts for pickup").fill("1");
+  await planner.getByLabel("Usable starts lost with drop").fill("1");
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
+  await expect(upcomingEdge).toContainText(
+    "Jordan Rivera by 1 · 1/1 categories",
+  );
+  await scope.getByRole("button", { name: "All categories" }).click();
+  await expect(upcomingEdge).toContainText("Even · 2/9 categories");
   await page.reload();
   await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
+  await planner.getByLabel("Pickup to model").selectOption("previous-waiver");
   await expect(outcome).toContainText("TO · Trail (12) → Lead (8)");
 
   await planner
