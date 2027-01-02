@@ -9,6 +9,7 @@ import {
   type HandoffEvidence,
 } from "./handoff/manualPlans";
 import MatchupPlanner from "./matchup/MatchupPlanner";
+import type { WaiverTargeting } from "./matchup/MatchupWaiverTargets";
 import type { WaiverScenario } from "./matchup/model";
 import { profileRequest } from "./profileApi";
 import { rosterFit } from "./rosterFit";
@@ -402,6 +403,7 @@ export default function AddDropComparison({
   waiverScenarios,
   onClearWaivers,
   waiverSaveError,
+  waiverTargeting,
 }: {
   team: Managed;
   snapshotId: string;
@@ -409,6 +411,7 @@ export default function AddDropComparison({
   waiverScenarios?: WaiverScenario[];
   onClearWaivers?: () => void;
   waiverSaveError?: boolean;
+  waiverTargeting?: WaiverTargeting;
   roster: {
     canonical_id: string | null;
     name: string;
@@ -741,6 +744,7 @@ export default function AddDropComparison({
           waiverScenarios={waiverScenarios}
           onClearWaivers={onClearWaivers}
           waiverSaveError={waiverSaveError}
+          waiverTargeting={waiverTargeting}
           pickups={
             rankings?.items.filter(
               (item) =>

@@ -776,12 +776,15 @@ export default function MyTeams() {
   const [waiverSaveError, setWaiverSaveError] = useState(false);
   const waiverBoard = useRef<WaiverBoardHandle>(null);
   const current = teams?.find((team) => team.id === active);
+  const leagueCategories = roster?.settings_version?.settings.categories ?? [];
   const categoryKeys =
     current?.league.sport === "NBA" &&
     roster?.settings_version?.settings.scoring_format === "categories"
-      ? (roster.settings_version.settings.categories?.map(({ key }) => key) ??
-        [])
+      ? leagueCategories.map(({ key }) => key)
       : [];
+  const waiverReady =
+    roster?.freshness === "fresh" &&
+    roster.ownership_coverage === "complete_league";
   useEffect(() => {
     if (yahooResult) {
       const url = new URL(window.location.href);
@@ -1055,19 +1058,14 @@ export default function MyTeams() {
                       planner?.focus({ preventScroll: true });
                       planner?.scrollIntoView({ block: "start" });
                     }}
-                    ready={
-                      roster.freshness === "fresh" &&
-                      roster.ownership_coverage === "complete_league"
-                    }
+                    ready={waiverReady}
                   />
                 )}
                 <RosterPanel
                   team={current}
                   roster={roster}
                   onRankPickups={
-                    roster.snapshot &&
-                    roster.freshness === "fresh" &&
-                    roster.ownership_coverage === "complete_league"
+                    roster.snapshot && waiverReady
                       ? (priorities) => waiverBoard.current?.rank(priorities)
                       : undefined
                   }
@@ -1090,6 +1088,15 @@ export default function MyTeams() {
                     waiverScenarios={waiverScenarios}
                     onClearWaivers={() => updateWaivers([])}
                     waiverSaveError={waiverSaveError}
+                    waiverTargeting={
+                      waiverReady && categoryKeys.length
+                        ? {
+                            leagueCategories,
+                            rank: (priorities) =>
+                              waiverBoard.current?.rank(priorities, "matchup"),
+                          }
+                        : undefined
+                    }
                   />
                 )}
                 {roster.snapshot && categoryKeys.length > 0 && (
