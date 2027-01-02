@@ -578,6 +578,8 @@ across saved weeks using the categories targeted by either swap.
 **Test one fewer start** adds a second edge column that removes one confirmed
 start from the selected pickup in each saved week. The confirmed estimates
 remain in the comparison for reference.
+Select a week’s starts in the comparison table to jump straight to that
+pickup’s inputs. If the week needs dates, the planner opens the missing date first.
 After confirming starts for a matchup, open **What if the pickup starts fewer
 games?** to see which category outcomes change. The scenario keeps the drop's
 lost starts fixed and preserves the confirmed plan.

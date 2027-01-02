@@ -449,6 +449,23 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   const scope = planner.getByRole("group", { name: "Categories to compare" });
   await scope.getByRole("button", { name: "Waiver targets" }).click();
   await expect(upcomingEdge).toContainText("Needs shared category estimates");
+  await comparison
+    .getByRole("button", {
+      name: "Edit Jordan Rivera starts for Current matchup",
+    })
+    .click();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue(
+    "previous-waiver",
+  );
+  await expect(planner.getByLabel("Matchup start")).toBeFocused();
+  await upcomingEdge
+    .getByRole("button", {
+      name: "Edit Cameron Brooks starts for Upcoming matchup 1",
+    })
+    .click();
+  await expect(planner.getByLabel("Pickup to model")).toHaveValue("waiver");
+  await expect(planner.getByLabel("Matchup start")).toHaveValue("2027-01-04");
+  await expect(planner.getByLabel("Usable starts for pickup")).toBeFocused();
   await planner.getByLabel("Usable starts for pickup").fill("1");
   await planner.getByLabel("Usable starts lost with drop").fill("1");
   await planner

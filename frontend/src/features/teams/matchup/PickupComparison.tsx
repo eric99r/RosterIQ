@@ -23,6 +23,7 @@ export default function PickupComparison({
   firstDrop,
   secondDrop,
   onSwitch,
+  onOpenStarts,
   targetCategories = [],
 }: {
   matchups: Matchup[];
@@ -31,6 +32,7 @@ export default function PickupComparison({
   firstDrop?: string;
   secondDrop?: string;
   onSwitch?: () => void;
+  onOpenStarts: (index: number, side: "first" | "second") => void;
   targetCategories?: string[];
 }) {
   const [targeted, setTargeted] = useState(false);
@@ -81,6 +83,26 @@ export default function PickupComparison({
     const winner =
       difference > 0 ? label(first, firstDrop) : label(second, secondDrop);
     return `${winner} by ${Math.abs(difference)}`;
+  }
+
+  function startsButton(
+    matchup: Matchup,
+    index: number,
+    side: "first" | "second",
+  ) {
+    const item = side === "first" ? first : second;
+    const name = label(item, side === "first" ? firstDrop : secondDrop);
+    const week = matchup.label || `Matchup ${index + 1}`;
+    return (
+      <button
+        type="button"
+        className="button"
+        aria-label={`Edit ${name} starts for ${week}`}
+        onClick={() => onOpenStarts(index, side)}
+      >
+        {startsLabel(matchup, item)}
+      </button>
+    );
   }
 
   return (
@@ -190,13 +212,13 @@ export default function PickupComparison({
                 <tr key={index}>
                   <th scope="row">{matchup.label || `Matchup ${index + 1}`}</th>
                   <td>
-                    {startsLabel(matchup, first)}
+                    {startsButton(matchup, index, "first")}
                     {firstEdges.length > 0 && (
                       <div>Edge in {firstEdges.join(", ")}</div>
                     )}
                   </td>
                   <td>
-                    {startsLabel(matchup, second)}
+                    {startsButton(matchup, index, "second")}
                     {secondEdges.length > 0 && (
                       <div>Edge in {secondEdges.join(", ")}</div>
                     )}

@@ -348,6 +348,8 @@ export default function MatchupPlanner({
   const baselineDropId = waiver ? "" : dropId;
   const availabilityOffset = waiver?.offset ?? rankedOffset;
   const pickupStartsInput = useRef<HTMLInputElement>(null);
+  const matchupStartInput = useRef<HTMLInputElement>(null);
+  const matchupEndInput = useRef<HTMLInputElement>(null);
   function setCandidate(id: string) {
     setSelection({ id, scenario: waiverScenario });
   }
@@ -383,6 +385,22 @@ export default function MatchupPlanner({
     matchup.yahooOpponentId === null
       ? "unmatched"
       : (matchup.yahooOpponentId ?? "manual");
+
+  function openStarts(week: number, side: "first" | "second" = "first") {
+    if (side === "second") {
+      if (comparedWaiver) {
+        setCandidate(waiver === waiverScenario ? "previous-waiver" : "waiver");
+      } else if (other && chosen) {
+        setCandidate(other.asset_id);
+        setAlternative(chosen.asset_id);
+      }
+    }
+    setIndex(week);
+    const { start, end } = plan.matchups[week];
+    if (!start || (end && start > end)) matchupStartInput.current?.focus();
+    else if (!end) matchupEndInput.current?.focus();
+    else pickupStartsInput.current?.focus();
+  }
 
   function save(next: Plan) {
     setPlan(next);
@@ -526,6 +544,7 @@ export default function MatchupPlanner({
         <label>
           Matchup start
           <input
+            ref={matchupStartInput}
             type="date"
             value={matchup.start}
             max={matchup.end || undefined}
@@ -535,6 +554,7 @@ export default function MatchupPlanner({
         <label>
           Matchup end
           <input
+            ref={matchupEndInput}
             type="date"
             value={matchup.end}
             min={matchup.start || undefined}
@@ -846,15 +866,9 @@ export default function MatchupPlanner({
             ...(waiver?.targetCategories ?? []),
             ...(comparedWaiver?.targetCategories ?? []),
           ]}
+          onOpenStarts={openStarts}
           onSwitch={
-            comparedWaiver
-              ? () => {
-                  setCandidate(
-                    waiver === waiverScenario ? "previous-waiver" : "waiver",
-                  );
-                  pickupStartsInput.current?.focus();
-                }
-              : undefined
+            comparedWaiver ? () => openStarts(index, "second") : undefined
           }
         />
       )}
@@ -880,7 +894,19 @@ export default function MatchupPlanner({
                   <tr key={i}>
                     <th scope="row">{item.label}</th>
                     <td>{format(keep)}</td>
-                    <td>{format(swap)}</td>
+                    <td>
+                      {format(swap)}{" "}
+                      <button
+                        type="button"
+                        className="button"
+                        aria-label={`Edit ${pickup.name || "pickup"} starts for ${item.label || `Matchup ${i + 1}`}`}
+                        onClick={() => openStarts(i)}
+                      >
+                        {confirmedStarts(item, pickup)
+                          ? "Edit starts"
+                          : "Confirm usable starts"}
+                      </button>
+                    </td>
                   </tr>
                 );
               })}
