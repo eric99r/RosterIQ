@@ -4,6 +4,7 @@ import {
   categories,
   comparePickups,
   confirmedStarts,
+  withFewerPickupStarts,
   type Matchup,
   type Pickup,
 } from "./model";
@@ -33,6 +34,10 @@ export default function PickupComparison({
   targetCategories?: string[];
 }) {
   const [targeted, setTargeted] = useState(false);
+  const [missedBy, setMissedBy] = useState("");
+  const missedPickup = [first, second].find(
+    ({ asset_id }) => asset_id === missedBy,
+  );
   const targetStats = new Set(targetCategories.map(leagueCategoryStat));
   const targets = categories.filter(({ key }) => targetStats.has(key));
   const focus =
@@ -40,10 +45,18 @@ export default function PickupComparison({
       ? new Set(targets.map(({ key }) => key))
       : undefined;
   const scopeSize = focus?.size ?? categories.length;
-  const rows = matchups.map((matchup) => ({
-    matchup,
-    ...comparePickups(matchup, first, second, focus),
-  }));
+  const rows = matchups.map((matchup) => {
+    const confirmed = comparePickups(matchup, first, second, focus);
+    const scenario =
+      missedPickup && withFewerPickupStarts(matchup, missedPickup, 1);
+    return {
+      matchup,
+      ...confirmed,
+      scenario: scenario
+        ? comparePickups(scenario, first, second, confirmed.sharedStats)
+        : null,
+    };
+  });
   const current = rows[0];
   const future = rows
     .slice(1)
@@ -125,6 +138,24 @@ export default function PickupComparison({
           Edit starts for {label(second, secondDrop)}
         </button>
       )}
+      <label className="field">
+        Test one fewer start
+        <select
+          value={missedPickup?.asset_id ?? ""}
+          onChange={(event) => setMissedBy(event.target.value)}
+        >
+          <option value="">Use confirmed starts</option>
+          <option value={first.asset_id}>{label(first, firstDrop)}</option>
+          <option value={second.asset_id}>{label(second, secondDrop)}</option>
+        </select>
+      </label>
+      {missedPickup && (
+        <p className="fine-print">
+          The scenario removes one confirmed start from this pickup in each
+          week. The other swap and both drop estimates keep their confirmed
+          starts.
+        </p>
+      )}
       <div className="table-scroll">
         <table className="research-table">
           <caption>Projected pickup comparison</caption>
@@ -140,12 +171,20 @@ export default function PickupComparison({
                 {secondDrop && <div>Drop {secondDrop}</div>}
               </th>
               <th scope="col">Category points edge</th>
+              {missedPickup && <th scope="col">Edge with one fewer start</th>}
             </tr>
           </thead>
           <tbody>
             {rows.map(
               (
-                { matchup, firstEdges, secondEdges, shared, difference },
+                {
+                  matchup,
+                  firstEdges,
+                  secondEdges,
+                  shared,
+                  difference,
+                  scenario,
+                },
                 index,
               ) => (
                 <tr key={index}>
@@ -167,6 +206,15 @@ export default function PickupComparison({
                       ? `${edge(difference)} · ${shared}/${scopeSize} categories`
                       : "Needs shared category estimates"}
                   </td>
+                  {missedPickup && (
+                    <td>
+                      {!scenario
+                        ? "No confirmed start to remove"
+                        : scenario.shared
+                          ? `${edge(scenario.difference)} · ${scenario.shared}/${scopeSize} categories`
+                          : "Needs shared category estimates"}
+                    </td>
+                  )}
                 </tr>
               ),
             )}

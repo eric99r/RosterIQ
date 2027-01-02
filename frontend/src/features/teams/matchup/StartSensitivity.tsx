@@ -3,6 +3,7 @@ import {
   confirmedStarts,
   evaluateMatchup,
   record,
+  withFewerPickupStarts,
   type Matchup,
   type Pickup,
 } from "./model";
@@ -18,24 +19,13 @@ export default function StartSensitivity({
 }) {
   const [startsLost, setStartsLost] = useState(1);
   const starts = confirmedStarts(matchup, pickup);
-  if (!starts || starts.addStarts === 0) return null;
+  const scenario = withFewerPickupStarts(matchup, pickup, startsLost);
+  if (!starts || !scenario) return null;
 
   const scenarioStarts =
     starts.addStarts - Math.min(startsLost, starts.addStarts);
   const confirmed = evaluateMatchup(matchup, pickup);
-  const revised = evaluateMatchup(
-    {
-      ...matchup,
-      starts: {
-        ...matchup.starts,
-        [pickup.asset_id]: {
-          ...matchup.starts[pickup.asset_id],
-          added: String(scenarioStarts),
-        },
-      },
-    },
-    pickup,
-  );
+  const revised = evaluateMatchup(scenario, pickup);
   const shared = confirmed.flatMap(({ category, swap }, index) => {
     const next = revised[index].swap;
     return swap === "unknown" || next === "unknown"

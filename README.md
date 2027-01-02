@@ -575,6 +575,9 @@ planner carries the selected categories into the saved swap and shows how each
 one changes in the selected week once usable starts are confirmed.
 When comparing two pickups, choose **Waiver targets** to score both swaps
 across saved weeks using the categories targeted by either swap.
+**Test one fewer start** adds a second edge column that removes one confirmed
+start from the selected pickup in each saved week. The confirmed estimates
+remain in the comparison for reference.
 After confirming starts for a matchup, open **What if the pickup starts fewer
 games?** to see which category outcomes change. The scenario keeps the drop's
 lost starts fixed and preserves the confirmed plan.
