@@ -2,7 +2,6 @@ import { useRef, useState } from "react";
 import {
   categories,
   confirmedStarts,
-  confirmedStarts,
   emptyStarts,
   evaluateMatchup,
   manualPickup,
