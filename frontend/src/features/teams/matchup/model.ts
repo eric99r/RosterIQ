@@ -46,6 +46,7 @@ export interface Pickup {
 }
 
 export interface WaiverScenario {
+  targetCategories?: string[];
   pickup: Pickup;
   dropId: string;
   dropName: string;

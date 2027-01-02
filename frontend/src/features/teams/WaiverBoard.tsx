@@ -221,6 +221,8 @@ function Picks({
                     offset,
                     from: board.from_date,
                     through: board.through_date,
+                    targetCategories:
+                      source === "matchup" ? board.priorities : undefined,
                   })
                 }
               >

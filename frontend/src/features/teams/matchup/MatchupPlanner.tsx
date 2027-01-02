@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import {
   categories,
+  confirmedStarts,
   emptyStarts,
   evaluateMatchup,
   manualPickup,
@@ -19,6 +20,7 @@ import StartEstimatePanel from "./StartEstimatePanel";
 import MatchupBaselinePanel from "./MatchupBaselinePanel";
 import PickupComparison from "./PickupComparison";
 import StartSensitivity from "./StartSensitivity";
+import { leagueCategoryStat } from "./leagueCategoryStat";
 import MatchupWaiverTargets, {
   type WaiverTargeting,
 } from "./MatchupWaiverTargets";
@@ -167,12 +169,19 @@ function Results({
   matchup,
   pickup,
   mode,
+  targetCategories,
 }: {
   matchup: Matchup;
   pickup: Pickup | undefined;
   mode: ScoreMode;
+  targetCategories?: string[];
 }) {
   const results = evaluateMatchup(matchup, pickup);
+  const targetStats = new Set(targetCategories?.map(leagueCategoryStat));
+  const targets = results.filter(({ category }) =>
+    targetStats.has(category.key),
+  );
+  const starts = confirmedStarts(matchup, pickup);
   const current = record(results.map((row) => row.current));
   const baseline = record(results.map((row) => row.keep));
   const replacement = record(results.map((row) => row.swap));
@@ -197,6 +206,22 @@ function Results({
       </p>
       {matchup.yahoo?.final_result && (
         <p>Yahoo final result {matchup.yahoo.final_result}</p>
+      )}
+      {targets.length > 0 && (
+        <section className="roster-fit" aria-label="Waiver target outcomes">
+          <strong>Waiver target outcomes</strong>
+          <ul>
+            {targets.map(({ category, keep, swap, baseline, withPickup }) => (
+              <li key={category.key}>
+                <strong>{category.label}</strong> · {outcomeLabel[keep]} (
+                {format(baseline, category.rate)}) →{" "}
+                {starts
+                  ? `${outcomeLabel[swap]} (${format(withPickup, category.rate)})`
+                  : "Confirm usable starts"}
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       <div className="table-scroll">
         <table className="research-table matchup-results">
@@ -760,7 +785,12 @@ export default function MatchupPlanner({
           }
         />
       )}
-      <Results matchup={matchup} pickup={pickup} mode={plan.mode} />
+      <Results
+        matchup={matchup}
+        pickup={pickup}
+        mode={plan.mode}
+        targetCategories={waiver?.targetCategories}
+      />
       {waiverTargeting && (
         <MatchupWaiverTargets
           key={`${index}/${matchup.start}/${matchup.end}`}
