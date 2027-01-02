@@ -149,7 +149,9 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   const board = page.getByRole("region", { name: "NBA waiver wire" });
   await expect(board).toBeVisible();
   expect(reads).toHaveLength(0);
-  await board.getByRole("button", { name: "Rank pickups" }).click();
+  const strategy = page.getByRole("region", { name: "NBA category strategy" });
+  await strategy.getByRole("button", { name: "Rank waiver pickups" }).click();
+  await expect(board).toBeFocused();
   await expect(board.getByText("Jordan Rivera", { exact: true })).toBeVisible();
   expect(new URL(reads[0]).searchParams.getAll("priority")).toEqual([
     "REB",
@@ -326,6 +328,7 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
       (element) => element.scrollWidth <= element.clientWidth,
     ),
   ).toBe(true);
+  await strategy.getByRole("button", { name: "Use all categories" }).click();
   await board.getByRole("button", { name: "Next", exact: true }).click();
   await expect(board.getByRole("status")).toContainText(
     "Could not verify availability",
@@ -333,6 +336,10 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   await expect(board.getByText("Cameron Brooks", { exact: true })).toHaveCount(
     0,
   );
+  expect(new URL(reads.at(-1)!).searchParams.getAll("priority")).toEqual([
+    "REB",
+    "FG%",
+  ]);
   const priorReads = reads.length;
   await page.reload();
   await expect(

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useImperativeHandle, useRef, useState, type Ref } from "react";
 import { SelectedMovePreview } from "./AddDropComparison";
 import { readCategoryPriorities } from "./categoryPriorities";
 import type { Check } from "./handoff/manualPlans";
@@ -104,9 +104,10 @@ function Picks({
           verified slot appear. Team needs break ties.
         </p>
         <p>
-          Set pickup priorities in NBA category strategy and refresh this board. Without
-          priorities, we target categories where your team trails the median of
-          at least three opponents. If no gaps are clear, we use all categories.
+          Set pickup priorities in NBA category strategy and refresh this board.
+          Without priorities, we target categories where your team trails the
+          median of at least three opponents. If no gaps are clear, we use all
+          categories.
         </p>
         <p>
           Players need three regular-season games in the 30-day window. Counts
@@ -242,22 +243,33 @@ function Picks({
   );
 }
 
+export interface WaiverBoardHandle {
+  rank: (priorities: string[]) => void;
+}
+
 export default function WaiverBoard({
   managedId,
   snapshotId,
   categoryKeys,
   ready,
   onPlan,
+  ref,
 }: Context & {
   categoryKeys: string[];
   ready: boolean;
+  ref?: Ref<WaiverBoardHandle>;
 }) {
   const [board, setBoard] = useState<Board>();
   const [offset, setOffset] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [requestedPriorities, setRequestedPriorities] = useState<string[]>([]);
+  const boardSection = useRef<HTMLElement>(null);
+  const loading = useRef(false);
 
-  async function load(next: number) {
+  async function load(next: number, priorities: string[]) {
+    if (loading.current) return;
+    loading.current = true;
     setBusy(true);
     setBoard(undefined);
     setError("");
@@ -265,7 +277,7 @@ export default function WaiverBoard({
       snapshot_id: snapshotId,
       availability_offset: String(next),
     });
-    for (const key of readCategoryPriorities(managedId)) {
+    for (const key of priorities) {
       if (categoryKeys.includes(key)) params.append("priority", key);
     }
     try {
@@ -274,16 +286,27 @@ export default function WaiverBoard({
       );
       setBoard(result);
       setOffset(next);
+      setRequestedPriorities(priorities);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Could not rank pickups.");
     } finally {
+      loading.current = false;
       setBusy(false);
     }
   }
+  useImperativeHandle(ref, () => ({
+    rank(priorities) {
+      boardSection.current?.focus({ preventScroll: true });
+      boardSection.current?.scrollIntoView({ block: "start" });
+      if (ready) void load(0, priorities);
+    },
+  }));
   return (
     <section
       className="catalog team-roster waiver-board"
       aria-label="NBA waiver wire"
+      ref={boardSection}
+      tabIndex={-1}
     >
       <div className="section-heading">
         <div>
@@ -298,7 +321,7 @@ export default function WaiverBoard({
           <button
             className="button primary"
             disabled={busy}
-            onClick={() => void load(0)}
+            onClick={() => void load(0, readCategoryPriorities(managedId))}
           >
             {busy ? "Ranking…" : board ? "Refresh pickups" : "Rank pickups"}
           </button>
@@ -324,7 +347,7 @@ export default function WaiverBoard({
                 <button
                   className="button"
                   disabled={!offset}
-                  onClick={() => void load(offset - 25)}
+                  onClick={() => void load(offset - 25, requestedPriorities)}
                 >
                   Previous
                 </button>
@@ -332,7 +355,9 @@ export default function WaiverBoard({
                 <button
                   className="button"
                   disabled={board.next_offset === null}
-                  onClick={() => void load(board.next_offset ?? 0)}
+                  onClick={() =>
+                    void load(board.next_offset ?? 0, requestedPriorities)
+                  }
                 >
                   Next
                 </button>
