@@ -573,6 +573,8 @@ This focus applies to the current waiver search. Your team strategy stays saved.
 Model a pickup from that search to see its **Waiver target outcomes**. The
 planner carries the selected categories into the saved swap and shows how each
 one changes in the selected week once usable starts are confirmed.
+When comparing two pickups, choose **Waiver targets** to score both swaps
+across saved weeks using the categories targeted by either swap.
 After confirming starts for a matchup, open **What if the pickup starts fewer
 games?** to see which category outcomes change. The scenario keeps the drop's
 lost starts fixed and preserves the confirmed plan.
