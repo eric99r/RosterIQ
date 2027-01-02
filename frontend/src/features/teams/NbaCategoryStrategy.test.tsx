@@ -56,10 +56,12 @@ it("shows position depth and only applies recommendations at the manager's reque
     }),
   );
   const user = userEvent.setup();
+  const rank = vi.fn();
   render(
     <NbaCategoryStrategy
       managedId="demo"
       snapshotId="roster"
+      onRankPickups={rank}
       categories={[
         { key: "PTS", direction: "higher" },
         { key: "TO", direction: "lower" },
@@ -122,4 +124,15 @@ it("shows position depth and only applies recommendations at the manager's reque
   expect(localStorage.getItem("rosteriq.categoryPriorities.demo")).toBe(
     '["TO","PTS"]',
   );
+  await user.click(
+    screen.getByRole("button", { name: "Use categories needing support" }),
+  );
+  await user.click(screen.getByRole("button", { name: "Rank waiver pickups" }));
+  expect(rank).toHaveBeenLastCalledWith(["PTS"]);
+  await user.click(screen.getByRole("button", { name: "Use all categories" }));
+  await user.click(screen.getByRole("button", { name: "Rank waiver pickups" }));
+  expect(rank).toHaveBeenLastCalledWith(["PTS", "TO"]);
+  await user.click(screen.getByRole("button", { name: "Clear priorities" }));
+  await user.click(screen.getByRole("button", { name: "Rank waiver pickups" }));
+  expect(rank).toHaveBeenLastCalledWith([]);
 });

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getJson } from "../../shared/api";
 import { profileRequest as postJson, yahooCallbackResult } from "./profileApi";
 import { YahooPanel, YahooAttribution } from "./YahooConnection";
@@ -10,7 +10,7 @@ import SettingsReview from "./SettingsReview";
 import AddDropComparison from "./AddDropComparison";
 import LeagueTransactions from "./LeagueTransactions";
 import TradeSuggestions from "./TradeSuggestions";
-import WaiverBoard from "./WaiverBoard";
+import WaiverBoard, { type WaiverBoardHandle } from "./WaiverBoard";
 import type { WaiverScenario } from "./matchup/model";
 import { readSavedWaivers, saveWaivers } from "./matchup/savedWaivers";
 import { Icon, Position } from "../../shared/SportsUI";
@@ -539,7 +539,15 @@ function SleeperPanel({
   );
 }
 
-function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
+function RosterPanel({
+  team,
+  roster,
+  onRankPickups,
+}: {
+  team: Managed;
+  roster: Roster;
+  onRankPickups?: (priorities: string[]) => void;
+}) {
   const version = roster.settings_version ?? team.league.current_settings;
   const latestVersion = team.league.current_settings.version;
   const strategyCategories =
@@ -586,6 +594,7 @@ function RosterPanel({ team, roster }: { team: Managed; roster: Roster }) {
           categories={strategyCategories}
           entries={roster.entries}
           slots={version.settings.roster_slots}
+          onRankPickups={onRankPickups}
         />
       )}
       {roster.latest_attempt?.status === "failed" && (
@@ -765,6 +774,7 @@ export default function MyTeams() {
   const [rosterError, setRosterError] = useState("");
   const [waiverScenarios, setWaiverScenarios] = useState<WaiverScenario[]>([]);
   const [waiverSaveError, setWaiverSaveError] = useState(false);
+  const waiverBoard = useRef<WaiverBoardHandle>(null);
   const current = teams?.find((team) => team.id === active);
   const categoryKeys =
     current?.league.sport === "NBA" &&
@@ -1022,6 +1032,7 @@ export default function MyTeams() {
                 )}
                 {roster.snapshot && categoryKeys.length > 0 && (
                   <WaiverBoard
+                    ref={waiverBoard}
                     key={`waivers-${current.id}-${roster.snapshot.id}`}
                     managedId={current.id}
                     snapshotId={roster.snapshot.id}
@@ -1050,7 +1061,17 @@ export default function MyTeams() {
                     }
                   />
                 )}
-                <RosterPanel team={current} roster={roster} />
+                <RosterPanel
+                  team={current}
+                  roster={roster}
+                  onRankPickups={
+                    roster.snapshot &&
+                    roster.freshness === "fresh" &&
+                    roster.ownership_coverage === "complete_league"
+                      ? (priorities) => waiverBoard.current?.rank(priorities)
+                      : undefined
+                  }
+                />
                 {roster.snapshot && (
                   <HistoricalScoring
                     key={roster.snapshot.id}

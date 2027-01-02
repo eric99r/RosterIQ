@@ -180,12 +180,14 @@ export default function NbaCategoryStrategy({
   categories,
   slots,
   entries,
+  onRankPickups,
 }: {
   managedId: string;
   snapshotId?: string;
   categories: NonNullable<Settings["settings"]["categories"]>;
   slots: Settings["settings"]["roster_slots"];
   entries: Player[];
+  onRankPickups?: (priorities: string[]) => void;
 }) {
   const [selected, setSelected] = useState(() =>
     readCategoryPriorities(managedId),
@@ -200,12 +202,15 @@ export default function NbaCategoryStrategy({
   const byCategory = new Map(
     analysis?.categories.map((category) => [category.key, category]),
   );
-  const suggestions = (guidance: "strength" | "competitive") =>
+  const suggestions = (
+    guidance: "strength" | "competitive" | "needs_support",
+  ) =>
     analysis?.categories
       .filter((category) => category.guidance === guidance)
       .map(({ key }) => key) ?? [];
   const strengths = suggestions("strength");
   const competitive = suggestions("competitive");
+  const needsSupport = suggestions("needs_support");
 
   async function analyze() {
     if (!snapshotId) return;
@@ -260,7 +265,7 @@ export default function NbaCategoryStrategy({
           <p className="fine-print">
             {active.length > 0
               ? `${active.length} selected for this team`
-              : "All league categories are in use"}
+              : "Waiver rankings will use team needs if available"}
           </p>
         </div>
         {snapshotId && (
@@ -307,9 +312,27 @@ export default function NbaCategoryStrategy({
             Use middle categories
           </button>
         )}
+        {needsSupport.length > 0 && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => save(needsSupport)}
+          >
+            Use categories needing support
+          </button>
+        )}
+        {active.length < categories.length && (
+          <button
+            type="button"
+            className="button"
+            onClick={() => save(categories.map(({ key }) => key))}
+          >
+            Use all categories
+          </button>
+        )}
         {active.length > 0 && (
           <button type="button" className="button" onClick={() => save([])}>
-            Use all categories
+            Clear priorities
           </button>
         )}
       </div>
@@ -361,6 +384,17 @@ export default function NbaCategoryStrategy({
           );
         })}
       </fieldset>
+      {onRankPickups && (
+        <div className="team-actions">
+          <button
+            type="button"
+            className="button primary"
+            onClick={() => onRankPickups(active)}
+          >
+            Rank waiver pickups
+          </button>
+        </div>
+      )}
       {saveError && <p role="alert">{saveError}</p>}
     </section>
   );

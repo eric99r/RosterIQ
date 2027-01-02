@@ -582,7 +582,10 @@ selections and keeps the saved matchups. Recheck availability before making a mo
   trails the median of at least three other teams. If there are no confirmed
   gaps, it uses all configured categories. Team needs also break ties, followed
   by overall category balance, evidence coverage and fewer lineup changes.
-  Refresh after editing **Pickup priorities** in **NBA category strategy**.
+  In **NBA category strategy**, select categories or apply a suggested group,
+  then choose **Rank waiver pickups** to open the board with that focus. Use
+  **Use all categories** for a balanced ranking, or **Clear priorities** to let
+  the waiver board choose the focus. Paging keeps the focus used when you ranked.
 - The 30-day window ends on the latest rostered regular-season game on or before
   the snapshot date. Each player needs three played games. League comparisons
   require observations for at least 75% of each team's starters and bench and
