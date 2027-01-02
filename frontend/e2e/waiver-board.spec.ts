@@ -113,6 +113,11 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
                     added_rate: { value: 5, attempts: null },
                     dropped_rate: { value: 4, attempts: null },
                   },
+                  {
+                    stat: "turnovers",
+                    added_rate: { value: 1, attempts: null },
+                    dropped_rate: { value: 5, attempts: null },
+                  },
                 ],
               },
               {
@@ -403,6 +408,23 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   expect(new URL(reads.at(-1)!).searchParams.getAll("priority")).toEqual([
     "yahoo:19 (TO)",
   ]);
+  await board.getByText("Jordan Rivera", { exact: true }).click();
+  await board
+    .getByRole("button", { name: "Model swap in matchup planner" })
+    .click();
+  const outcome = planner.getByRole("region", {
+    name: "Waiver target outcomes",
+  });
+  await expect(outcome).toContainText(
+    "TO · Trail (12) → Confirm usable starts",
+  );
+  await planner.getByLabel("Usable starts for pickup").fill("1");
+  await planner.getByLabel("Usable starts lost with drop").fill("1");
+  await planner
+    .getByRole("checkbox", { name: /I checked eligible slots/ })
+    .check();
+  await expect(outcome).toContainText("TO · Trail (12) → Lead (8)");
+  await expect(outcome).not.toContainText("REB");
   await board.getByRole("button", { name: "Rank from team strategy" }).click();
   await expect(
     board.getByText("Saved priorities", { exact: true }),
@@ -412,6 +434,9 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
     "FG%",
     "yahoo:19 (TO)",
   ]);
+  await page.reload();
+  await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
+  await expect(outcome).toContainText("TO · Trail (12) → Lead (8)");
 
   snapshotId = "snapshot";
   await page.reload();

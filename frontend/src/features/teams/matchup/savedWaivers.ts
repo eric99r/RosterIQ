@@ -9,6 +9,9 @@ function isScenario(value: unknown): value is WaiverScenario {
   const scenario = value as Partial<WaiverScenario>;
   const pickup = scenario.pickup;
   return (
+    (scenario.targetCategories === undefined ||
+      (Array.isArray(scenario.targetCategories) &&
+        scenario.targetCategories.every((key) => typeof key === "string"))) &&
     typeof scenario.dropId === "string" &&
     typeof scenario.dropName === "string" &&
     typeof scenario.from === "string" &&

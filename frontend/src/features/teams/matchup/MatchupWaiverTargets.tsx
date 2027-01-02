@@ -1,28 +1,7 @@
 import { useState } from "react";
 import type { Settings } from "../teamSelection";
-import { categories, evaluateMatchup, type Matchup, type Stat } from "./model";
-
-const yahooStats: Record<string, Stat> = {
-  "5": "field_goal_pct",
-  "8": "free_throw_pct",
-  "10": "three_point_field_goals_made",
-  "12": "points",
-  "15": "rebounds",
-  "16": "assists",
-  "17": "steals",
-  "18": "blocks",
-  "19": "turnovers",
-};
-
-function resolveStat(key: string) {
-  const native = /^yahoo:(\d+)(?: \(.*\))?$/.exec(key);
-  if (native) return yahooStats[native[1]];
-  if (key === "ST") return "steals";
-  if (key === "3PTM") return "three_point_field_goals_made";
-  return categories.find(
-    (category) => category.key === key || category.label === key,
-  )?.key;
-}
+import { leagueCategoryStat } from "./leagueCategoryStat";
+import { evaluateMatchup, type Matchup } from "./model";
 
 export interface WaiverTargeting {
   leagueCategories: NonNullable<Settings["settings"]["categories"]>;
@@ -49,7 +28,7 @@ export default function MatchupWaiverTargets({
     const direction = row.category.key === "turnovers" ? "lower" : "higher";
     const leagueCategory = targeting.leagueCategories.find(
       ({ key, direction: rule }) =>
-        rule === direction && resolveStat(key) === row.category.key,
+        rule === direction && leagueCategoryStat(key) === row.category.key,
     );
     const gap = Math.abs(row.baseline - row.projectedOpponent);
     return leagueCategory ? [{ key: leagueCategory.key, row, gap }] : [];
