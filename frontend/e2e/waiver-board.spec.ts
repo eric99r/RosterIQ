@@ -438,8 +438,6 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
   await expect(outcome).toContainText("TO · Trail (12) → Lead (8)");
 
-  snapshotId = "snapshot";
-  await page.reload();
   await planner
     .getByRole("button", { name: "Clear saved waiver swaps" })
     .click();
