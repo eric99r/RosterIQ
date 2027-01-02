@@ -141,12 +141,12 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
       },
     }),
   );
-  await page.addInitScript(() =>
-    localStorage.setItem(
-      "rosteriq.categoryPriorities.demo",
-      '["REB","FG%","old"]',
-    ),
-  );
+  await page.addInitScript(() => {
+    const key = "rosteriq.categoryPriorities.demo";
+    if (localStorage.getItem(key) === null) {
+      localStorage.setItem(key, '["REB","FG%","old"]');
+    }
+  });
   await page.goto("/#teams");
   const board = page.getByRole("region", { name: "NBA waiver wire" });
   await expect(board).toBeVisible();
