@@ -459,6 +459,20 @@ test("NBA waiver swaps survive reload and stay tied to the saved roster", async 
   );
   await scope.getByRole("button", { name: "All categories" }).click();
   await expect(upcomingEdge).toContainText("Even · 2/9 categories");
+  const missedStart = planner.getByLabel("Test one fewer start");
+  await missedStart.selectOption({ label: "Cameron Brooks" });
+  await expect(upcomingEdge.getByRole("cell").last()).toHaveText(
+    "Jordan Rivera by 0.5 · 2/9 categories",
+  );
+  await expect(upcomingEdge).toContainText("Even · 2/9 categories");
+  await expect(
+    comparison.getByRole("row", { name: /Current matchup/ }),
+  ).toContainText("No confirmed start to remove");
+  await expect(planner.getByLabel("Usable starts for pickup")).toHaveValue("1");
+  await scope.getByRole("button", { name: "Waiver targets" }).click();
+  await expect(upcomingEdge.getByRole("cell").last()).toHaveText(
+    "Jordan Rivera by 0.5 · 1/1 categories",
+  );
   await page.reload();
   await matchupPicker.selectOption({ label: "Upcoming matchup 1" });
   await planner.getByLabel("Pickup to model").selectOption("previous-waiver");

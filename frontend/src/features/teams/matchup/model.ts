@@ -209,6 +209,25 @@ export function confirmedStarts(matchup: Matchup, pickup: Pickup | undefined) {
     : null;
 }
 
+export function withFewerPickupStarts(
+  matchup: Matchup,
+  pickup: Pickup,
+  missed: number,
+) {
+  const starts = confirmedStarts(matchup, pickup);
+  if (!starts || starts.addStarts === 0) return null;
+  return {
+    ...matchup,
+    starts: {
+      ...matchup.starts,
+      [pickup.asset_id]: {
+        ...matchup.starts[pickup.asset_id],
+        added: String(Math.max(0, starts.addStarts - missed)),
+      },
+    },
+  };
+}
+
 export function evaluateMatchup(matchup: Matchup, pickup: Pickup | undefined) {
   const starts = confirmedStarts(matchup, pickup);
   return categories.map((category) => {
@@ -281,17 +300,23 @@ export function comparePickups(
   const secondResults = evaluateMatchup(matchup, second);
   const firstEdges: string[] = [];
   const secondEdges: string[] = [];
-  let shared = 0;
+  const sharedStats = new Set<Stat>();
   let difference = 0;
   for (const [index, { category, swap }] of firstResults.entries()) {
     if (focus && !focus.has(category.key)) continue;
     const other = secondResults[index].swap;
     if (swap === "unknown" || other === "unknown") continue;
-    shared += 1;
+    sharedStats.add(category.key);
     const delta = categoryPoints[swap] - categoryPoints[other];
     difference += delta;
     if (delta > 0) firstEdges.push(category.label);
     if (delta < 0) secondEdges.push(category.label);
   }
-  return { firstEdges, secondEdges, shared, difference };
+  return {
+    firstEdges,
+    secondEdges,
+    shared: sharedStats.size,
+    sharedStats,
+    difference,
+  };
 }
